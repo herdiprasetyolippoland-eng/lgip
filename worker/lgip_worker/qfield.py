@@ -190,7 +190,7 @@ Layer titik_kontrol (BM/CP tervalidasi), batas_proyek dan area_penugasan hanya-b
         z.writestr(f"{PKG_NAME}.gpkg", gpkg)
         z.writestr("BACA_SAYA.txt", readme)
         z.writestr("DCIM/", b"")
-    safe = re.sub(r"[^\w\-]+", "_", f"QField_{proj['code']}_{(asg['title'] if asg else 'proyek')}")[:80]
+    safe = re.sub(r"[^\w\-]+", "_", f"QField_{(asg.get('job_code') if asg else None) or proj['code']}")[:80]
     fid = job.register_file(name=f"{safe}.zip", fmt="ZIP", data=buf.getvalue(), product="qfield_package", sources=[],
                             bucket="deliverables", subdir="qfield", extra_meta={"package_id": pkg_id,
                             "assignment_id": p.get("assignment_id"), "epsg": epsg})

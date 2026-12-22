@@ -1,7 +1,10 @@
 // =====================================================================
-// LGIP Android v0.5.0 — notifikasi job, Work Order Head of Masterplanning, job oleh Section Head, kamus kode titik
+// LGIP Android v0.5.2 — wilayah kerja, notifikasi job, Work Order Head of Masterplanning, job oleh Section Head, kamus kode titik
 // =====================================================================
 const BARU = '__baru', UNIT = {ha:'Target luasan (ha)', titik:'Target jumlah titik'}, isHead = () => F.me?.role === 'head_geodetic';
+const kodeObjek = v => { const f = String(v || '').toUpperCase().replace(/\bKAVLING\b/g, 'KAV').replace(/\bBLOK\b/g, 'BLK').replace(/[^A-Z0-9]+/g, ' ').trim(), a = f.replace(/ /g, ''); if (a && a.length <= 12) return a;
+  let o = ''; for (let w of f.split(' ')) { if (!/\d/.test(w)) w = w.slice(0, 5); if (o && (o + w).length > 12) break; o += w.slice(0, 12); } return o || 'UMUM'; };   // sama dengan job_object_code() di database
+const kodeTgl = d => String(d || '').slice(2, 10).replace(/-/g, '');
 document.head.insertAdjacentHTML('beforeend', `<style>
  body:not(.usul) button[onclick*="newJob"],body:not(.usul) .usulan{display:none!important}
  .bell{width:auto;min-height:40px;padding:4px 12px;font-size:14px;background:#fff;color:var(--ink);border:2px solid #C9D0D9;border-radius:10px;margin-left:8px} .bell b{background:var(--crit);color:#fff;border-radius:10px;padding:1px 8px;margin-left:6px}
@@ -64,7 +67,7 @@ window.jobForm = async (woId, cat) => {
   let due = false; const reg = () => +$('#b_r').value, acc = id => K.p.find(p => p.id === id)?.profile_id, U = r => F.userList.filter(u => roles.includes(u.role)).sort((a, b) => (b.region_id === r) - (a.region_id === r));
   const people = (pic, tm) => { const r = reg(); $('#b_pic').innerHTML = `<option value="">— pilih —</option>` + U(r).map(u => `<option value="${u.id}" ${u.id === pic ? 'selected' : ''}>${esc(u.full_name)} · ${esc(regL(u.region_id).code || '')}</option>`).join(''); $('#b_tm').innerHTML = checks('b_team', U(r).filter(u => u.region_id === r || tm.includes(u.id)).map(u => [u.id, `${esc(u.full_name)} · ${ROLE_L[u.role]}`])); document.querySelectorAll('[name="b_team"]').forEach(c => { c.checked = tm.includes(c.value); }); };
   const upd = () => { const t = jtO($('#b_k').value), l = F.loc.find(x => x.id === $('#b_l').value), u = t.target_unit; if (!due && t.key) $('#b_dd').value = addD($('#b_wd').value, t.default_days || 1); if (!st) { $('#b_tg').style.display = u ? '' : 'none'; $('#b_tl').textContent = (UNIT[u] || '') + ' *'; $('#b_tv').step = u === 'ha' ? '0.01' : '1'; }
-    $('#b_pv').innerHTML = `<b>${esc([(t.name || 'Job').split(' / ')[0], l?.name || $('#b_ln').value.trim() || 'Blok', $('#b_t').value.trim() || 'Objek'].join(' · '))}</b><div class="muted">Kode proyek ${esc(regL(reg()).code || '')}-${l?.status === 'baku' ? esc(l.code) : 'LINTAS'} dibuat otomatis${t.data_required ? ' · data: ' + esc(t.data_required) : ''}</div>`; };
+    $('#b_pv').innerHTML = `<b>${esc([(t.name || 'Job').split(' / ')[0], l?.name || $('#b_ln').value.trim() || 'Blok', $('#b_t').value.trim() || 'Objek'].join(' · '))}</b><div class="muted">Kode job <b class="mono" style="overflow-wrap:anywhere">${esc([regL(reg()).code || '', l ? l.code : 'BARU', t.short || 'XXX', kodeObjek($('#b_t').value), kodeTgl($('#b_wd').value) || 'TTBBHH'].join('-'))}-urut</b>${t.data_required ? ' · data: ' + esc(t.data_required) : ''}</div>`; };
   const blok = () => { const m = K.s.filter(s => s.location_id === $('#b_l').value); people(m.filter(s => s.duty === (st ? 'dp' : 'pic')).map(s => acc(s.personnel_id)).find(Boolean), st ? [] : m.filter(s => s.duty === 'asisten').map(s => acc(s.personnel_id)).filter(Boolean)); upd(); };
   const team = v => { $('#b_l').innerHTML = blokO(reg(), v); $('#b_l').dispatchEvent(new Event('change')); };
   const fromWo = () => { const x = wos.find(z => z.id === $('#b_w').value); if (!x) return team(null); if (x.region_id) $('#b_r').value = x.region_id; if (x.due_date) { $('#b_dd').value = x.due_date; due = true; } if (!$('#b_d').value) $('#b_d').value = x.description || ''; team(F.loc.find(l => l.id === x.location_id || (x.location_text && l.name === x.location_text))?.id); };
@@ -99,4 +102,15 @@ refreshData = async function () { await _rd50(); if (!F.me) return; await notifP
 const _bt50 = buildTabs;
 buildTabs = function () { TABS.lead = [['leadhome','⌂','Ringkasan'], ...(isHead() ? [['wohead','☰','Work Order']] : []), ['team','◎','Tim']]; _bt50(); const L = LN(); if (L && !F.lnOk) { F.lnOk = true; L.requestPermissions().catch(() => {}); L.createChannel?.({id:'job', name:'Job dan data', importance:5, visibility:1}).catch(() => {}); } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && F.me) refreshData(); });
+
+// ---------- WILAYAH KERJA (v0.5.2) ----------
+// Database hanya mengirim data wilayah kerja akun ini; HP menampilkan wilayahnya dan membuang data lama bila tim dipindah Section Head
+const SCOPED = () => ['surveyor','asisten_surveyor','data_processor'].includes(F.me?.role);
+const wilHead = async () => { if (!SCOPED()) return; if (navigator.onLine && F.me.region_id) { const {data} = await sb.from('regions').select('id,code,name').eq('id', F.me.region_id).maybeSingle(); if (data) await cacheSet('tim', data); }
+  const t = await cacheGet('tim'); $('#hsub').textContent = `${F.me.full_name} · ${ROLE_L[F.me.role] || F.me.role}${t && t.id === F.me.region_id ? ` · ${t.name}` : ''}`; };
+const _bt52 = buildTabs; buildTabs = function () { _bt52(); wilHead(); };
+const _rd52 = refreshData; refreshData = async function () {
+  if (navigator.onLine && F.me) { const {data} = await sb.from('profiles').select('region_id').eq('id', F.me.id).maybeSingle(), w = await cacheGet('wil');
+    if (data) { if (w !== undefined && w !== data.region_id) { await clearCache(); F.scope = null; F.loc = []; F.me.region_id = data.region_id; await cacheSet('me', F.me); toast('Wilayah kerja Anda berubah. Data diperbarui.'); } await cacheSet('wil', data.region_id); } }
+  await _rd52(); await wilHead(); };
 start();

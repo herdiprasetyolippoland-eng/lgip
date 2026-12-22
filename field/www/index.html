@@ -38,7 +38,7 @@ input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:2px s
 input[type=range]{padding:0;border:0;accent-color:var(--navy)}
 .as{border-left-width:10px} .as.p1{border-left-color:var(--crit)} .as.p2{border-left-color:var(--amber)}
 .tag{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--soft);margin:0 4px 4px 0}
-.tag.code{font-family:var(--mono);background:var(--navy);color:#fff} .tag.bad{background:#FBE3E5;color:var(--crit)} .tag.ok{background:#DDF3E8;color:var(--good)} .tag.warn{background:#FFF0C9;color:var(--warn)}
+.tag.code{font-family:var(--mono);overflow-wrap:anywhere;background:var(--navy);color:#fff} .tag.bad{background:#FBE3E5;color:var(--crit)} .tag.ok{background:#DDF3E8;color:var(--good)} .tag.warn{background:#FFF0C9;color:var(--warn)}
 .big{font-size:27px;font-weight:700;line-height:1.15}
 .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
 .tabs a{flex:1;text-align:center;padding:9px 0 12px;color:var(--ink2);text-decoration:none;font-size:13px;font-weight:500;border-top:4px solid transparent;margin-top:-2px}
@@ -749,7 +749,7 @@ window.jobForm = async (woId, catIn) => {
   const reg = w.region_id || F.me.region_id, rutin = F.projects.find(p=>p.code===`${F.regions.find(r=>r.id===reg)?.code}-LINTAS`);
   $('#app').innerHTML = `<div class="card"><h2>${w.code?'Job '+cat+' dari '+esc(w.code):'Job '+cat+' baru'}</h2><form id="jbf">
     <label>Proyek *</label>${pickNew('b_p', F.projects.map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]), 'Proyek baru', {selected:w.project_id||rutin?.id,
-      box:`<div class="row"><div><label>Kode proyek *</label><input id="b_pc" placeholder="${esc(F.regions.find(r=>r.id===reg)?.code||'KWC')}-2026-0xx"></div><div><label>Tim</label><select id="b_pr">${F.regions.map(r=>`<option value="${r.id}" ${r.id===reg?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
+      box:`<div class="row"><div><label>Kode proyek *</label><input id="b_pc" placeholder="${esc(F.regions.find(r=>r.id===reg)?.code||'LKC')}-2026-0xx"></div><div><label>Tim</label><select id="b_pr">${F.regions.map(r=>`<option value="${r.id}" ${r.id===reg?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
         <label>Nama proyek *</label><input id="b_pn" value="${esc(w.title||'')}">`})}
     <label>Klasifikasi job *</label><select id="b_k">${(cat==='studio'?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}" ${k===w.job_type?'selected':''}>${l}</option>`).join('')}</select>${locInput('b_lk', reg, w.location_text)}
     <label>Objek / bagian *</label><input id="b_t" required value="${esc(w.title||'')}" placeholder="mis. Blok A sisi barat">

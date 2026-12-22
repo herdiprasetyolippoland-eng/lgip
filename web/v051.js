@@ -2,7 +2,6 @@
 // LGIP v0.5.1 — PORTAL & COMMAND CENTER HANYA UNTUK SECTION HEAD DAN DATA PROCESSING; DASBOR REALTIME
 // Pembatasan wilayah Data Processing dijaga database (17_v051.sql); dasbor memakai data yang sama untuk kedua peran.
 // =====================================================================
-CFG.VERSION = '0.5.1';      // versi web; aplikasi Android tetap memakai versi di config.js
 const WEB_ROLES = ['team_leader', 'admin', 'data_processor'], FIELD_URL = 'https://github.com/herdiprasetyolippoland-eng/lgip/releases';
 const _boot51 = boot;
 boot = async function () {

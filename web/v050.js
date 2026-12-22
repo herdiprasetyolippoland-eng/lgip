@@ -3,6 +3,9 @@
 // Aturan sebenarnya ada di database (16_v050.sql); berkas ini hanya tampilannya.
 // =====================================================================
 const BARU = '__baru', UNIT = {ha:'Target luasan (ha)', titik:'Target jumlah titik'};
+const kodeObjek = v => { const f = String(v || '').toUpperCase().replace(/\bKAVLING\b/g, 'KAV').replace(/\bBLOK\b/g, 'BLK').replace(/[^A-Z0-9]+/g, ' ').trim(), a = f.replace(/ /g, ''); if (a && a.length <= 12) return a;
+  let o = ''; for (let w of f.split(' ')) { if (!/\d/.test(w)) w = w.slice(0, 5); if (o && (o + w).length > 12) break; o += w.slice(0, 12); } return o || 'UMUM'; };   // sama dengan job_object_code() di database
+const kodeTgl = d => String(d || '').slice(2, 10).replace(/-/g, '');
 KIND.umum = 'Lintas blok';
 document.head.insertAdjacentHTML('beforeend', `<style>
  body:not(.usul) button[onclick*="proposeForm"]{display:none}
@@ -13,6 +16,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const _lm50 = loadMaster;
 loadMaster = async function () {
   await _lm50();
+  { const {data} = await sb.from('assignments').select('id,job_code_lama').not('job_code_lama', 'is', null); S.lama = Object.fromEntries((data || []).map(x => [x.id, x.job_code_lama])); }
   const [d, s, w] = await Promise.all([sb.from('ref_division').select('*').eq('active', true).order('sort').order('name'), sb.from('app_setting').select('*'), sb.rpc('wo_can_create')]);
   S.div = d.data || []; S.set = Object.fromEntries((s.data || []).map(x => [x.key, x.value])); S.canWO = w.data === true; S.dict.sort((a, b) => a.sort - b.sort);
   document.body.classList.toggle('usul', S.set.usulan_job === true);
@@ -93,7 +97,7 @@ window.assignForm = async (id, pre = {}) => {
   const upd = () => { const t = jtOf(K.value), l = (S.locAll || S.loc).find(x => x.id === L.value), u = t.target_unit, nmL = L.value === BARU ? $('#jb_l_n').value.trim() || 'Blok baru' : l?.name;
     if (!due && W.value && t.key) D.value = addDays(W.value, t.default_days);
     if ($('#jb_tg')) { $('#jb_tg').style.display = u ? '' : 'none'; $('#jb_tl').textContent = (UNIT[u] || '') + ' *'; $('#jb_tv').step = u === 'ha' ? '0.01' : '1'; }
-    $('#jb_pv').innerHTML = `<b>${esc([(t.name || 'Jenis').split(' / ')[0], nmL || 'Blok', O.value.trim() || 'Objek'].join(' · '))}</b><div class="muted">Kode job: <span class="mono">${esc(regCode(reg()))}-${esc(t.short || 'XXX')}-TTBB-urut</span> · Kode proyek: <span class="mono">${esc(regCode(reg()))}-${l && l.status === 'baku' ? esc(l.code) : 'LINTAS'}</span> (otomatis dari blok)</div>${t.data_required ? `<div class="muted">Data yang dikirim: ${esc(t.data_required)}</div>` : ''}${t.output ? `<div class="muted">Hasil akhir: ${esc(t.output)}</div>` : ''}`; };
+    $('#jb_pv').innerHTML = `<b>${esc([(t.name || 'Jenis').split(' / ')[0], nmL || 'Blok', O.value.trim() || 'Objek'].join(' · '))}</b><div class="muted">Kode job: <span class="mono">${esc([regCode(reg()), l ? l.code : L.value === BARU ? 'BARU' : 'PROYEK', t.short || 'XXX', kodeObjek(O.value), kodeTgl(W.value) || 'TTBBHH'].join('-'))}-<i>urut</i></span> · Kode proyek: <span class="mono">${esc(regCode(reg()))}-${l && l.status === 'baku' ? esc(l.code) : 'LINTAS'}</span> (otomatis dari blok)</div>${t.data_required ? `<div class="muted">Data yang dikirim: ${esc(t.data_required)}</div>` : ''}${t.output ? `<div class="muted">Hasil akhir: ${esc(t.output)}</div>` : ''}`; };
   toggleNew('#jb_l'); if ($('#jb_tv')) $('#jb_tv').value = tv; D.addEventListener('change', () => { due = true; });
   L.addEventListener('change', () => { if (id || !L.value || L.value === BARU) return upd(); const m = sc.filter(s => s.location_id === L.value), pic = m.filter(s => s.duty === (studio ? 'dp' : 'pic')).map(s => acc(s.personnel_id)).find(x => x && [...P.options].some(o => o.value === x));
     if (pic) P.value = pic; if (!studio) { const as = m.filter(s => s.duty === 'asisten').map(s => acc(s.personnel_id)); [...T.options].forEach(o => { o.selected = as.includes(o.value); }); } upd(); });
@@ -139,9 +143,9 @@ new MutationObserver(() => { const x = $('#f_exclude_codes'); if (x && x.value =
 window.jtEdit = k => { const t = jtOf(k); form(`Ubah klasifikasi ${t.short}`, [{n:'name', l:'Jenis job', v:t.name, req:1}, {type:'row', items:[{n:'default_days', l:'Lama kerja bawaan (hari)', type:'number', v:t.default_days, req:1}, {n:'target_unit', l:'Satuan target', type:'select', v:t.target_unit, opts:[['ha','Luasan (ha)'],['titik','Jumlah titik']]}, sowField(t.sow_code)]}, {n:'data_required', l:'Data yang harus dikirim', v:t.data_required}, {n:'output', l:'Hasil akhir', v:t.output},
   {n:'needs_data', l:'Wajib kirim data & laporan olah sebelum selesai', type:'checkbox', v:t.needs_data}, {n:'active', l:'Aktif', type:'checkbox', v:t.active}], async d => { await run(sb.from('ref_job_type').update({...d, default_days:+d.default_days}).eq('key', k)); await loadMaster(); toast('Klasifikasi diperbarui'); go('reference'); }); };
 const _ref50 = PAGES.reference;
-PAGES.reference = async m => { await _ref50(m); m.querySelector('.sub').insertAdjacentHTML('afterend', `<div class="card"><h2 style="margin-top:0">Kode proyek</h2><div>Dibuat otomatis: <b class="mono">TIM-BLOK</b>, mis. <span class="mono">KWC-CRESTWD</span> untuk Crestwood. Kode muncul saat job atau Work Order pertama pada blok itu. Pekerjaan yang mencakup beberapa blok, atau blok yang belum diperiksa, masuk <span class="mono">TIM-LINTAS</span>.</div></div>
+PAGES.reference = async m => { await _ref50(m); m.querySelector('.sub').insertAdjacentHTML('afterend', `<div class="card"><h2 style="margin-top:0">Kode proyek</h2><div>Dibuat otomatis: <b class="mono">TIM-BLOK</b>, mis. <span class="mono">LKC-CRESTWD</span> untuk Crestwood. Kode muncul saat job atau Work Order pertama pada blok itu. Pekerjaan yang mencakup beberapa blok, atau blok yang belum diperiksa, masuk <span class="mono">TIM-LINTAS</span>.</div></div>
   ${isSH() ? `<div class="card"><h2 style="margin-top:0">Usulan job dari tim</h2><label class="chk"><input type="checkbox" ${S.set.usulan_job === true ? 'checked' : ''} onchange="setUsul(this.checked)">Izinkan Surveyor dan Data Processing mengusulkan job (tetap perlu persetujuan Section Head)</label></div>` : ''}`);
-  [...m.querySelectorAll('td')].forEach(td => { if (/^KWC-STK-2612-003$/.test(td.textContent)) td.parentElement.insertAdjacentHTML('beforebegin', '<tr><td><b>Kode proyek</b></td><td><span class="mono">KWC-CRESTWD</span></td><td>Tim – Kode blok wilayah kerja</td></tr>'); }); };
+  [...m.querySelectorAll('td')].forEach(td => { if (/^LKC-CRESTWD-STK-/.test(td.textContent)) td.parentElement.insertAdjacentHTML('beforebegin', '<tr><td><b>Kode proyek</b></td><td><span class="mono">LKC-CRESTWD</span></td><td>Tim – Kode blok wilayah kerja</td></tr>'); }); };
 window.setUsul = async v => { await run(sb.from('app_setting').update({value:v}).eq('key', 'usulan_job')); await loadMaster(); toast(v ? 'Usulan job dibuka' : 'Usulan job ditutup'); };
 
 // ---------- notifikasi ----------

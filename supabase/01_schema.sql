@@ -66,12 +66,13 @@ create table if not exists regions (
 );
 
 -- Kode tim mengikuti Register Instrumen (KWC / CKR / GMTD). Instalasi v0.1–v0.2 (LK / LC) diganti otomatis.
-update regions set code = 'KWC' where code = 'LK' and not exists (select 1 from regions where code = 'KWC');
+update regions set code = 'KWC' where code = 'LK' and not exists (select 1 from regions where code in ('KWC','LKC'));
 update regions set code = 'CKR' where code = 'LC' and not exists (select 1 from regions where code = 'CKR');
-insert into regions (code, name, coverage, utm_epsg) values
+insert into regions (code, name, coverage, utm_epsg) select * from (values
   ('KWC', 'Lippo Karawaci', 'Greater Jakarta, Jawa, luar Jawa (termasuk Pekanbaru)', 32748),
   ('CKR', 'Lippo Cikarang', 'Bekasi, Karawang, Purwakarta', 32748),
-  ('GMTD','GMTD Makassar',  'Makassar', 32750)
+  ('GMTD','GMTD Makassar',  'Makassar', 32750)) v(c, n, k, e)
+  where not (v.c = 'KWC' and exists (select 1 from regions where code = 'LKC'))   -- v0.5.2: KWC menjadi LKC
 on conflict (code) do nothing;
 
 -- Zona waktu kerja per regional (v0.4.1): KWC & CKR = WIB, GMTD Makassar = WITA.
