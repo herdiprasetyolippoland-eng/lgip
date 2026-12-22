@@ -5,7 +5,7 @@
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0F16">
-<title>LGIP Field</title>
+<title>LGIP</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <script src="config.js"></script>
@@ -18,8 +18,9 @@
   --good:#0F7A4F;--warn:#8A5A00;--crit:#B42332;--navy:#0A0F16;--mono:"IBM Plex Mono",ui-monospace,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,Roboto,sans-serif;font-size:16px;padding-bottom:84px}
-header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
-header b{flex:1;font-size:17px} header small{display:block;color:#C9D1DB;font-weight:400;font-size:12.5px}
+header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 12px;display:flex;align-items:center;gap:14px}
+header b{flex:1;font-size:18.5px;line-height:1.16;letter-spacing:-.01em} header small{display:block;color:#D5DCE5;font-weight:500;font-size:clamp(10.5px,2.93vw,13px);line-height:1.25;letter-spacing:-.005em;margin-top:4px;white-space:nowrap}
+.who{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:max(8px,calc(env(safe-area-inset-top) + 4px)) 16px 9px;font-size:13.5px;font-weight:600;position:sticky;top:0;z-index:6;border-top:1px solid #2A3442} .who span:first-child{flex:1}
 .net{font-family:var(--mono);font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--good);color:#fff}
 .net::before{content:"● "} .net.off{background:var(--crit)}
 .wrap{padding:14px}
@@ -62,7 +63,8 @@ input[type=range]{padding:0;border:0;accent-color:var(--navy)}
 </style>
 </head>
 <body>
-<header><svg role="img" aria-label="Logo LGIP" width="28" height="28" viewBox="0 0 44 44"><path d="M22 5 39 36H5z" fill="none" stroke="#F2B632" stroke-width="3"/><circle cx="22" cy="26" r="3.6" fill="#F2B632"/></svg><b>LGIP Field<small id="hsub">Aplikasi Lapangan Geospasial</small></b><span class="net" id="net">TERHUBUNG</span></header>
+<header id="hd1"><svg role="img" aria-label="Logo LGIP" width="54" height="54" viewBox="0 0 44 44" style="flex:none"><path d="M22 4 40.5 37h-37z" fill="none" stroke="#F2B632" stroke-width="2.8" stroke-linejoin="round"/><circle cx="22" cy="26" r="3.6" fill="#F2B632"/><path d="M22 14v22M11 26h22" stroke="#fff" stroke-width="1.5"/></svg><b>Lippoland Geo-Survey Intelligence Platform<small>Land Surveyor Div - Masterplanning Share Service</small></b></header>
+<div class="who"><span id="hsub"></span><span class="net" id="net">TERHUBUNG</span></div>
 <div class="wrap" id="app"></div>
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <div id="toast"></div>
@@ -926,7 +928,7 @@ setInterval(()=>{ if(navigator.onLine) sync(); }, 60000);
 setInterval(()=>{ if(navigator.onLine && F.me) refreshData(); }, 300000);
 net();
 if('serviceWorker' in navigator && location.protocol==='https:' && location.hostname!=='localhost') navigator.serviceWorker.register('sw.js');
-start();
 </script>
+<script src="v049.js"></script>
 </body>
 </html>
