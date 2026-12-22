@@ -1,4 +1,4 @@
-# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.3
+# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.4
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v0.4.4:** akun baru & reset password langsung dari Portal › Pengguna & Peran (fungsi server `supabase/functions/lgip-akun`, dipasang di Supabase › Edge Functions); password awal wajib diganti; APK ditandatangani dengan kunci tetap yang dibuat otomatis dan disimpan di `lgip_private.settings` — **cadangkan database**, karena tanpa kunci itu pembaruan APK tidak bisa dipasang menimpa versi lama.
 
 **Baru di v0.4.3 (penguatan setelah pemasangan):** tabel koordinat PostGIS terkunci, akses tanpa login dicabut penuh, akun admin terlindungi, pembacaan titik survey jauh lebih cepat, audit tidak lagi membengkak, pekerjaan worker yang terputus diantrekan ulang, akun ↔ personel ↔ pemegang alat selaras, tombol Ganti password di Portal & Android, log worker publik tidak memuat nama berkas. Skrip: `09_v043.sql`.
 

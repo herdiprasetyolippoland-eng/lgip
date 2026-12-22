@@ -676,6 +676,37 @@ window.qfUpload = () => {
   };
 })();
 
+// ---------- AKUN (fungsi server lgip-akun) ----------
+async function akunFn(body){
+  const {data, error} = await sb.functions.invoke('lgip-akun', {body});
+  if (error) { let m = 'Fungsi akun tidak dapat dihubungi. Coba lagi.'; try { m = (await error.context.json()).error || m; } catch(e) {} throw new Error(m); }
+  return data;
+}
+function showCred(r, title){
+  const url = location.href.split(/[?#]/)[0], txt = `Akun LGIP\nPortal: ${url}\nEmail: ${r.email}\nPassword awal: ${r.password}\nGanti password saat pertama masuk.`;
+  setTimeout(() => { $('#modalBox').innerHTML = `<h1>${esc(title)}</h1><div class="muted">Sampaikan langsung kepada pemilik akun. Password ini hanya tampil sekali dan tidak disimpan.</div>
+    <pre class="mono" style="background:var(--chip);padding:12px;border-radius:8px;white-space:pre-wrap;user-select:all">${esc(txt)}</pre>
+    ${(r.warnings || []).map(w => `<div style="margin-bottom:6px">${tag('Perhatian', 'warn')} ${esc(w)}</div>`).join('')}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="ghost" id="cpCred">Salin</button><button onclick="closeModal();$('#modalBox').innerHTML=''">Sudah dicatat</button></div>`;
+    $('#modal').style.display = 'flex';
+    $('#cpCred').onclick = () => navigator.clipboard.writeText(txt).then(() => toast('Disalin'), () => toast('Pilih teksnya lalu salin manual', true)); }, 60);
+}
+window.accountForm = async () => {
+  const pers = (await run(sb.from('personnel').select('id,code,full_name,region_id,position,email').is('profile_id', null).eq('active', true).order('code')));
+  form('Akun baru', [
+    {n:'pers', l:'Ambil dari Register personel', type:'select', opts:pers.map(p => [p.id, `${p.code} — ${p.full_name}`]), hint:'Kosongkan bila belum ada di Register'},
+    {type:'row', items:[{n:'full_name', l:'Nama lengkap', req:1}, {n:'email', l:'Email kantor', type:'email', req:1}]},
+    {type:'row', items:[{n:'role', l:'Peran', type:'select', req:1, v:'surveyor', opts:Object.entries(ROLE).filter(([k]) => k !== 'admin' || is('admin'))},
+                        {n:'region_id', l:'Tim regional', type:'select', v:S._tmR, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`]), hint:'Wajib untuk surveyor, asisten dan Data Processing'}]}
+  ], async d => { const r = await akunFn({action:'create', email:d.email, full_name:d.full_name, role:d.role, region_id:d.region_id ? +d.region_id : null, personnel_id:d.pers});
+    try { await loadMaster(); go(S.page); } catch(e) {} showCred(r, 'Akun dibuat'); }, 'Buat akun');
+  $('#f_pers').onchange = e => { const p = pers.find(x => x.id === e.target.value); if (!p) return;
+    $('#f_full_name').value = p.full_name; if (p.email) $('#f_email').value = p.email; if (p.region_id) $('#f_region_id').value = p.region_id; if (p.position && $(`#f_role option[value="${p.position}"]`)) $('#f_role').value = p.position; };
+};
+window.resetPw = id => { const u = S.profiles.find(x => x.id === id) || {};
+  form(`Reset password — ${u.full_name || ''}`, [{type:'html', html:'<div class="muted">Password lama langsung tidak berlaku. Password baru tampil sekali dan harus diganti pemiliknya saat masuk.</div>'}],
+    async () => showCred(await akunFn({action:'reset', user_id:id}), 'Password baru'), 'Reset'); };
+
 // ---------- TIM & INSTRUMEN (Section Head) ----------
 PAGES.team = async m => {
   const rg = S._tmR || S.me.region_id || S.regions[0]?.id;
@@ -707,7 +738,7 @@ PAGES.team = async m => {
        {l:'Job aktif', cls:'right', f:u => jobs(u.id)}, {l:'Pegang alat', cls:'right', f:u => holds(u.id)},
        {l:'', f:u => canW ? `<button class="sm ghost" onclick="memberForm2('${u.id}')">Ubah</button>` : ''}], 'Belum ada anggota')}
      ${unlinked.length ? `<div class="muted" style="font-size:12px;margin-top:8px">Personel tanpa akun: ${unlinked.map(p => `${esc(p.code)} ${esc(p.full_name)}`).join(', ')} — isi email kantor di Register › Personel (terhubung otomatis ke akun dengan email sama), atau pilih personelnya lewat tombol Ubah pada anggota.</div>` : ''}
-     ${canW ? `<div class="toolbar" style="margin-top:10px"><button class="sm" onclick="psEdit()">+ Personel</button>${unassigned.length ? `<span class="muted" style="font-size:12px">${unassigned.length} akun belum punya regional — tampil di sini setelah diberi regional lewat Ubah.</span>` : ''}</div>` : ''}
+     ${canW ? `<div class="toolbar" style="margin-top:10px"><button class="sm" onclick="accountForm()">+ Akun</button><button class="sm ghost" onclick="psEdit()">+ Personel</button>${unassigned.length ? `<span class="muted" style="font-size:12px">${unassigned.length} akun belum punya regional — tampil di sini setelah diberi regional lewat Ubah.</span>` : ''}</div>` : ''}
      ${canW && unassigned.length ? table(unassigned, [{l:'Akun baru / tanpa regional', f:u => `${esc(u.full_name)} <span class="muted">${esc(u.email || '')}</span>`},
        {l:'', f:u => `<button class="sm" onclick="memberForm2('${u.id}')">Tetapkan tim</button>`}]) : ''}</div>
     <div class="card"><h2 style="margin-top:0">Instrumen tim (${teq.filter(e => e.boleh_dipakai).length}/${teq.length} laik pakai)</h2>

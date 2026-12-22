@@ -168,17 +168,17 @@ function viewLogin(){
   $('#lf').onsubmit = async e => { e.preventDefault(); const {error} = await sb.auth.signInWithPassword({email:$('#le').value,password:$('#lp').value});
     if(error) return toast(/invalid login/i.test(error.message)?'Email atau password salah.':error.message,true); start(); };
 }
-function viewPassword(){
+function viewPassword(first=false){
   if(!navigator.onLine) return toast('Ganti password memerlukan sinyal internet',true);
   $('#app').innerHTML = `<div class="card"><h2>Ganti password</h2><form id="pf"><label>Password baru *</label><input id="np1" type="password" required autocomplete="new-password">
     <label>Ulangi password baru *</label><input id="np2" type="password" required autocomplete="new-password"><div class="muted">Minimal 10 karakter, berisi huruf dan angka.</div>
     <div style="margin-top:16px"><button type="submit">Simpan password</button></div></form>
-    <div style="margin-top:10px"><button class="ghost" onclick="show(TABS[group()][0][0])">Batal</button></div></div>`;
+    <div style="margin-top:10px">${first ? '<button class="ghost" onclick="logout()">Keluar</button>' : '<button class="ghost" onclick="show(TABS[group()][0][0])">Batal</button>'}</div></div>`;
   $('#pf').onsubmit = async e => { e.preventDefault(); const a=$('#np1').value, b=$('#np2').value;
     if(a!==b) return toast('Kedua password tidak sama',true);
     if(a.length<10||!/[a-z]/i.test(a)||!/\d/.test(a)) return toast('Minimal 10 karakter, berisi huruf dan angka',true);
-    const {error} = await sb.auth.updateUser({password:a}); if(error) return toast(error.message,true);
-    toast('Password diganti'); show(TABS[group()][0][0]); };
+    const {error} = await sb.auth.updateUser({password:a, data:{must_change_password:false}}); if(error) return toast(error.message,true);
+    toast('Password diganti'); if (first) { await sb.auth.refreshSession(); start(); } else show(TABS[group()][0][0]); };
 }
 async function start(){
   await DB.open();
@@ -191,6 +191,7 @@ async function start(){
     F.me = F.me || await cacheGet('me');
   }
   if(!F.me || !F.me.active){ $('#app').innerHTML = `<div class="card"><h2>Akun belum aktif</h2><div class="muted">Minta Section Head mengaktifkan akun & menetapkan peran Anda di Portal.</div><br><button class="ghost" onclick="logout()">Keluar</button></div>`; return; }
+  if (session?.user?.user_metadata?.must_change_password && navigator.onLine) { $('#tabs').style.display='none'; viewPassword(true); return toast('Ganti password awal untuk melanjutkan'); }
   buildTabs();
   await refreshData(); show(TABS[group()][0][0]); sync();
 }

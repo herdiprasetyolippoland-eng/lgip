@@ -35,11 +35,26 @@ jobs:
         run: npx capacitor-assets generate --android --iconBackgroundColor '#0b1626' --splashBackgroundColor '#0b1626'
       - name: Sinkron web ke Android
         run: npx cap sync android
+      - name: Kunci tanda tangan tetap (dari skema privat database)
+        env: { LGIP_DB_URL: '${{ secrets.LGIP_DB_URL }}' }
+        run: pip install -q "psycopg[binary]" && python3 tools/apk_key.py
+      - name: Nomor versi
+        run: |
+          V=$(grep -oP 'VERSION: "\K[^"]+' ../config.js)
+          sed -i "s/versionCode .*/versionCode ${{ github.run_number }}/; s/versionName .*/versionName \"$V\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
       - name: Build APK
         working-directory: field/android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -Pandroid.injected.signing.store.file="$APK_KS" -Pandroid.injected.signing.store.password="$APK_PW" -Pandroid.injected.signing.key.alias=lgip -Pandroid.injected.signing.key.password="$APK_PW"
+      - name: Periksa tanda tangan
+        run: |
+          S=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          $S/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep "SHA-256" | tee /tmp/sertifikat.txt
+          rm -f "$APK_KS"
       - name: Beri nama APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk LGIP-Field-${{ github.run_number }}.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk LGIP-Field-${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
         with: { name: LGIP-Field-APK, path: field/LGIP-Field-*.apk }
       - name: Terbitkan di Releases
@@ -48,4 +63,4 @@ jobs:
           tag_name: field-build-${{ github.run_number }}
           name: LGIP Field build ${{ github.run_number }}
           files: field/LGIP-Field-*.apk
-          body: APK uji coba LGIP Field (debug build). Unduh di HP Android, izinkan "Instal dari sumber tidak dikenal".
+          body: APK LGIP Field, ditandatangani dengan kunci tetap sehingga bisa dipasang menimpa versi sebelumnya (mulai build 3). Unduh di HP Android, izinkan "Instal dari sumber tidak dikenal".

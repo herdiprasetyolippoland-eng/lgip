@@ -233,7 +233,7 @@ window.changePassword = () => form('Ganti password', [
   {n:'p1',l:'Password baru',type:'password',req:1,hint:'Minimal 10 karakter, berisi huruf dan angka'},{n:'p2',l:'Ulangi password baru',type:'password',req:1}
 ], async d => { if(d.p1!==d.p2) throw new Error('Kedua password tidak sama.');
   if(d.p1.length<10||!/[a-z]/i.test(d.p1)||!/\d/.test(d.p1)) throw new Error('Minimal 10 karakter, berisi huruf dan angka.');
-  await run(sb.auth.updateUser({password:d.p1})); toast('Password diganti'); }, 'Ganti');
+  await run(sb.auth.updateUser({password:d.p1, data:{must_change_password:false}})); toast('Password diganti'); }, 'Ganti');
 async function logout(){ await sb.auth.signOut(); location.reload(); }
 
 async function boot(){
@@ -256,6 +256,7 @@ async function boot(){
   await loadMaster();
   const sw = $('#appSwitch'); if(!is(...CC_ROLES)) sw.querySelector('[data-app=cc]').style.display='none';
   sw.querySelectorAll('button').forEach(b=>b.onclick=()=>switchApp(b.dataset.app));
+  if (S.user.user_metadata?.must_change_password) { changePassword(); toast('Password awal harus diganti sebelum melanjutkan'); }
   switchApp(((location.hash==='#cc' && is(...CC_ROLES)) || is('executive','head_geodetic')) ? 'cc' : 'portal');
 }
 async function claimAdmin(){ const r = await run(sb.rpc('claim_first_admin')); toast(r); setTimeout(()=>location.reload(),1200); }
@@ -760,9 +761,10 @@ window.dictForm = code => { const d = S.dict.find(x=>x.code===code) || {active:t
 // ---------- PENGGUNA ----------
 PAGES.users = async m => {
   const rows = await run(sb.from('profiles').select('*').order('active').order('full_name'));
-  m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Buat akun lewat Supabase › Authentication › Users › Add user › Create new user (email kantor, password awal, Auto confirm). Akun langsung muncul di sini dengan status menunggu aktivasi: tekan Atur untuk menetapkan peran, regional dan mengaktifkan.</div>
+  m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Buat akun, atur peran & regional, dan reset password anggota tim di sini. Password awal tampil sekali; pemiliknya wajib menggantinya saat pertama masuk.</div>
+   <div class="toolbar"><button onclick="accountForm()">+ Akun baru</button></div>
    <div class="card">${table(rows,[{l:'Nama',k:'full_name'},{l:'Email',k:'email'},{l:'Peran',f:r=>esc(ROLE[r.role])},{l:'Regional',f:r=>esc(regName(r.region_id))},
-     {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>`}])}</div>
+     {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>${r.id!==S.me.id && (r.role!=='admin'||is('admin'))?` <button class="sm ghost" onclick="resetPw('${r.id}')">Reset password</button>`:''}`}])}</div>
    <div class="card"><h2 style="margin-top:0">Matriks peran</h2>${roleMatrix()}</div>`;
   window._users = rows;
 };
