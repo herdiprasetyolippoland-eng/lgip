@@ -12,7 +12,7 @@ go = async function (k) { const nav = S.nav; S.nav = false;
   if (k === 'projects') k = 'prjdata'; if (S.page === 'room' && S.room && BACK2ROOM.includes(k) && !nav) k = 'room'; else if (k === 'room' && nav) S.room = null;
   const same = k === 'room' && S.page === 'room' && S.room && $('#room')?.dataset.id === S.room; if (same) return roomDraw();
   await _go60(k); k = S.page; const p = PAR[k]; if (!p) return; document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.k === p));
-  if (!(k === 'room' && S.room)) $('#main').insertAdjacentHTML('afterbegin', `<div class="subtab" role="tablist">${SUB[p].map(([x, l]) => `<button role="tab" aria-selected="${x === k}" class="${x === k ? 'on' : ''}" onclick="go('${x}')">${l}</button>`).join('')}</div>`);
+  $('#main .subtab')?.remove(); if (!(k === 'room' && S.room)) $('#main').insertAdjacentHTML('afterbegin', `<div class="subtab" role="tablist">${SUB[p].map(([x, l]) => `<button role="tab" aria-selected="${x === k}" class="${x === k ? 'on' : ''}" onclick="go('${x}')">${l}</button>`).join('')}</div>`);
 };
 document.head.insertAdjacentHTML('beforeend', `<style>
  .subtab{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:-6px 0 18px} .subtab button{background:none;color:var(--ink2);border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 14px;font-weight:500} .subtab button.on{color:var(--ink);border-color:var(--amber);font-weight:650} .subtab button:hover{background:var(--hover)}
