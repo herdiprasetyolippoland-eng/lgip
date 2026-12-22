@@ -64,7 +64,7 @@ def main():
              "SV2": ("surveyor", "CKR"), "EXE": ("executive", "KWC")}
     for k, (role, rc) in roles.items():
         s.q("update profiles set active=true, role=%s, region_id=%s, full_name=%s where id=%s", (role, reg[rc], k, U[k]))
-    s.q("update profiles set full_name='DP KWC' where id=%s", (U["DPK"],))
+    s.q("update profiles set full_name='DP KWC (uji)' where id=%s", (U["DPK"],))
     rutin = s.one("select id from projects where code='KWC-RUTIN'")
     check("Proyek rutin per regional tersedia (wadah job tanpa Work Order)", rutin is not None and
           s.one("select count(*) n from projects where code like %s", ('%-RUTIN',))["n"] == len(reg))
@@ -165,7 +165,7 @@ def main():
     s.q("""insert into survey_files (id, project_id, assignment_id, handover_id, file_name, format, storage_path, stage)
            values (%s,%s,%s,%s,'batas_blokC.csv','CSV',%s,'raw')""", (f1, pid, j1, h1, f"{pid}/handover/{h1}/batas_blokC.csv"))
     h = s.as_(None).one("select to_user, status, project_id from data_handovers where id=%s", (h1,))
-    check("Serah terima otomatis ditujukan ke Data Processing regional (DP KWC)", str(h["to_user"]) == U["DPK"] and h["status"] == "dikirim", h["status"])
+    check("Serah terima otomatis ditujukan ke Data Processing regional", str(h["to_user"]) == U["DPK"] and h["status"] == "dikirim", h["status"])
     e = s.as_("SV1").err("""insert into data_handovers (assignment_id, from_user) values (%s,%s)""", (j1, U["AS1"]))
     check("Serah terima tidak bisa atas nama orang lain", e is not None, e)
     check("DP regional lain tidak melihat serah terima KWC", s.as_("DPC").one("select count(*) n from data_handovers where id=%s", (h1,))["n"] == 0)
@@ -281,8 +281,8 @@ def main():
           f"tahap={k['tahap']}, terima WO {k['terima_wo_jam']} jam")
     kp = {r["full_name"]: r for r in s.q("select * from v_kpi_person_month where bulan=date_trunc('month', wib_today())::date")}
     check("KPI bulanan personel lapangan & Data Processing memiliki skor",
-          kp["SV1"]["skor"] is not None and kp["DP KWC"]["skor"] is not None and kp["DP KWC"]["dp_hari_lapor"] == 1,
-          f"SV1 {kp['SV1']['skor']}, DP {kp['DP KWC']['skor']}")
+          kp["SV1"]["skor"] is not None and kp["DP KWC (uji)"]["skor"] is not None and kp["DP KWC (uji)"]["dp_hari_lapor"] == 1,
+          f"SV1 {kp['SV1']['skor']}, DP {kp['DP KWC (uji)']['skor']}")
     check("KPI Section Head: waktu respon approval", s.one("select count(*) n from v_kpi_section_head")["n"] >= 3)
     e = s.as_("DPK").err("update kpi_targets set target=50 where key='dp_respon_jam'")
     tv = s.as_(None).one("select target from kpi_targets where key='dp_respon_jam'")["target"]

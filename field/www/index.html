@@ -164,11 +164,21 @@ function viewLogin(){
     <form id="lf"><label>Email</label><input id="le" type="email" required autocomplete="username">
     <label>Password</label><input id="lp" type="password" required autocomplete="current-password">
     <div style="margin-top:16px"><button type="submit">Masuk</button></div></form>
-    <div style="margin-top:10px"><button class="ghost" id="ml">Kirim link masuk ke email</button></div></div>`;
+    <div class="muted" style="margin-top:12px">Lupa password? Hubungi Section Head.</div></div>`;
   $('#lf').onsubmit = async e => { e.preventDefault(); const {error} = await sb.auth.signInWithPassword({email:$('#le').value,password:$('#lp').value});
-    if(error) return toast(error.message,true); start(); };
-  $('#ml').onclick = async () => { const {error} = await sb.auth.signInWithOtp({email:$('#le').value, options:{emailRedirectTo:location.href.split('#')[0]}});
-    error?toast(error.message,true):toast('Link dikirim ke email'); };
+    if(error) return toast(/invalid login/i.test(error.message)?'Email atau password salah.':error.message,true); start(); };
+}
+function viewPassword(){
+  if(!navigator.onLine) return toast('Ganti password memerlukan sinyal internet',true);
+  $('#app').innerHTML = `<div class="card"><h2>Ganti password</h2><form id="pf"><label>Password baru *</label><input id="np1" type="password" required autocomplete="new-password">
+    <label>Ulangi password baru *</label><input id="np2" type="password" required autocomplete="new-password"><div class="muted">Minimal 10 karakter, berisi huruf dan angka.</div>
+    <div style="margin-top:16px"><button type="submit">Simpan password</button></div></form>
+    <div style="margin-top:10px"><button class="ghost" onclick="show(TABS[group()][0][0])">Batal</button></div></div>`;
+  $('#pf').onsubmit = async e => { e.preventDefault(); const a=$('#np1').value, b=$('#np2').value;
+    if(a!==b) return toast('Kedua password tidak sama',true);
+    if(a.length<10||!/[a-z]/i.test(a)||!/\d/.test(a)) return toast('Minimal 10 karakter, berisi huruf dan angka',true);
+    const {error} = await sb.auth.updateUser({password:a}); if(error) return toast(error.message,true);
+    toast('Password diganti'); show(TABS[group()][0][0]); };
 }
 async function start(){
   await DB.open();
@@ -296,7 +306,7 @@ VIEWS.home = async () => {
    </div>
    <div class="card"><h2>Job saya (${activeA.length})</h2>${activeA.map(cardA).join('')||'<div class="muted">Tidak ada job aktif.</div>'}
      <button class="ghost" onclick="newJob()">+ Job baru (usulan)</button></div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti password</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 function cardA(a){
   const late = a.due_date < today() && a.status!=='submitted';
@@ -548,7 +558,7 @@ VIEWS.dphome = async () => {
     <div style="margin-top:10px"><button class="${todayRep?'ghost':''}" onclick="show('dpreport')">${todayRep?'Laporan harian hari ini sudah dibuat':'BUAT LAPORAN HARIAN'}</button></div></div>
    <button class="ghost" style="margin-bottom:12px" onclick="show('dphist')">Riwayat laporan & pengajuan</button>
    <div class="card soft muted">Perubahan register instrumen, kalibrasi, personel & kamus kode diajukan dari Portal (laptop) dan berlaku setelah disetujui Section Head.</div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti password</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 VIEWS.inbox = async () => {
   if (navigator.onLine) await refreshData();
@@ -641,7 +651,7 @@ VIEWS.shhome = async () => {
      ${kv(sum('st_menunggu'),'Data belum diterima DP', sum('st_menunggu')?'warn':'')}${kv(sum('st_diolah'),'Data sedang diolah')}${kv(fs.filter(x=>x.in_field).length,'Personel di lapangan')}${kv(al.length,'Alert terbuka', al.some(a=>a.severity==='critical')?'bad':'')}</div>
      <div class="row" style="margin-top:12px"><button onclick="woForm()">+ Work Order</button><button class="ghost" onclick="show('wo')">Job & rotasi</button></div>
      <div class="muted" style="margin-top:8px">Susunan tim & pemindahan instrumen: Portal › Tim & Instrumen.</div></div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti password</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 VIEWS.wo = async () => {
   if (needNet()) return; await loadUsers();
@@ -783,7 +793,7 @@ VIEWS.leadhome = async () => {
      ${kv(r.st_menunggu+r.st_diolah,'Data di Data Processing')}${kv(r.job_usulan+r.lapangan_review+r.olah_review+r.harian_dp_review+r.perubahan_menunggu,'Menunggu Section Head', 'warn')}${kv(r.validasi_menunggu,'Validasi data')}</div></div>`).join('')
    + `<div class="card"><h2>Alert terbaru</h2>${al.map(a=>`<div class="li"><span class="tag ${a.severity==='critical'?'bad':'warn'}">${a.severity}</span>${esc(a.title)}</div>`).join('')||'<div class="muted">Tidak ada alert terbuka.</div>'}
      <div class="muted" style="margin-top:8px">Analisis lengkap & approval engineering ada di Command Center (laptop).</div></div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti password</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 
 // =====================================================================

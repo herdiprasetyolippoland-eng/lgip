@@ -70,7 +70,7 @@ nav a.on{background:var(--nav-on);color:var(--ink);border-left-color:var(--amber
 main{flex:999 1 560px;padding:20px 26px 40px;min-width:0}
 h1{font-size:22px;margin:0 0 4px;font-weight:700} h2{font-size:15.5px;margin:18px 0 8px;color:var(--ink);font-weight:600}
 .sub{color:var(--ink3);font-size:13px;margin-bottom:14px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px;overflow-x:auto}
 .grid{display:grid;gap:12px}
 .kpis{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px}
@@ -128,6 +128,7 @@ label.chk input{width:15px;min-width:0 !important;height:15px;padding:0;margin:0
   <div class="crs" id="crsChip">SRGI2013 · UTM · INAGeoid2020</div>
   <div class="who"><div id="whoName" style="font-weight:600;color:#E8EEF5"></div><div id="whoRole"></div></div>
   <button class="ghost sm" id="themeBtn" onclick="toggleTheme()">Mode Night</button>
+  <button class="ghost sm" onclick="changePassword()">Ganti password</button>
   <button class="ghost sm" onclick="logout()">Keluar</button>
 </header>
 <div class="layout" id="layout" style="display:none"><nav id="nav" aria-label="Menu"></nav><main id="main"></main></div>
@@ -148,7 +149,7 @@ const fmtD = d => d ? new Date(d).toLocaleDateString('id-ID',{day:'2-digit',mont
 const fmtDT = d => d ? new Date(d).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '—';
 const num = (v,d=0) => (v===null||v===undefined||v==='') ? '—' : Number(v).toLocaleString('id-ID',{maximumFractionDigits:d});
 const ROLE = {surveyor:'Surveyor Field',asisten_surveyor:'Asisten Surveyor',data_processor:'Survey Database & Data Processing',
-  team_leader:'Survey Team Leader',head_geodetic:'Head of Geodetic Engineering / Masterplanning',executive:'Executive Management',admin:'Administrator'};
+  team_leader:'Section Head',head_geodetic:'Head of Geodetic Engineering / Masterplanning',executive:'Executive Management',admin:'Administrator'};
 const is = (...r) => S.me && r.includes(S.me.role);
 const MGR = ['team_leader','head_geodetic','admin'];
 const CC_ROLES = ['team_leader','head_geodetic','executive','admin','data_processor'];
@@ -221,16 +222,18 @@ function showLogin(msg=''){
    ${CFG.SUPABASE_URL?.includes('GANTI')?'<div class="card" style="border-color:var(--crit)">config.js belum diisi URL & anon key Supabase.</div>':''}
    <form id="lf"><label>Email kantor</label><input id="le" type="email" required autocomplete="username">
    <label>Password</label><input id="lp" type="password" required autocomplete="current-password">
-   <div style="display:flex;gap:8px;margin-top:14px"><button type="submit">Masuk</button>
-   <button type="button" class="ghost" id="magic">Kirim link masuk ke email</button></div></form>
+   <div style="display:flex;gap:8px;margin-top:14px"><button type="submit">Masuk</button></div></form>
+   <div class="muted" style="margin-top:12px;font-size:12px">Lupa password? Hubungi Section Head / admin LGIP.</div>
    <div class="muted" style="margin-top:10px;font-size:12px">${esc(msg)}</div></div>`;
   $('#lf').onsubmit = async e => { e.preventDefault();
     const {error} = await sb.auth.signInWithPassword({email:$('#le').value, password:$('#lp').value});
-    if(error) toast('Gagal masuk: '+error.message, true); };
-  $('#magic').onclick = async () => { const email=$('#le').value; if(!email) return toast('Isi email dulu',true);
-    const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo: location.href.split('#')[0]}});
-    error ? toast(error.message,true) : toast('Link masuk dikirim ke '+email); };
+    if(error) toast(/invalid login/i.test(error.message)?'Email atau password salah.':'Gagal masuk: '+error.message, true); };
 }
+window.changePassword = () => form('Ganti password', [
+  {n:'p1',l:'Password baru',type:'password',req:1,hint:'Minimal 10 karakter, berisi huruf dan angka'},{n:'p2',l:'Ulangi password baru',type:'password',req:1}
+], async d => { if(d.p1!==d.p2) throw new Error('Kedua password tidak sama.');
+  if(d.p1.length<10||!/[a-z]/i.test(d.p1)||!/\d/.test(d.p1)) throw new Error('Minimal 10 karakter, berisi huruf dan angka.');
+  await run(sb.auth.updateUser({password:d.p1})); toast('Password diganti'); }, 'Ganti');
 async function logout(){ await sb.auth.signOut(); location.reload(); }
 
 async function boot(){
@@ -330,6 +333,7 @@ function switchApp(app){
   setupRealtime();
 }
 async function go(k){
+  if (S.page !== k) window.scrollTo(0, 0);
   S.page = k;
   document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on', a.dataset.k===k));
   const m = $('#main'); m.innerHTML = '<div class="empty">Memuat…</div>';
@@ -714,7 +718,7 @@ PAGES.approvals = async m => {
   const [q, hist] = await Promise.all([run(sb.from('v_review_queue').select('*').order('submitted_at')),
     run(sb.from('approvals').select('*').order('decided_at',{ascending:false}).limit(100))]);
   const mine = r => (r.approver==='team_leader' && is('team_leader','admin')) || (r.approver==='head_geodetic' && is('head_geodetic','admin'));
-  m.innerHTML = `<h1>Review & Approval</h1><div class="sub">Matriks wewenang: laporan & penugasan → Team Leader; processed→validated → Team Leader (wajib lolos QA/QC); validated→approved & deliverable → Head of Geodetic.</div>
+  m.innerHTML = `<h1>Review & Approval</h1><div class="sub">Matriks wewenang: laporan & penugasan → Section Head; processed→validated → Section Head (wajib lolos QA/QC); validated→approved & deliverable → Head of Geodetic.</div>
    <div class="card"><h2 style="margin-top:0">Menunggu keputusan</h2>${table(q,[{l:'Jenis',k:'entity_type'},{l:'Proyek',k:'project_code'},{l:'Item',k:'title'},{l:'Diajukan',f:r=>fmtDT(r.submitted_at)},
      {l:'Penyetuju',f:r=>esc(ROLE[r.approver])},{l:'',f:r=>mine(r)?`<button class="sm ok" onclick="decideUI('${r.entity_type}','${r.entity_id}','approved')">Setujui</button> <button class="sm bad" onclick="decideUI('${r.entity_type}','${r.entity_id}','returned')">Kembalikan</button>`:'<span class="muted">—</span>'}])}</div>
    <div class="card"><h2 style="margin-top:0">Riwayat keputusan</h2>${table(hist,[{l:'Waktu',f:r=>fmtDT(r.decided_at)},{l:'Jenis',k:'entity_type'},{l:'Keputusan',f:r=>st(r.decision)},{l:'Oleh',f:r=>esc(userName(r.decided_by))},{l:'Peran',f:r=>esc(ROLE[r.decided_role])},{l:'Catatan',k:'note'}])}</div>`;
@@ -756,7 +760,7 @@ window.dictForm = code => { const d = S.dict.find(x=>x.code===code) || {active:t
 // ---------- PENGGUNA ----------
 PAGES.users = async m => {
   const rows = await run(sb.from('profiles').select('*').order('active').order('full_name'));
-  m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Undang pengguna lewat Supabase › Authentication › Users › Invite (email kantor). Setelah mereka masuk, atur peran & regional di sini.</div>
+  m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Buat akun lewat Supabase › Authentication › Users › Add user › Create new user (email kantor, password awal, Auto confirm). Akun langsung muncul di sini dengan status menunggu aktivasi: tekan Atur untuk menetapkan peran, regional dan mengaktifkan.</div>
    <div class="card">${table(rows,[{l:'Nama',k:'full_name'},{l:'Email',k:'email'},{l:'Peran',f:r=>esc(ROLE[r.role])},{l:'Regional',f:r=>esc(regName(r.region_id))},
      {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>`}])}</div>
    <div class="card"><h2 style="margin-top:0">Matriks peran</h2>${roleMatrix()}</div>`;
@@ -802,7 +806,7 @@ PAGES.audit = async m => {
 // COMMAND CENTER
 // =====================================================================
 PAGES.cc_overview = async m => {
-  const [o, h] = await Promise.all([run(sb.from('v_cc_overview').select('*').single()), run(sb.from('v_project_health').select('*').eq('status','active').order('code'))]);
+  const [o, h] = await Promise.all([run(sb.from('v_cc_overview').select('*').single()), run(sb.from('v_project_health').select('*').eq('status','active').not('code','like','%-RUTIN').order('code'))]);
   const k = (l,v,s,kind) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v??'—'}</div><div class="s">${s||''}</div></div>`;
   m.innerHTML = `<h1>Executive Overview</h1><div class="sub">Semua angka dihitung langsung dari database · diperbarui ${fmtDT(o.generated_at)}</div>
    <div class="grid kpis">

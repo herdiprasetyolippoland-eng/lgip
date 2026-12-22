@@ -706,7 +706,7 @@ PAGES.team = async m => {
           + (lv.find(l => l.profile_id === u.id) ? ' ' + tag(`${LEAVE_K[lv.find(l => l.profile_id === u.id).kind]} s/d ${fmtD(lv.find(l => l.profile_id === u.id).end_date)}`, 'warn') : '')},
        {l:'Job aktif', cls:'right', f:u => jobs(u.id)}, {l:'Pegang alat', cls:'right', f:u => holds(u.id)},
        {l:'', f:u => canW ? `<button class="sm ghost" onclick="memberForm2('${u.id}')">Ubah</button>` : ''}], 'Belum ada anggota')}
-     ${unlinked.length ? `<div class="muted" style="font-size:12px;margin-top:8px">Personel tanpa akun: ${unlinked.map(p => `${esc(p.code)} ${esc(p.full_name)}`).join(', ')} — terhubung otomatis saat akun dengan email yang sama dibuat.</div>` : ''}
+     ${unlinked.length ? `<div class="muted" style="font-size:12px;margin-top:8px">Personel tanpa akun: ${unlinked.map(p => `${esc(p.code)} ${esc(p.full_name)}`).join(', ')} — isi email kantor di Register › Personel (terhubung otomatis ke akun dengan email sama), atau pilih personelnya lewat tombol Ubah pada anggota.</div>` : ''}
      ${canW ? `<div class="toolbar" style="margin-top:10px"><button class="sm" onclick="psEdit()">+ Personel</button>${unassigned.length ? `<span class="muted" style="font-size:12px">${unassigned.length} akun belum punya regional — tampil di sini setelah diberi regional lewat Ubah.</span>` : ''}</div>` : ''}
      ${canW && unassigned.length ? table(unassigned, [{l:'Akun baru / tanpa regional', f:u => `${esc(u.full_name)} <span class="muted">${esc(u.email || '')}</span>`},
        {l:'', f:u => `<button class="sm" onclick="memberForm2('${u.id}')">Tetapkan tim</button>`}]) : ''}</div>
@@ -727,12 +727,18 @@ PAGES.team = async m => {
 };
 window.memberForm2 = id => {
   const u = S.profiles.find(x => x.id === id) || {};
+  const pers = S._pers || [], cur = pers.find(p => p.profile_id === id);
   form(`Ubah anggota — ${u.full_name || ''}`, [
     {type:'row', items:[{n:'role', l:'Peran', type:'select', req:1, v:u.role, opts:Object.entries(ROLE).filter(([k]) => k !== 'admin' || is('admin'))},
                         {n:'region_id', l:'Tim regional', type:'select', req:1, v:u.region_id, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`])}]},
+    {n:'pers', l:'Data personel di Register', type:'select', v:cur?.id, opts:pers.filter(p => !p.profile_id || p.id === cur?.id).map(p => [p.id, `${p.code} — ${p.full_name}`]), hint:'Menghubungkan akun dengan pemegang alat, sehingga alert kalibrasi sampai ke orangnya'},
     {n:'active', l:'Akun aktif', type:'checkbox', v:u.active},
     {type:'html', html:'<div class="muted" style="font-size:12px">Job aktif orang ini tidak ikut pindah otomatis — gunakan Rotasi tim di menu Job bila perlu. Data personel di Register ikut diperbarui.</div>'}
   ], async d => { await run(sb.rpc('set_user_access', {p_user:id, p_role:d.role, p_region:+d.region_id, p_active:d.active}));
+    if ((d.pers || null) !== (cur?.id || null)) {
+      if (cur) await run(sb.from('personnel').update({profile_id:null, email:null}).eq('id', cur.id));
+      if (d.pers) await run(sb.from('personnel').update({profile_id:id}).eq('id', d.pers));
+    }
     await loadMaster(); toast('Susunan tim diperbarui & tercatat'); go('team'); });
 };
 window.moveEq = id => {

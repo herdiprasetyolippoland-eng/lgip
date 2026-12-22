@@ -1,4 +1,4 @@
-# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.2
+# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.3
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,10 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v0.4.3 (penguatan setelah pemasangan):** tabel koordinat PostGIS terkunci, akses tanpa login dicabut penuh, akun admin terlindungi, pembacaan titik survey jauh lebih cepat, audit tidak lagi membengkak, pekerjaan worker yang terputus diantrekan ulang, akun ↔ personel ↔ pemegang alat selaras, tombol Ganti password di Portal & Android, log worker publik tidak memuat nama berkas. Skrip: `09_v043.sql`.
+
+> `supabase/06_seed_register.sql` memuat nama personel dan nomor seri alat, sehingga **tidak disimpan di repo publik**. Berkasnya ada di folder LGIP internal.
 
 **Baru di v0.4.2:**
 - **Job Lapangan vs Job Studio.** Job lapangan (topografi, batas, stake out, as-built, BM, drone, volume) untuk PIC Surveyor & Asisten; job studio (olah data, gambar/drafting, laporan/BA, update database, peta & layout, analisis) untuk Data Processing. Menu berbeda: PIC melihat **Job Lapangan**, Data Processing melihat **Job Studio** (Portal & Android); Section Head melihat keduanya. Database menolak job lapangan untuk Data Processing dan sebaliknya; rotasi mengikuti kategori.
@@ -103,7 +107,7 @@ field/                             ← Field Application (PWA + pembungkus Andro
 
 ## 2. Pemasangan (semua lewat browser)
 
-> **Memperbarui dari v0.1/v0.2?** Jalankan ulang skrip **01 → 02 → 03 → 04 → 05 → 06 → 07 → 08** (semua aman diulang; kode regional LK/LC otomatis menjadi KWC/CKR), lalu unggah ulang seluruh berkas ke GitHub. APK dibangun ulang otomatis.
+> **Memperbarui dari v0.1/v0.2?** Jalankan ulang skrip **01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09** (semua aman diulang; kode regional LK/LC otomatis menjadi KWC/CKR), lalu unggah ulang seluruh berkas ke GitHub. APK dibangun ulang otomatis.
 
 ### Langkah 1 — Proyek Supabase
 Buka https://supabase.com/dashboard dan buat proyek baru `LGIP` (region Singapore). Simpan **password database**, karena dipakai worker di Langkah 10.
@@ -113,7 +117,7 @@ Database → Extensions → **Enable**:
 - **pg_cron**: pemindaian alert tiap 15 menit.
 - **pg_net**: memicu worker seketika saat pekerjaan dibuat.
 
-### Langkah 3 — Jalankan 8 skrip SQL (urut)
+### Langkah 3 — Jalankan 9 skrip SQL (urut, `09_v043.sql` terakhir)
 SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`.
 Pesan berawalan `NOTICE` itu normal.
 
@@ -153,7 +157,7 @@ Buka Portal → **Jadikan saya admin pertama** → Pengguna & Peran (atur peran 
 
 Uji coba: Actions → *LGIP Worker* → **Run workflow**. Log akan berisi "Pekerjaan antre: 0".
 
-**b. Pemicu seketika (disarankan).** Tanpa langkah ini, worker tetap berjalan tiap 10 menit.
+**b. Pemicu seketika (disarankan).** Tanpa langkah ini, worker tetap berjalan tiap jam.
 1. GitHub → foto profil → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
    Atur *Repository access* hanya ke repo `lgip`, dengan *Permissions → Contents: Read and write*. Salin tokennya.
 2. Supabase SQL Editor, jalankan:

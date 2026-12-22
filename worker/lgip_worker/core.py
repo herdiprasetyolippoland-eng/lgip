@@ -18,7 +18,9 @@ import psycopg
 import requests
 from psycopg.rows import dict_row
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
+# Log GitHub Actions pada repo publik bisa dibaca siapa saja: rincian (nama berkas, jumlah titik) hanya ditulis ke database.
+PUBLIC_LOG = os.environ.get("GITHUB_ACTIONS") == "true"
 
 
 # ---------------------------------------------------------------------------
@@ -100,7 +102,8 @@ class Job:
     # ---- log & progres (langsung terlihat di Portal) ----
     def log(self, msg: str):
         self.logs.append(msg)
-        print(f"[{self.row['kind']}] {msg}", flush=True)
+        if not PUBLIC_LOG:
+            print(f"[{self.row['kind']}] {msg}", flush=True)
         with (self.lconn or self.conn).cursor() as c:
             c.execute("update processing_jobs set log=%s, message=%s where id=%s", ("\n".join(self.logs), msg[:300], self.id))
 
@@ -108,7 +111,7 @@ class Job:
         with (self.lconn or self.conn).cursor() as c:
             c.execute("update processing_jobs set progress=%s, message=coalesce(%s, message) where id=%s", (int(pct), msg, self.id))
         if msg:
-            print(f"  {pct}% {msg}", flush=True)
+            print(f"  {pct}%" + ("" if PUBLIC_LOG else f" {msg}"), flush=True)
 
     # ---- query bantu ----
     def q(self, sql: str, args=None) -> list[dict]:
@@ -198,7 +201,7 @@ def run_one(cfg: Config, handlers: dict, job_id: str | None = None) -> bool:
                 c.execute("update processing_jobs set status='failed', finished_at=now(), message=%s, log=%s where id=%s",
                           (msg[:500], "\n".join(job.logs), job.id))
             conn.commit()
-            print(f"GAGAL: {msg}", flush=True)
+            print("GAGAL — rincian di Portal › Antrean Pemrosesan" if PUBLIC_LOG else f"GAGAL: {msg}", flush=True)
         return True
     finally:
         conn.close()
