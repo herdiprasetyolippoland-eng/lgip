@@ -12,24 +12,24 @@ const FIELD = ['surveyor','asisten_surveyor'], SHR = ['team_leader','admin'], LE
 const isSH = () => is(...SHR), isDP = () => is('data_processor'), isField = () => is(...FIELD);
 Object.assign(STAT, {baru:['Baru','warn'], diproses:['Diproses','info'], selesai:['Selesai','good'], ditolak:['Ditolak','crit'], dibatalkan:['Dibatalkan','info'],
   dikirim:['Menunggu diterima','warn'], diterima:['Diterima · diolah','info'], dikembalikan:['Dikembalikan','serious'], dilaporkan:['Dilaporkan ke Section Head','info'],
-  pending:['Menunggu approval','warn'], rejected:['Ditolak','crit']});
+  pending:['Menunggu persetujuan','warn'], rejected:['Ditolak','crit']});
 // Job LAPANGAN = PIC Surveyor & Asisten · Job STUDIO = Data Processing (pengolahan data di kantor)
 const JOB_TYPES_L = [['topografi','Topografi'],['batas','Batas / pengembalian patok'],['stake_out','Stake out'],['as_built','As-built'],['bm_kontrol','Pengukuran BM / kontrol'],
   ['drone','Foto udara / drone'],['volume','Volume / opname'],['lainnya','Lainnya (lapangan)']];
-const JOB_TYPES_S = [['olah_data','Pengolahan data survey'],['drafting','Gambar / drafting CAD'],['laporan','Laporan / berita acara'],['update_database','Update database / register'],
+const JOB_TYPES_S = [['olah_data','Pengolahan data survey'],['drafting','Gambar / drafting CAD'],['laporan','Laporan / berita acara'],['update_database','Pemutakhiran database / register'],
   ['peta_layout','Peta & layout cetak'],['analisis','Analisis spasial / volume'],['studio_lainnya','Lainnya (studio)']];
 const JOB_TYPES = [...JOB_TYPES_L, ...JOB_TYPES_S];
 const isStudioType = k => JOB_TYPES_S.some(x => x[0] === k);
 const CAT = {lapangan:['Lapangan','info'], studio:['Studio','serious']};
 const sowName = c => { const s = (S.sow || []).find(x => x.code === c); return s ? `${s.code} ${s.name}` : ''; };
 const sowTag = c => c ? `<span class="tag" title="${esc(sowName(c))}">SOW ${esc(c)}</span>` : '';
-const sowField = v => ({n:'sow_code', l:'Scope of work (kosong = otomatis dari jenis)', type:'select', v, opts:(S.sow || []).filter(s => s.active || s.code === v).map(s => [s.code, `${s.code} — ${s.name}`])});
+const sowField = v => ({n:'sow_code', l:'Lingkup kerja (kosong = otomatis dari jenis)', type:'select', v, opts:(S.sow || []).filter(s => s.active || s.code === v).map(s => [s.code, `${s.code} — ${s.name}`])});
 const stageKind = c => ({'70':'good','80':'good','90':'crit','99':'info','60':'warn'})[c] || 'info';
 const jobType = k => (JOB_TYPES.find(x => x[0] === k) || [k, k || '—'])[1];
 const WO_SRC = [['masterplanning','Divisi Masterplanning'],['divisi_lain','Divisi lain'],['internal','Internal tim survey']];
 const ENT = {field_report:['Laporan harian lapangan','reports'], assignment:['Penyelesaian job','assignments'], job_proposal:['Job baru usulan surveyor','assignments'],
   processing_report:['Laporan olah data','preports'], dp_daily_report:['Laporan harian Data Processing','dpdaily'], change_request:['Perubahan data','changes'],
-  survey_file:['Validasi berkas','repo'], deliverable:['Deliverable','deliverables'], qaqc_run:['QA/QC','qaqc']};
+  survey_file:['Validasi berkas','repo'], deliverable:['Produk serahan','deliverables'], qaqc_run:['QA/QC','qaqc']};
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const todayW = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const safeName = n => n.replace(/[^\w.\-]+/g, '_');
@@ -72,7 +72,7 @@ window.saveData = async (table, key, row) => {
     ['Proyek & data', [old.projects, old.repo, old.qaqc, old.deliverables, old.qfield].filter(Boolean)],
     ...(terrain ? [terrain] : []),
     ['Tata kelola', [
-      ['approvals','Review & Approval', LEAD],
+      ['approvals','Tinjauan & Persetujuan', LEAD],
       ['changes','Perubahan Data', ['data_processor', ...LEAD]],
       ['kpi','KPI Kegiatan & Personel', [...LEAD, 'executive']],
       ['team','Tim & Instrumen', LEAD],
@@ -132,12 +132,12 @@ PAGES.home = async m => {
       <div class="card"><h2 style="margin-top:0">Perlu keputusan Anda (${q.length})</h2><div class="todos">
         ${todo(c('job_proposal'), 'Job baru usulan surveyor', 'approvals')}${todo(c('assignment'), 'Job diajukan selesai oleh PIC', 'assignments')}${todo(c('field_report'), 'Laporan harian lapangan', 'reports')}
         ${todo(c('processing_report'), 'Laporan olah data', 'preports')}${todo(c('dp_daily_report'), 'Laporan harian Data Processing', 'dpdaily')}
-        ${todo(c('change_request'), 'Perubahan data (instrumen, kamus, personel)', 'changes')}${todo(c('survey_file'), 'Berkas processed → validasi', 'approvals')}</div>
+        ${todo(c('change_request'), 'Perubahan data (instrumen, kamus, personel)', 'changes')}${todo(c('survey_file'), 'Berkas hasil olah → validasi', 'approvals')}</div>
         ${q.length ? `<div class="muted" style="font-size:12px;margin-top:8px">Item tertua menunggu ${hrs(old)}.</div>` : ''}</div>
       <div class="card"><h2 style="margin-top:0">Alur kerja tim</h2><div class="todos">
         ${todo(sum('wo_baru'), 'Work Order baru belum dibuatkan job', 'workorders')}${todo(wo.filter(w => w.siap_ditutup).length, 'Work Order siap ditutup (semua job selesai)', 'workorders', 'good')}${todo(sum('job_belum_diterima'), 'Job belum diterima PIC', 'assignments', 'info')}
         ${todo(sum('st_menunggu'), 'Data lapangan belum diterima DP', 'handovers')}${todo(sum('st_diolah'), 'Data sedang diolah DP', 'handovers', 'info')}
-        ${todo(fs.filter(x => x.in_field).length, 'Personel di lapangan sekarang', 'cc_field', 'good')}${todo(al.length, 'Alert terbuka', 'cc_alerts', al.some(a => a.severity === 'critical') ? 'crit' : 'warn')}</div></div></div>
+        ${todo(fs.filter(x => x.in_field).length, 'Personel di lapangan sekarang', 'cc_field', 'good')}${todo(al.length, 'Peringatan terbuka', 'cc_alerts', al.some(a => a.severity === 'critical') ? 'crit' : 'warn')}</div></div></div>
       <div class="toolbar"><button onclick="woForm()">+ Work Order</button><button class="ghost" onclick="assignForm(null,{category:'lapangan'})">+ Job lapangan</button><button class="ghost" onclick="assignForm(null,{category:'studio'})">+ Job studio</button><button class="ghost" onclick="go('leaves')">Cuti</button><button class="ghost" onclick="go('kpi')">KPI tim</button><button class="ghost" onclick="go('team')">Tim & Instrumen</button></div>`;
   } else if (isDP()) {
     const [ho, cr, dd, pf, k] = await Promise.all([run(sb.from('v_handovers').select('id,status,to_user,sent_at').in('status', ['dikirim','diterima'])),
@@ -249,9 +249,9 @@ PAGES.assignments = async (m, fixedCat) => {
   const sg = id => stg.find(x => x.id === id) || {};
   const woc = id => wos.find(w => w.id === id)?.code;
   const today = todayW(), mine = r => r.assigned_to === S.me.id || (r.team_member_ids || []).includes(S.me.id);
-  m.innerHTML = `<h1>${fixedCat === 'lapangan' ? 'Job Lapangan' : fixedCat === 'studio' ? 'Job Studio' : 'Job / Penugasan'}</h1><div class="sub">${isSH() ? 'Job lapangan untuk PIC Surveyor & Asisten; job studio (olah data, gambar, laporan, update database) untuk Data Processing. Terbitkan dari Work Order, rotasi tim, setujui job usulan & penyelesaian.'
-      : fixedCat === 'lapangan' ? 'Terima job dari Section Head. Bila daily job belum diberikan, buat job baru (usulan) — tetap bisa dikerjakan & dilaporkan sambil menunggu approval.'
-      : fixedCat === 'studio' ? 'Work Order studio dari Section Head: olah data, gambar, laporan, update database. Terima job, laporkan progres lewat laporan harian, lalu ajukan selesai.'
+  m.innerHTML = `<h1>${fixedCat === 'lapangan' ? 'Job Lapangan' : fixedCat === 'studio' ? 'Job Studio' : 'Job / Penugasan'}</h1><div class="sub">${isSH() ? 'Job lapangan untuk PIC Surveyor & Asisten; job studio (olah data, gambar, laporan, pemutakhiran database) untuk Data Processing. Terbitkan dari Work Order, rotasi tim, setujui job usulan & penyelesaian.'
+      : fixedCat === 'lapangan' ? 'Terima job dari Section Head. Bila job harian belum diberikan, buat job baru (usulan) — tetap bisa dikerjakan & dilaporkan sambil menunggu persetujuan.'
+      : fixedCat === 'studio' ? 'Work Order studio dari Section Head: olah data, gambar, laporan, pemutakhiran database. Terima job, laporkan progres lewat laporan harian, lalu ajukan selesai.'
       : 'Job regional.'}</div>
    <div class="toolbar">${isSH() ? `<button onclick="assignForm(null,{category:'lapangan'})">+ Job lapangan</button><button onclick="assignForm(null,{category:'studio'})">+ Job studio</button>` : ''}
      ${fixedCat ? `<button onclick="proposeForm('${fixedCat}')">+ Job ${fixedCat} baru (usulan)</button>` : ''}
@@ -261,7 +261,7 @@ PAGES.assignments = async (m, fixedCat) => {
      {l:'Proyek', f:r => `<span class="mono">${esc(projCode(r.project_id))}</span>`},
      {l:'Job', f:r => `${fixedCat ? '' : tag(CAT[r.category]?.[0] || '—', CAT[r.category]?.[1])}<b>${esc(r.title)}</b><div class="muted" style="font-size:12px">${esc(jobType(r.job_type))}${r.description ? ' · ' + esc(r.description) : ''}</div>
         <div>${r.work_order_id ? tag(woc(r.work_order_id) || 'WO', 'info') : ''}${sowTag(r.sow_code)}${r.origin === 'surveyor' ? tag(r.category === 'studio' ? 'Usulan Data Processing' : 'Usulan surveyor', r.job_approval === 'pending' ? 'warn' : r.job_approval === 'rejected' ? 'crit' : 'good') : ''}
-        ${r.job_approval === 'pending' ? tag('Menunggu approval', 'warn') : ''}${r.location_text ? tag('Lokasi baru: ' + r.location_text, 'serious') : ''}</div>${r.proposal_note ? `<div class="muted" style="font-size:11.5px">Dasar: ${esc(r.proposal_note)}</div>` : ''}
+        ${r.job_approval === 'pending' ? tag('Menunggu persetujuan', 'warn') : ''}${r.location_text ? tag('Lokasi baru: ' + r.location_text, 'serious') : ''}</div>${r.proposal_note ? `<div class="muted" style="font-size:11.5px">Dasar: ${esc(r.proposal_note)}</div>` : ''}
         ${r.status === 'submitted' ? `<div style="font-size:11.5px;color:var(--good)">Diajukan selesai ${fmtDT(r.submitted_at)}${r.submit_note ? ' — ' + esc(r.submit_note) : ''}</div>` : ''}`},
      {l:'PIC · tim', f:r => esc(userName(r.assigned_to)) + (r.team_member_ids?.length ? `<div class="muted" style="font-size:11px">+ ${r.team_member_ids.map(userName).join(', ')}</div>` : '')},
      {l:'Diterima', f:r => r.accepted_at ? `<span class="muted" style="font-size:12px">${fmtDT(r.accepted_at)}</span>` : tag('Belum', 'warn')},
@@ -314,7 +314,7 @@ window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
   const projs = S.projects.filter(p => p.region_id === S.me.region_id && ['active','draft'].includes(p.status));
   const rutin = projs.find(p => p.code.endsWith('-RUTIN'));
   form(studio ? 'Job studio baru (usulan Data Processing)' : 'Job lapangan baru (usulan surveyor)', [
-    {type:'html', html:'<div class="muted" style="font-size:12.5px">Dipakai bila daily job belum diberikan Section Head. Job langsung bisa dikerjakan & dilaporkan; Section Head menyetujui atau menolak.</div>'},
+    {type:'html', html:'<div class="muted" style="font-size:12.5px">Dipakai bila job harian belum diberikan Section Head. Job langsung bisa dikerjakan & dilaporkan; Section Head menyetujui atau menolak.</div>'},
     {type:'row', items:[{n:'project_id', l:'Proyek', type:'select', req:1, v:rutin?.id, opts:projs.map(p => [p.id, `${p.code} — ${p.name}`])}, {n:'job_type', l:'Jenis', type:'select', req:1, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}]},
     {n:'title', l:'Judul job', req:1}, {n:'description', l:'Uraian pekerjaan', type:'textarea'},
     {n:'location', l:'Lokasi baru (isi bila proyek/lokasi belum ada di daftar)', hint:'Job dicatat di proyek RUTIN regional; Section Head dapat membuatkan proyeknya'},
@@ -325,12 +325,12 @@ window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
   ], async d => {
     await run(sb.rpc('propose_job', {p_id:uid(), p_project:d.project_id, p_title:d.title, p_description:d.description, p_job_type:d.job_type, p_work_date:d.work_date,
       p_due_date:d.due_date, p_team:d.team || [], p_target_points:d.target_points ? +d.target_points : null, p_work_order:d.work_order_id, p_reason:d.reason, p_location:d.location}));
-    toast('Job diusulkan — menunggu approval Section Head'); go(studio ? 'jobs_studio' : 'jobs_field');
+    toast('Job diusulkan — menunggu persetujuan Section Head'); go(studio ? 'jobs_studio' : 'jobs_field');
   }, 'Usulkan job');
 };
 window.holdJob = async (id, hold) => {
   if (!hold) { await run(sb.rpc('hold_job', {p_assignment:id, p_hold:false})); toast('Job dilanjutkan'); return go(S.page); }
-  form('Tahan job (90 Hold)', [{type:'html', html:'<div class="muted" style="font-size:12.5px">Progres tidak berubah dan alert keterlambatan berhenti sampai job dilanjutkan.</div>'}, {n:'reason', l:'Alasan Hold', type:'textarea', req:1, hint:'mis. izin akses belum keluar, cuaca, alat servis'}],
+  form('Tahan job (90 Hold)', [{type:'html', html:'<div class="muted" style="font-size:12.5px">Progres tidak berubah dan peringatan keterlambatan berhenti sampai job dilanjutkan.</div>'}, {n:'reason', l:'Alasan Hold', type:'textarea', req:1, hint:'mis. izin akses belum keluar, cuaca, alat servis'}],
     async d => { await run(sb.rpc('hold_job', {p_assignment:id, p_hold:true, p_reason:d.reason})); toast('Job ditahan'); go(S.page); }, 'Tahan job');
 };
 window.acceptJob = async id => { await run(sb.rpc('accept_job', {p_assignment:id})); toast('Job diterima'); go(S.page); };
@@ -378,7 +378,7 @@ PAGES.handovers = async m => {
 };
 window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima — silakan diolah'); go('handovers'); };
 window.hoReturn = id => form('Kembalikan data ke PIC', [{n:'note', l:'Data / dokumentasi yang kurang atau perlu diperbaiki', type:'textarea', req:1}],
-  async d => { await run(sb.rpc('handover_return', {p_id:id, p_note:d.note})); toast('Dikembalikan — PIC melihatnya di Field App'); go('handovers'); }, 'Kembalikan');
+  async d => { await run(sb.rpc('handover_return', {p_id:id, p_note:d.note})); toast('Dikembalikan — PIC melihatnya di aplikasi Android'); go('handovers'); }, 'Kembalikan');
 window.hoForm = async (aid, kind = 'data_lapangan') => {
   const as = await run(sb.from('assignments').select('id,title,project_id,status').in('status', ['planned','in_progress','returned','submitted']).order('due_date'));
   const mine = isField() ? as : as;
@@ -414,7 +414,7 @@ window.hoForm = async (aid, kind = 'data_lapangan') => {
 // =====================================================================
 PAGES.preports = async m => {
   const rows = await run(sb.from('processing_reports').select('*').order('submitted_at', {ascending:false}).limit(200));
-  m.innerHTML = `<h1>Laporan Olah Data</h1><div class="sub">Data Processing melaporkan hasil pengolahan (berkas processed / produk, jumlah titik, hasil QA/QC otomatis) ke Section Head untuk review & approval. Disetujui → serah terima data selesai; data lanjut divalidasi.</div>
+  m.innerHTML = `<h1>Laporan Olah Data</h1><div class="sub">Data Processing melaporkan hasil pengolahan (berkas hasil olah / produk, jumlah titik, hasil QA/QC otomatis) ke Section Head untuk ditinjau & disetujui. Disetujui → serah terima data selesai; data lanjut divalidasi.</div>
    <div class="toolbar">${isDP() ? '<button onclick="preportForm()">+ Laporan olah data</button>' : ''}</div>
    <div class="card" style="overflow-x:auto">${table(rows, [
      {l:'Dikirim', f:r => fmtDT(r.submitted_at)}, {l:'Proyek', f:r => `<span class="mono">${esc(projCode(r.project_id))}</span>`},
@@ -433,7 +433,7 @@ window.preportForm = async (hoId) => {
   form('Laporan hasil olah data', [
     {n:'project_id', l:'Proyek', type:'select', req:1, v:pre?.project_id, opts:projOpts()},
     {n:'handover_ids', l:'Serah terima yang dilaporkan', type:'multi', v:pre ? [pre.id] : [], opts:hos.map(h => [h.id, `${h.project_code} · ${h.assignment_title} · ${h.from_name} · ${fmtDT(h.sent_at)}`])},
-    {n:'file_ids', l:'Berkas hasil olah (processed / produk)', type:'multi', opts:files.map(f => [f.id, `${projCode(f.project_id)} · ${f.file_name} (${f.stage})`]), hint:'Hasil QA/QC terburuk dari berkas ini diisi otomatis'},
+    {n:'file_ids', l:'Berkas hasil olah (hasil olah / produk)', type:'multi', opts:files.map(f => [f.id, `${projCode(f.project_id)} · ${f.file_name} (${f.stage})`]), hint:'Hasil QA/QC terburuk dari berkas ini diisi otomatis'},
     {n:'summary', l:'Ringkasan hasil olah', type:'textarea', req:1, v:pre ? `Olah data ${pre.assignment_title}` : ''},
     {type:'row', items:[{n:'points_processed', l:'Titik diolah', type:'number', v:pre?.points_count}, {n:'area_ha', l:'Luas (ha)', type:'number', step:'0.01'}]},
     {n:'issues', l:'Kendala / catatan', type:'textarea', rows:2}
@@ -496,8 +496,8 @@ PAGES.changes = async m => {
   let q = sb.from('change_requests').select('*').order('requested_at', {ascending:false}).limit(200);
   if (fs !== 'all') q = q.eq('status', fs);
   const rows = await run(q);
-  m.innerHTML = `<h1>Perubahan Data</h1><div class="sub">Perubahan register instrumen, kalibrasi, lisensi, personel dan kamus kode oleh Data Processing berlaku setelah disetujui Section Head. Sebelum/sesudah tersimpan; perubahan yang disetujui juga masuk audit trail.</div>
-   <div class="toolbar"><select onchange="S._crF=this.value;go('changes')">${[['pending','Menunggu approval'],['approved','Disetujui'],['rejected','Ditolak'],['all','Semua']]
+  m.innerHTML = `<h1>Perubahan Data</h1><div class="sub">Perubahan register instrumen, kalibrasi, lisensi, personel dan kamus kode oleh Data Processing berlaku setelah disetujui Section Head. Sebelum/sesudah tersimpan; perubahan yang disetujui juga masuk jejak audit.</div>
+   <div class="toolbar"><select onchange="S._crF=this.value;go('changes')">${[['pending','Menunggu persetujuan'],['approved','Disetujui'],['rejected','Ditolak'],['all','Semua']]
      .map(([v, l]) => `<option value="${v}" ${fs === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
      ${isDP() ? '<span class="muted" style="font-size:12.5px">Ajukan perubahan dari menu Register Instrumen / Kamus Kode seperti biasa — formulir meminta alasan.</span>' : ''}</div>
    <div class="card" style="overflow-x:auto">${table(rows, [
@@ -517,7 +517,7 @@ PAGES.approvals = async m => {
     run(sb.from('approvals').select('*').order('decided_at', {ascending:false}).limit(100))]);
   const mine = r => (r.approver === 'team_leader' && isSH()) || (r.approver === 'head_geodetic' && is('head_geodetic','admin'));
   const age = r => Math.round((Date.now() - new Date(r.submitted_at)) / 36e5);
-  m.innerHTML = `<h1>Review & Approval</h1><div class="sub">Section Head: job usulan surveyor, laporan harian lapangan, laporan olah & laporan harian Data Processing, perubahan data, processed→validated (wajib lolos QA/QC). Head of Masterplanning: validated→approved & deliverable.</div>
+  m.innerHTML = `<h1>Tinjauan & Persetujuan</h1><div class="sub">Section Head: job usulan surveyor, laporan harian lapangan, laporan olah & laporan harian Data Processing, perubahan data, hasil olah→tervalidasi (wajib lolos QA/QC). Head of Masterplanning: tervalidasi→disetujui & produk serahan.</div>
    <div class="card"><h2 style="margin-top:0">Menunggu keputusan (${q.length})</h2>${table(q, [{l:'Jenis', f:r => `<a href="#" onclick="go('${ENT[r.entity_type]?.[1] || 'approvals'}');return false">${esc(ENT[r.entity_type]?.[0] || r.entity_type)}</a>`},
      {l:'Proyek', f:r => esc(r.project_code || regCode(r.region_id))}, {l:'Item', k:'title'},
      {l:'Diajukan', f:r => fmtDT(r.submitted_at) + (age(r) >= 24 ? ' ' + tag(hrs(age(r)), 'warn') : '')}, {l:'Penyetuju', f:r => esc(ROLE[r.approver])},
@@ -540,7 +540,7 @@ PAGES.kpi = async m => {
   const self = isField() ? pers.filter(p => p.user_id === S.me.id) : pers;
   const lap = self.filter(p => FIELD.includes(p.role)), dp = self.filter(p => p.role === 'data_processor');
   const actRows = isField() ? act.filter(a => a.assigned_to === S.me.id || (a.team_member_ids || []).includes(S.me.id)) : act;
-  m.innerHTML = `<h1>KPI Kegiatan & Personel</h1><div class="sub">Dihitung otomatis dari laporan harian, serah terima, laporan olah dan approval — tidak diisi manual. Skor = rata-rata capaian komponen yang memiliki data (0–100). Angka berwarna = di bawah target.</div>
+  m.innerHTML = `<h1>KPI Kegiatan & Personel</h1><div class="sub">Dihitung otomatis dari laporan harian, serah terima, laporan olah dan persetujuan — tidak diisi manual. Skor = rata-rata capaian komponen yang memiliki data (0–100). Angka berwarna = di bawah target.</div>
    <div class="toolbar"><select onchange="S._kpiM=this.value;go('kpi')">${months.map(x => `<option value="${x}" ${x === bulan ? 'selected' : ''}>${new Date(x + 'T00:00:00').toLocaleDateString('id-ID', {month:'long', year:'numeric'})}</option>`).join('')}</select>
      <button class="ghost" onclick="kpiCsv('${bulan}')">Ekspor CSV (untuk laporan KPI ke HRBP)</button>${isSH() ? '<button class="ghost" onclick="kpiTargets()">Atur target KPI</button>' : ''}</div>
    <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">PIC Surveyor & Asisten</h2>${table(lap, [
@@ -561,7 +561,7 @@ PAGES.kpi = async m => {
      {l:`Tanpa revisi ≥${T.dp_ok_pertama}%`, cls:'right', f:r => pctCell(r.dp_ok_pertama_pct, T.dp_ok_pertama)},
      {l:`Lulus QA/QC ≥${T.dp_qaqc_lulus}%`, cls:'right', f:r => pctCell(r.dp_qaqc_lulus_pct, T.dp_qaqc_lulus)},
      {l:'Titik diolah', cls:'right', f:r => num(r.titik_olah)}, {l:'Skor', f:r => r.skor == null ? '—' : meter(r.skor, r.skor >= 85 ? 'good' : r.skor >= 70 ? 'warn' : 'crit')}], 'Belum ada data bulan ini')}</div>
-   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Section Head — waktu respon approval (target ≤ ${T.sh_respon_jam} jam)</h2>${table(sh, [
+   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Section Head — waktu respon persetujuan (target ≤ ${T.sh_respon_jam} jam)</h2>${table(sh, [
      {l:'Jenis', f:r => esc(ENT[r.entity_type]?.[0] || r.entity_type)}, {l:'Keputusan', cls:'right', k:'keputusan'}, {l:'Rata-rata', cls:'right', f:r => hrs(r.rata_jam)},
      {l:'Tepat waktu', f:r => meter(r.tepat_pct, r.tepat_pct >= 90 ? 'good' : 'warn')}], 'Belum ada keputusan bulan ini')}</div>`}
    <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">KPI per kegiatan (job bertenggat bulan ini & sesudahnya)</h2>${table(actRows, [
@@ -602,20 +602,20 @@ const sowTable = rows => table(rows, [{l:'SOW', f:r => `<b class="mono">${esc(r.
   {l:'WO aktif', cls:'right', f:r => num(r.wo_aktif)}, {l:'Job aktif', cls:'right', f:r => num(r.job_aktif)}, {l:'Hold', cls:'right', f:r => r.job_hold ? tag(r.job_hold, 'crit') : '0'},
   {l:'Terlambat', cls:'right', f:r => r.job_terlambat ? tag(r.job_terlambat, 'crit') : '0'}, {l:'Selesai', cls:'right', f:r => num(r.job_selesai)}, {l:'Progres job aktif', f:r => r.progres_aktif == null ? '<span class="muted">—</span>' : meter(r.progres_aktif)}]);
 PAGES.reference = async m => {
-  const RC = {A:'Accountable', R:'Responsible', S:'Support', C:'Consulted', I:'Informed'}, sh = isSH(), codes = {SH:0, DP:1, SVY:2, AST:3};
+  const RC = {A:'Penanggung jawab akhir', R:'Pelaksana', S:'Pendukung', C:'Dimintai masukan', I:'Diberi tahu'}, sh = isSH(), codes = {SH:0, DP:1, SVY:2, AST:3};
   const rc = v => v ? tag(v, /A/.test(v) ? 'crit' : v === 'R' ? 'good' : v === 'S' ? 'warn' : 'info') : '—';
-  m.innerHTML = `<h1>Referensi Kerja</h1><div class="sub">Scope of work, pembagian tanggung jawab (RACI), tahap status job dan peran tim survey. Dipakai bersama oleh Work Order, job, Command Center dan aplikasi Android.</div>
-   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Scope of work & RACI</h2>${table(S.sow, [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Scope of work', f:r => `${esc(r.name)}${r.active ? '' : ' ' + tag('Nonaktif', 'warn')}<div class="muted" style="font-size:11.5px">${esc(r.domain)} · ${esc(r.module)}</div>`},
+  m.innerHTML = `<h1>Referensi Kerja</h1><div class="sub">Lingkup kerja, pembagian tanggung jawab (RACI), tahap status job dan peran tim survey. Dipakai bersama oleh Work Order, job, Command Center dan aplikasi Android.</div>
+   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Lingkup kerja & RACI</h2>${table(S.sow, [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Lingkup kerja', f:r => `${esc(r.name)}${r.active ? '' : ' ' + tag('Nonaktif', 'warn')}<div class="muted" style="font-size:11.5px">${esc(r.domain)} · ${esc(r.module)}</div>`},
      {l:'Frekuensi', k:'frequency'}, {l:'Section Head', f:r => rc(r.raci_sh)}, {l:'Data Processing', f:r => rc(r.raci_dp)}, {l:'Surveyor', f:r => rc(r.raci_svy)}, {l:'Asisten', f:r => rc(r.raci_ast)},
      {l:'', f:r => sh ? `<button class="sm ghost" onclick="sowEdit('${r.code}')">Ubah</button>` : ''}])}
      <div class="muted" style="font-size:12px;margin-top:6px">${Object.entries(RC).map(([k, v]) => `${k} = ${v}`).join(' · ')}</div></div>
    <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Tahap status job</h2>${table(S.jstat, [{l:'Kode', f:r => tag(r.code, stageKind(r.code))}, {l:'Status', f:r => `<b>${esc(r.name)}</b>`}, {l:'Arti', k:'meaning'}, {l:'Diubah oleh', k:'changed_by'},
      {l:'Progres kumulatif', f:r => r.progress == null ? '<span class="muted">tidak berubah</span>' : meter(100 * r.progress)}])}
      <div class="muted" style="font-size:12px;margin-top:6px">Tahap terisi otomatis: job diterbitkan → 10, diterima PIC → 20, laporan lapangan → 30, data diterima Data Processing → 40, laporan olah data → 50, diajukan selesai → 60, disetujui → 70, Work Order ditutup → 80.</div></div>
-   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Peran tim</h2>${table([...S.refRole].sort((a, b) => codes[a.code] - codes[b.code]), [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Peran', k:'name'}, {l:'Tanggung jawab', k:'responsibility'}, {l:'Input di portal', k:'portal_input'}])}</div>`;
+   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Peran tim</h2>${table([...S.refRole].sort((a, b) => codes[a.code] - codes[b.code]), [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Peran', k:'name'}, {l:'Tanggung jawab', k:'responsibility'}, {l:'Isian di Portal', k:'portal_input'}])}</div>`;
 };
 window.sowEdit = code => { const s = S.sow.find(x => x.code === code), R = ['A/R','A','R','S','C','I'].map(x => [x, x]);
-  form(`Ubah SOW ${code}`, [{n:'name', l:'Scope of work', v:s.name, req:1}, {type:'row', items:[{n:'domain', l:'Domain', v:s.domain, req:1}, {n:'frequency', l:'Frekuensi', v:s.frequency}]},
+  form(`Ubah SOW ${code}`, [{n:'name', l:'Lingkup kerja', v:s.name, req:1}, {type:'row', items:[{n:'domain', l:'Domain', v:s.domain, req:1}, {n:'frequency', l:'Frekuensi', v:s.frequency}]},
     {type:'row', items:[{n:'raci_sh', l:'Section Head', type:'select', v:s.raci_sh, opts:R}, {n:'raci_dp', l:'Data Processing', type:'select', v:s.raci_dp, opts:R}]},
     {type:'row', items:[{n:'raci_svy', l:'Surveyor', type:'select', v:s.raci_svy, opts:R}, {n:'raci_ast', l:'Asisten', type:'select', v:s.raci_ast, opts:R}]}, {n:'active', l:'Aktif', type:'checkbox', v:s.active}],
     async d => { await run(sb.from('ref_sow').update(d).eq('code', code)); await loadMaster(); toast('Referensi diperbarui'); go('reference'); }); };
@@ -626,15 +626,15 @@ PAGES.cc_workflow = async m => {
     run(sb.from('v_kpi_person_month').select('*').eq('bulan', bulan).order('skor', {ascending:true, nullsFirst:false})), run(sb.from('v_kpi_section_head').select('*').eq('bulan', bulan))]);
   const shAvg = sh.length ? sh.reduce((a, r) => a + r.rata_jam * r.keputusan, 0) / sh.reduce((a, r) => a + r.keputusan, 0) : null;
   const sc = kp.filter(k => k.skor != null);
-  m.innerHTML = `<h1>Alur Kerja & KPI</h1><div class="sub">Work Order → Job → Lapangan → Serah terima → Olah → Review Section Head → Validasi. Angka = item yang sedang menunggu di setiap tahap; ≥5 ditandai merah.</div>
+  m.innerHTML = `<h1>Alur Kerja & KPI</h1><div class="sub">Work Order → Job → Lapangan → Serah terima → Olah → Tinjauan Section Head → Validasi. Angka = item yang sedang menunggu di setiap tahap; ≥5 ditandai merah.</div>
    <div class="grid kpis" style="margin-bottom:14px">
      <div class="kpi"><div class="l">Menunggu Section Head</div><div class="v">${pl.reduce((a, r) => a + r.job_usulan + r.lapangan_review + r.olah_review + r.validasi_menunggu + r.harian_dp_review + r.perubahan_menunggu, 0)}</div></div>
      <div class="kpi"><div class="l">Data belum diterima DP</div><div class="v">${pl.reduce((a, r) => a + r.st_menunggu, 0)}</div></div>
-     <div class="kpi"><div class="l">Respon approval rata-rata</div><div class="v">${shAvg == null ? '—' : hrs(Math.round(shAvg * 10) / 10)}</div></div>
+     <div class="kpi"><div class="l">Waktu persetujuan rata-rata</div><div class="v">${shAvg == null ? '—' : hrs(Math.round(shAvg * 10) / 10)}</div></div>
      ${isDP() ? '' : `<div class="kpi"><div class="l">Skor KPI tim rata-rata</div><div class="v">${sc.length ? num(sc.reduce((a, k) => a + +k.skor, 0) / sc.length, 1) : '—'}</div></div>`}</div>
    <div class="card"><h2 style="margin-top:0">Saluran alur kerja per tim</h2>${pipelineTable(pl)}</div>
-   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Beban kerja per scope of work</h2>${sowTable(sow)}</div>
-   <div class="grid2"><div class="card"><h2 style="margin-top:0">Antrean tertua (approval)</h2>${table(q, [{l:'Jenis', f:r => esc(ENT[r.entity_type]?.[0] || r.entity_type)}, {l:'Item', k:'title'},
+   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Beban kerja per lingkup kerja</h2>${sowTable(sow)}</div>
+   <div class="grid2"><div class="card"><h2 style="margin-top:0">Antrean persetujuan tertua</h2>${table(q, [{l:'Jenis', f:r => esc(ENT[r.entity_type]?.[0] || r.entity_type)}, {l:'Item', k:'title'},
        {l:'Menunggu', cls:'right', f:r => hrs(Math.round((Date.now() - new Date(r.submitted_at)) / 36e5))}], 'Tidak ada antrean')}</div>
      <div class="card"><h2 style="margin-top:0">Data lapangan belum diterima</h2>${table(ho, [{l:'Dari', k:'from_name'}, {l:'Ke', k:'to_name'}, {l:'Job', k:'assignment_title'},
        {l:'Menunggu', cls:'right', f:r => hrs(r.wait_hours)}], 'Semua data sudah diterima')}</div></div>
@@ -649,21 +649,21 @@ roleMatrix = function () {
   const rows = [
     ['Buat Work Order (Masterplanning / divisi lain)', ['—','—','—','✓','✓','—']],
     ['Terbitkan job, tetapkan PIC, rotasi tim', ['—','—','—','✓','—','—']],
-    ['Terima WO / job lapangan, job usulan bila daily job belum ada', ['✓','✓','—','approve','—','—']],
-    ['Terima WO / job studio (olah data, gambar, laporan, update database), usulan job studio', ['—','—','✓','approve','—','—']],
+    ['Terima WO / job lapangan, job usulan bila job harian belum ada', ['✓','✓','—','setujui','—','—']],
+    ['Terima WO / job studio (olah data, gambar, laporan, pemutakhiran database), usulan job studio', ['—','—','✓','setujui','—','—']],
     ['Catat cuti / sakit / izin', ['—','—','—','✓','lihat','—']],
-    ['Check-in GPS, laporan harian lapangan & foto', ['✓','✓','—','review','—','—']],
+    ['Check-in GPS, laporan harian lapangan & foto', ['✓','✓','—','tinjau','—','—']],
     ['Serah terima data & dokumentasi ke Data Processing', ['kirim','kirim','terima','—','—','—']],
-    ['Olah data, QA/QC, laporan olah data', ['—','—','✓','review','—','—']],
-    ['Laporan harian Data Processing', ['—','—','✓','review','—','—']],
-    ['Ubah register instrumen, kalibrasi, lisensi, personel, kamus kode', ['—','—','ajukan','✓ + approve','—','—']],
-    ['Validasi data (processed → validated)', ['—','—','—','✓','—','—']],
-    ['Approve engineering data & deliverable', ['—','—','—','—','✓','—']],
+    ['Olah data, QA/QC, laporan olah data', ['—','—','✓','tinjau','—','—']],
+    ['Laporan harian Data Processing', ['—','—','✓','tinjau','—','—']],
+    ['Ubah register instrumen, kalibrasi, lisensi, personel, kamus kode', ['—','—','ajukan','✓ + setujui','—','—']],
+    ['Validasi data (hasil olah → tervalidasi)', ['—','—','—','✓','—','—']],
+    ['Setujui data rekayasa & produk serahan', ['—','—','—','—','✓','—']],
     ['KPI (penilaian kinerja)', ['— (dinilai)','— (dinilai)','— (dinilai)','semua + target','semua','semua']],
     ['Command Center', ['—','—','lihat','penuh','penuh','lihat']],
     ['Atur pengguna & peran', ['—','—','—','✓','—','—']]];
   return `<table><thead><tr><th>Hak akses</th>${R.map(r => `<th>${esc(ROLE[r])}</th>`).join('')}</tr></thead><tbody>${rows.map(([l, v]) => `<tr><td>${l}</td>${v.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>
-   <div class="muted" style="font-size:12px;margin-top:6px">Admin = semua hak. Aturan ditegakkan di database (RLS & fungsi), bukan hanya di tampilan. Aplikasi Android menampilkan modul sesuai peran saat login.</div>`;
+   <div class="muted" style="font-size:12px;margin-top:6px">Admin = semua hak. Aturan ditegakkan di database (RLS & fungsi), bukan hanya di tampilan. Aplikasi Android menampilkan modul sesuai peran saat masuk.</div>`;
 };
 
 // =====================================================================
@@ -691,7 +691,7 @@ window.qfUpload = () => {
   _qfUpload();
   const frm = $('#frm'); if (!frm) return;
   frm.querySelector('[id=f_assignment_id]')?.closest('div')?.insertAdjacentHTML('afterend',
-    `<div><label>Alasan unggah langsung (PIC sebaiknya mengirim lewat Field App) *</label><input id="f_upload_reason" required></div>`);
+    `<div><label>Alasan unggah langsung (PIC sebaiknya mengirim lewat aplikasi Android) *</label><input id="f_upload_reason" required></div>`);
   frm.addEventListener('submit', () => { window._uploadReason = $('#f_upload_reason')?.value || null; }, {capture:true});
 };
 // alasan unggah langsung ikut tersimpan di metadata berkas
@@ -718,8 +718,8 @@ async function akunFn(body){
   return data;
 }
 function showCred(r, title){
-  const url = location.href.split(/[?#]/)[0], txt = `Akun LGIP\nPortal: ${url}\nEmail: ${r.email}\nPassword awal: ${r.password}\nGanti password saat pertama masuk.`;
-  setTimeout(() => { $('#modalBox').innerHTML = `<h1>${esc(title)}</h1><div class="muted">Sampaikan langsung kepada pemilik akun. Password ini hanya tampil sekali dan tidak disimpan.</div>
+  const url = location.href.split(/[?#]/)[0], txt = `Akun LGIP\nPortal: ${url}\nEmail: ${r.email}\nKata sandi awal: ${r.password}\nGanti kata sandi saat pertama masuk.`;
+  setTimeout(() => { $('#modalBox').innerHTML = `<h1>${esc(title)}</h1><div class="muted">Sampaikan langsung kepada pemilik akun. Kata sandi ini hanya tampil sekali dan tidak disimpan.</div>
     <pre class="mono" style="background:var(--chip);padding:12px;border-radius:8px;white-space:pre-wrap;user-select:all">${esc(txt)}</pre>
     ${(r.warnings || []).map(w => `<div style="margin-bottom:6px">${tag('Perhatian', 'warn')} ${esc(w)}</div>`).join('')}
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="ghost" id="cpCred">Salin</button><button onclick="closeModal();$('#modalBox').innerHTML=''">Sudah dicatat</button></div>`;
@@ -739,8 +739,8 @@ window.accountForm = async () => {
     $('#f_full_name').value = p.full_name; if (p.email) $('#f_email').value = p.email; if (p.region_id) $('#f_region_id').value = p.region_id; if (p.position && $(`#f_role option[value="${p.position}"]`)) $('#f_role').value = p.position; };
 };
 window.resetPw = id => { const u = S.profiles.find(x => x.id === id) || {};
-  form(`Reset password — ${u.full_name || ''}`, [{type:'html', html:'<div class="muted">Password lama langsung tidak berlaku. Password baru tampil sekali dan harus diganti pemiliknya saat masuk.</div>'}],
-    async () => showCred(await akunFn({action:'reset', user_id:id}), 'Password baru'), 'Reset'); };
+  form(`Atur ulang kata sandi — ${u.full_name || ''}`, [{type:'html', html:'<div class="muted">Kata sandi lama langsung tidak berlaku. Kata sandi baru tampil sekali dan harus diganti pemiliknya saat masuk.</div>'}],
+    async () => showCred(await akunFn({action:'reset', user_id:id}), 'Kata sandi baru'), 'Reset'); };
 
 // ---------- TIM & INSTRUMEN (Section Head) ----------
 PAGES.team = async m => {
@@ -797,7 +797,7 @@ window.memberForm2 = id => {
   form(`Ubah anggota — ${u.full_name || ''}`, [
     {type:'row', items:[{n:'role', l:'Peran', type:'select', req:1, v:u.role, opts:Object.entries(ROLE).filter(([k]) => k !== 'admin' || is('admin'))},
                         {n:'region_id', l:'Tim regional', type:'select', req:1, v:u.region_id, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`])}]},
-    {n:'pers', l:'Data personel di Register', type:'select', v:cur?.id, opts:pers.filter(p => !p.profile_id || p.id === cur?.id).map(p => [p.id, `${p.code} — ${p.full_name}`]), hint:'Menghubungkan akun dengan pemegang alat, sehingga alert kalibrasi sampai ke orangnya'},
+    {n:'pers', l:'Data personel di Register', type:'select', v:cur?.id, opts:pers.filter(p => !p.profile_id || p.id === cur?.id).map(p => [p.id, `${p.code} — ${p.full_name}`]), hint:'Menghubungkan akun dengan pemegang alat, sehingga peringatan kalibrasi sampai ke orangnya'},
     {n:'active', l:'Akun aktif', type:'checkbox', v:u.active},
     {type:'html', html:'<div class="muted" style="font-size:12px">Job aktif orang ini tidak ikut pindah otomatis — gunakan Rotasi tim di menu Job bila perlu. Data personel di Register ikut diperbarui.</div>'}
   ], async d => { await run(sb.rpc('set_user_access', {p_user:id, p_role:d.role, p_region:+d.region_id, p_active:d.active}));
@@ -825,7 +825,7 @@ PAGES.leaves = async m => {
   const from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), today = todayW();
   const rows = await run(sb.from('leaves').select('*').gte('end_date', from).order('start_date', {ascending:false}));
   const now = rows.filter(r => r.start_date <= today && r.end_date >= today);
-  m.innerHTML = `<h1>Cuti & Ketidakhadiran</h1><div class="sub">Dicatat Section Head. Hari cuti, sakit, izin, pelatihan dan dinas luar tidak dihitung sebagai hari wajib lapor di KPI, tidak memicu alert "belum lapor", dan ditandai saat memilih PIC job.</div>
+  m.innerHTML = `<h1>Cuti & Ketidakhadiran</h1><div class="sub">Dicatat Section Head. Hari cuti, sakit, izin, pelatihan dan dinas luar tidak dihitung sebagai hari wajib lapor di KPI, tidak memicu peringatan "belum lapor", dan ditandai saat memilih PIC job.</div>
    <div class="toolbar">${isSH() ? '<button onclick="leaveForm()">+ Catat ketidakhadiran</button>' : ''}<span class="muted" style="font-size:12.5px">${now.length} orang tidak hadir hari ini</span></div>
    <div class="card" style="overflow-x:auto">${table(rows, [
      {l:'Nama', f:r => `<b>${esc(userName(r.profile_id))}</b><div class="muted" style="font-size:11.5px">${esc(ROLE[S.profiles.find(p => p.id === r.profile_id)?.role] || '')} · ${esc(regCode(S.profiles.find(p => p.id === r.profile_id)?.region_id))}</div>`},
@@ -844,7 +844,7 @@ window.leaveForm = async id => {
     {type:'row', items:[{n:'kind', l:'Jenis', type:'select', req:1, v:l.kind, opts:Object.entries(LEAVE_K)}, {n:'start_date', l:'Mulai', type:'date', req:1, v:l.start_date}, {n:'end_date', l:'Sampai', type:'date', req:1, v:l.end_date}]},
     {n:'note', l:'Keterangan (mis. no. formulir cuti)', v:l.note}
   ], async d => { if (d.end_date < d.start_date) throw new Error('Tanggal selesai sebelum tanggal mulai.');
-    if (id) await run(sb.from('leaves').update(d).eq('id', id)); else await run(sb.from('leaves').insert(d)); toast('Tersimpan — KPI & alert menyesuaikan'); go('leaves'); });
+    if (id) await run(sb.from('leaves').update(d).eq('id', id)); else await run(sb.from('leaves').insert(d)); toast('Tersimpan — KPI & peringatan menyesuaikan'); go('leaves'); });
 };
 window.leaveDel = id => form('Hapus catatan ketidakhadiran?', [{type:'html', html:'<div class="muted">Catatan ini akan dihapus permanen dan hari tersebut kembali dihitung sebagai hari kerja di KPI.</div>'}],
   async () => { await run(sb.from('leaves').delete().eq('id', id)); toast('Catatan dihapus'); go('leaves'); }, 'Hapus');

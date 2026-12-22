@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LGIP — Geospatial Portal & Command Center</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -128,8 +129,8 @@ label.chk input{width:15px;min-width:0 !important;height:15px;padding:0;margin:0
   </div>
   <div class="crs" id="crsChip">SRGI2013 · UTM · INAGeoid2020</div>
   <div class="who"><div id="whoName" style="font-weight:600;color:#E8EEF5"></div><div id="whoRole"></div></div>
-  <button class="ghost sm" id="themeBtn" onclick="toggleTheme()">Mode Night</button>
-  <button class="ghost sm" onclick="changePassword()">Ganti password</button>
+  <button class="ghost sm" id="themeBtn" onclick="toggleTheme()">Mode Gelap</button>
+  <button class="ghost sm" onclick="changePassword()">Ganti kata sandi</button>
   <button class="ghost sm" onclick="logout()">Keluar</button>
 </header>
 <div class="layout" id="layout" style="display:none"><nav id="nav" aria-label="Menu"></nav><main id="main"></main></div>
@@ -149,29 +150,31 @@ const esc = v => (v===null||v===undefined) ? '' : String(v).replace(/[&<>"']/g, 
 const fmtD = d => d ? new Date(d).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}) : '—';
 const fmtDT = d => d ? new Date(d).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '—';
 const num = (v,d=0) => (v===null||v===undefined||v==='') ? '—' : Number(v).toLocaleString('id-ID',{maximumFractionDigits:d});
-const ROLE = {surveyor:'Surveyor Field',asisten_surveyor:'Asisten Surveyor',data_processor:'Survey Database & Data Processing',
-  team_leader:'Section Head',head_geodetic:'Head of Geodetic Engineering / Masterplanning',executive:'Executive Management',admin:'Administrator'};
+const ROLE = {surveyor:'PIC Surveyor',asisten_surveyor:'Asisten Surveyor',data_processor:'Data Processing',
+  team_leader:'Section Head',head_geodetic:'Head of Geodetic Engineering / Masterplanning',executive:'Manajemen Eksekutif',admin:'Administrator'};
 const is = (...r) => S.me && r.includes(S.me.role);
 const MGR = ['team_leader','head_geodetic','admin'];
 const CC_ROLES = ['team_leader','head_geodetic','executive','admin','data_processor'];
 
-function toast(msg, err=false){ const t=$('#toast'); t.textContent=msg; t.className=err?'err':''; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', err?7000:3500); }
-async function run(p){ const {data,error} = await p; if(error){ toast(error.message,true); throw error;} return data; }
+const idn = s => typeof s !== 'string' ? s : [[/menunggu approval/g,'menunggu persetujuan'],[/^Approval /,'Persetujuan '],[/Review & Approval/g,'Tinjauan & Persetujuan'],[/menunggu review/g,'menunggu tinjauan'],[/sesi review khusus atau delegasikan review/g,'sesi tinjauan khusus atau delegasikan'],[/melakukan review/g,'meninjau'],[/Wewenang review/g,'Wewenang meninjau'],[/Field App/g,'aplikasi Android'],[/update equipment/g,'ubah alat'],[/insert equipment/g,'tambah alat'],[/Perubahan equipment_calibrations/g,'Perubahan kalibrasi'],[/Perubahan equipment/g,'Perubahan alat'],[/Perubahan personnel/g,'Perubahan personel'],[/Perubahan software_licenses/g,'Perubahan lisensi'],[/Alert aktif/g,'Peringatan aktif'],[/alert kritis/g,'peringatan kritis'],[/\bAlert tidak/g,'Peringatan tidak'],[/alert ini/g,'peringatan ini'],[/(\d+) warning/g,'$1 peringatan'],[/, warning (\d+)/g,', peringatan $1'],[/(versi|berkas|tahap) processed/g,'$1 hasil olah'],[/Berkas RAW|Titik RAW/g,'Data mentah'],[/\(processed\)/g,'(hasil olah)'],[/\(validated\)/g,'(tervalidasi)'],[/processed→validated/g,'hasil olah→tervalidasi'],[/validated→approved/g,'tervalidasi→disetujui'],[/\bDeliverable\b/g,'Produk serahan'],[/Persetujuan deliverable/g,'Persetujuan produk serahan'],[/update database/g,'pemutakhiran database'],[/Failed to fetch|NetworkError.*/g,'Tidak ada koneksi internet. Coba lagi.'],[/JWT expired/g,'Sesi berakhir, silakan masuk ulang.'],[/new row violates row-level security.*/g,'Anda tidak berwenang untuk tindakan ini.'],[/duplicate key value.*/g,'Data dengan kode yang sama sudah ada.']].reduce((t, [a, b]) => t.replace(a, b), s);
+const idnRows = d => { if (typeof d === 'string') return idn(d); (Array.isArray(d) ? d : d ? [d] : []).forEach(r => { if (r && typeof r === 'object' && ('rule_code' in r || 'entity_type' in r || 'severity' in r || 'recommendation' in r)) ['title','detail','recommendation'].forEach(k => { if (typeof r[k] === 'string') r[k] = idn(r[k]); }); }); return d; };
+function toast(msg, err=false){ msg = idn(msg); const t=$('#toast'); t.textContent=msg; t.className=err?'err':''; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', err?7000:3500); }
+async function run(p){ const {data,error} = await p; if(error){ toast(error.message,true); throw error;} return idnRows(data); }
 const GLYPH = {crit:'▲', warn:'●', info:'■', good:'✓', serious:'◆'};
 function tag(text, kind){ kind = kind||'info'; return `<span class="tag t-${kind}"><span class="g" aria-hidden="true">${GLYPH[kind]||''}</span>${esc(text)}</span>`; }
 const SHAPE = {raw:'<rect x="1.5" y="1.5" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2"/>',
   processed:'<rect x="1" y="1" width="10" height="10" fill="currentColor"/>', validated:'<path d="M6 .5 11.5 11H.5z" fill="currentColor"/>',
   approved:'<circle cx="6" cy="6" r="5" fill="currentColor"/>'};
-function stage(s){ return `<span class="stage s-${s}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">${SHAPE[s]}</svg>${String(s).toUpperCase()}</span>`; }
+function stage(s){ return `<span class="stage s-${s}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">${SHAPE[s]}</svg>${({raw:'MENTAH',processed:'HASIL OLAH',validated:'TERVALIDASI',approved:'DISETUJUI'}[s])}</span>`; }
 function meter(pct, kind){ const p=Math.max(0,Math.min(100,Number(pct)||0));
   const col = kind ? `;background:var(--${kind})` : '';
   return `<div class="meter"><div class="bar"><i style="width:${p}%${col}"></i></div><span>${num(p,1)}%</span></div>`; }
 const STAT = {
   planned:['Direncanakan','info'], in_progress:['Berjalan','info'], submitted:['Diajukan','warn'], returned:['Dikembalikan','serious'],
-  approved:['Disetujui','good'], cancelled:['Batal','info'], draft:['Draft','info'], active:['Aktif','good'], on_hold:['Ditunda','warn'],
-  completed:['Selesai','good'], raw:['RAW','info'], processed:['Processed','warn'], validated:['Validated','good'],
-  pass:['PASS','good'], conditional:['CONDITIONAL','warn'], fail:['FAIL','crit'], open:['Terbuka','warn'], acknowledged:['Ditangani','info'],
-  escalated:['Eskalasi','serious'], resolved:['Selesai','good'], critical:['Kritis','crit'], warning:['Warning','warn'], info:['Info','info']
+  approved:['Disetujui','good'], cancelled:['Batal','info'], draft:['Konsep','info'], active:['Aktif','good'], on_hold:['Ditunda','warn'],
+  completed:['Selesai','good'], raw:['Mentah','info'], processed:['Hasil olah','warn'], validated:['Tervalidasi','good'],
+  pass:['Lolos','good'], conditional:['Bersyarat','warn'], fail:['Gagal','crit'], open:['Terbuka','warn'], acknowledged:['Ditangani','info'],
+  escalated:['Eskalasi','serious'], resolved:['Selesai','good'], critical:['Kritis','crit'], warning:['Peringatan','warn'], info:['Info','info']
 };
 const st = s => { if (SHAPE[s]) return stage(s); const x = STAT[s] || [s,'info']; return tag(x[0], x[1]); };
 
@@ -222,19 +225,19 @@ function showLogin(msg=''){
    <div class="sub">Geospatial Portal & Command Center — Tim Geodetic Engineering PT Lippoland</div>
    ${CFG.SUPABASE_URL?.includes('GANTI')?'<div class="card" style="border-color:var(--crit)">config.js belum diisi URL & anon key Supabase.</div>':''}
    <form id="lf"><label>Email kantor</label><input id="le" type="email" required autocomplete="username">
-   <label>Password</label><input id="lp" type="password" required autocomplete="current-password">
+   <label>Kata sandi</label><input id="lp" type="password" required autocomplete="current-password">
    <div style="display:flex;gap:8px;margin-top:14px"><button type="submit">Masuk</button></div></form>
-   <div class="muted" style="margin-top:12px;font-size:12px">Lupa password? Hubungi Section Head / admin LGIP.</div>
+   <div class="muted" style="margin-top:12px;font-size:12px">Lupa kata sandi? Hubungi Section Head / admin LGIP.</div>
    <div class="muted" style="margin-top:10px;font-size:12px">${esc(msg)}</div></div>`;
   $('#lf').onsubmit = async e => { e.preventDefault();
     const {error} = await sb.auth.signInWithPassword({email:$('#le').value, password:$('#lp').value});
-    if(error) toast(/invalid login/i.test(error.message)?'Email atau password salah.':'Gagal masuk: '+error.message, true); };
+    if(error) toast(/invalid login/i.test(error.message)?'Email atau kata sandi salah.':'Gagal masuk: '+error.message, true); };
 }
-window.changePassword = () => form('Ganti password', [
-  {n:'p1',l:'Password baru',type:'password',req:1,hint:'Minimal 10 karakter, berisi huruf dan angka'},{n:'p2',l:'Ulangi password baru',type:'password',req:1}
-], async d => { if(d.p1!==d.p2) throw new Error('Kedua password tidak sama.');
+window.changePassword = () => form('Ganti kata sandi', [
+  {n:'p1',l:'Kata sandi baru',type:'password',req:1,hint:'Minimal 10 karakter, berisi huruf dan angka'},{n:'p2',l:'Ulangi kata sandi baru',type:'password',req:1}
+], async d => { if(d.p1!==d.p2) throw new Error('Kedua kata sandi tidak sama.');
   if(d.p1.length<10||!/[a-z]/i.test(d.p1)||!/\d/.test(d.p1)) throw new Error('Minimal 10 karakter, berisi huruf dan angka.');
-  await run(sb.auth.updateUser({password:d.p1, data:{must_change_password:false}})); toast('Password diganti'); }, 'Ganti');
+  await run(sb.auth.updateUser({password:d.p1, data:{must_change_password:false}})); toast('Kata sandi diganti'); }, 'Ganti');
 async function logout(){ await sb.auth.signOut(); location.reload(); }
 
 async function boot(){
@@ -257,7 +260,7 @@ async function boot(){
   await loadMaster();
   const sw = $('#appSwitch'); if(!is(...CC_ROLES)) sw.querySelector('[data-app=cc]').style.display='none';
   sw.querySelectorAll('button').forEach(b=>b.onclick=()=>switchApp(b.dataset.app));
-  if (S.user.user_metadata?.must_change_password) { changePassword(); toast('Password awal harus diganti sebelum melanjutkan'); }
+  if (S.user.user_metadata?.must_change_password) { changePassword(); toast('Kata sandi awal harus diganti sebelum melanjutkan'); }
   switchApp(((location.hash==='#cc' && is(...CC_ROLES)) || is('executive','head_geodetic')) ? 'cc' : 'portal');
 }
 async function claimAdmin(){ const r = await run(sb.rpc('claim_first_admin')); toast(r); setTimeout(()=>location.reload(),1200); }
@@ -291,26 +294,26 @@ const MENU = {
     ['Data', [
       ['repo','03 Repositori Data', ['data_processor','team_leader','head_geodetic','admin','surveyor','asisten_surveyor']],
       ['qaqc','05 QA/QC', ['data_processor','team_leader','head_geodetic','admin']],
-      ['deliverables','08 Deliverable & Civil 3D', ['data_processor','team_leader','head_geodetic','admin']],
+      ['deliverables','08 Produk Serahan & Civil 3D', ['data_processor','team_leader','head_geodetic','admin']],
     ]],
     ['Tata kelola', [
-      ['approvals','11 Review & Approval', ['team_leader','head_geodetic','admin']],
+      ['approvals','11 Tinjauan & Persetujuan', ['team_leader','head_geodetic','admin']],
       ['equipment','Register Instrumen', null],
       ['dictionary','Kamus Kode Survey', ['data_processor','team_leader','admin']],
       ['users','Pengguna & Peran', ['team_leader','admin']],
-      ['audit','Audit Trail', ['team_leader','head_geodetic','admin']],
+      ['audit','Jejak Audit', ['team_leader','head_geodetic','admin']],
     ]]
   ],
   cc: [
     ['Command Center', [
-      ['cc_overview','1 Executive Overview', null],
-      ['cc_map','2 Spatial Monitoring', null],
-      ['cc_field','3 Field Operation Control', null],
-      ['cc_quality','4 Data Quality Control', null],
-      ['cc_eng','5 Engineering Progress', null],
-      ['cc_perf','6 Performance Analytics', null],
-      ['cc_alerts','7 Alert & Exception', null],
-      ['cc_decision','8 Decision Support', null],
+      ['cc_overview','1 Ringkasan Eksekutif', null],
+      ['cc_map','2 Pemantauan Spasial', null],
+      ['cc_field','3 Kendali Operasi Lapangan', null],
+      ['cc_quality','4 Kendali Mutu Data', null],
+      ['cc_eng','5 Kemajuan Rekayasa', null],
+      ['cc_perf','6 Analisis Kinerja', null],
+      ['cc_alerts','7 Peringatan & Penyimpangan', null],
+      ['cc_decision','8 Pendukung Keputusan', null],
     ]]
   ]
 };
@@ -318,10 +321,10 @@ function applyTheme(){
   let pref = null; try { pref = localStorage.getItem('lgip.portalTheme'); } catch(e) {}
   const night = S.app === 'cc' || pref === 'night';
   document.body.className = night ? 'night' : 'paper';
-  const b = $('#themeBtn'); if (b) { b.style.display = S.app === 'cc' ? 'none' : ''; b.textContent = night ? 'Mode Paper' : 'Mode Night'; }
+  const b = $('#themeBtn'); if (b) { b.style.display = S.app === 'cc' ? 'none' : ''; b.textContent = night ? 'Mode Terang' : 'Mode Gelap'; }
 }
 window.toggleTheme = () => { let p = 'paper'; try { p = localStorage.getItem('lgip.portalTheme') === 'night' ? 'paper' : 'night'; localStorage.setItem('lgip.portalTheme', p); } catch(e) {}
-  if (S.app === 'portal') { document.body.className = p; $('#themeBtn').textContent = p === 'night' ? 'Mode Paper' : 'Mode Night'; } };
+  if (S.app === 'portal') { document.body.className = p; $('#themeBtn').textContent = p === 'night' ? 'Mode Terang' : 'Mode Gelap'; } };
 function switchApp(app){
   S.app = app; applyTheme();
   document.querySelectorAll('#appSwitch button').forEach(b=>b.classList.toggle('on', b.dataset.app===app));
@@ -381,21 +384,21 @@ PAGES.home = async m => {
     <div class="card"><h2 style="margin-top:0">Penugasan aktif</h2>${table(myAs,[
       {l:'Proyek',f:r=>esc(S.projects.find(p=>p.id===r.project_id)?.code)},{l:'Penugasan',k:'title'},{l:'Status',f:r=>st(r.status)},
       {l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Progres',f:r=>meter(r.progress_pct)}])}</div>
-    <div class="card"><h2 style="margin-top:0">Alert terbuka</h2>${table(alerts,[{l:'',f:r=>st(r.severity)},{l:'Alert',k:'title'},{l:'Sejak',f:r=>fmtDT(r.created_at)}],'Tidak ada alert terbuka')}</div>
+    <div class="card"><h2 style="margin-top:0">Peringatan terbuka</h2>${table(alerts,[{l:'',f:r=>st(r.severity)},{l:'Peringatan',k:'title'},{l:'Sejak',f:r=>fmtDT(r.created_at)}],'Tidak ada peringatan terbuka')}</div>
    </div>
-   ${is(...MGR)?`<div class="card"><h2 style="margin-top:0">Antrean review (${queue.length})</h2>${table(queue.slice(0,10),[{l:'Jenis',k:'entity_type'},{l:'Proyek',k:'project_code'},{l:'Item',k:'title'},{l:'Diajukan',f:r=>fmtDT(r.submitted_at)},{l:'Penyetuju',f:r=>esc(ROLE[r.approver])}])}</div>`:''}`;
+   ${is(...MGR)?`<div class="card"><h2 style="margin-top:0">Antrean tinjauan (${queue.length})</h2>${table(queue.slice(0,10),[{l:'Jenis',k:'entity_type'},{l:'Proyek',k:'project_code'},{l:'Item',k:'title'},{l:'Diajukan',f:r=>fmtDT(r.submitted_at)},{l:'Penyetuju',f:r=>esc(ROLE[r.approver])}])}</div>`:''}`;
 };
 
 // ---------- 01 PROYEK ----------
 PAGES.projects = async m => {
   const rows = await run(sb.from('v_project_health').select('*').order('code'));
-  m.innerHTML = `<h1>Survey Project Management</h1><div class="sub">Batas proyek, CRS, spesifikasi, tim, tenggat & milestone</div>
+  m.innerHTML = `<h1>Pengelolaan Proyek Survey</h1><div class="sub">Batas proyek, CRS, spesifikasi, tim, tenggat & tonggak</div>
    <div class="toolbar">${is(...MGR)?'<button onclick="projectForm()">+ Proyek baru</button>':''}</div>
    <div class="card">${table(rows,[
      {l:'Kode',f:r=>`<a href="#" onclick="projectDetail('${r.id}');return false">${esc(r.code)}</a>`},{l:'Nama',k:'name'},{l:'Regional',k:'region_name'},
      {l:'Status',f:r=>st(r.status)},{l:'Luas rencana (ha)',cls:'right',f:r=>num(r.planned_area_ha,2)},
      {l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Progres',f:r=>meter(r.progress_pct)},{l:'Waktu berjalan',f:r=>r.elapsed_pct==null?'—':meter(r.elapsed_pct,'warn')},
-     {l:'Alert',cls:'right',f:r=>r.open_alerts?tag(r.open_alerts, r.open_critical_alerts?'crit':'warn'):'0'}])}</div>`;
+     {l:'Peringatan',cls:'right',f:r=>r.open_alerts?tag(r.open_alerts, r.open_critical_alerts?'crit':'warn'):'0'}])}</div>`;
 };
 window.projectForm = async (id) => {
   let p = {crs_horizontal:'SRGI2013 / UTM 48S', crs_vertical:'INAGeoid2020 v1', utm_epsg:32748, status:'draft', spec:{}};
@@ -453,7 +456,7 @@ window.projectDetail = async id => {
     run(sb.from('survey_files').select('id,file_name,stage,version,uploaded_at').eq('project_id',id).order('uploaded_at',{ascending:false}).limit(20))]);
   const p = await run(sb.from('projects').select('*').eq('id',id).single());
   m.innerHTML = `<div class="toolbar"><button class="ghost sm" onclick="go('projects')">← Daftar proyek</button>
-     ${is(...MGR)?`<button class="sm" onclick="projectForm('${id}')">Ubah</button><button class="sm" onclick="milestoneForm('${id}')">+ Milestone</button><button class="sm" onclick="memberForm('${id}')">+ Anggota</button>`:''}</div>
+     ${is(...MGR)?`<button class="sm" onclick="projectForm('${id}')">Ubah</button><button class="sm" onclick="milestoneForm('${id}')">+ Tonggak</button><button class="sm" onclick="memberForm('${id}')">+ Anggota</button>`:''}</div>
    <h1>${esc(p.code)} — ${esc(p.name)}</h1><div class="sub">${esc(regName(p.region_id))} · ${esc(p.survey_type||'')} · ${esc(p.crs_horizontal)} / ${esc(p.crs_vertical)} · EPSG ${p.utm_epsg}</div>
    <div class="grid kpis">
      <div class="kpi"><div class="l">Status</div><div class="v" style="font-size:18px">${st(p.status)}</div></div>
@@ -469,7 +472,7 @@ window.projectDetail = async id => {
      <div class="card"><h2 style="margin-top:0">Tujuan & lingkup</h2><p>${esc(p.objective||'—')}</p><p class="muted">${esc(p.scope||'')}</p>
        <h2>Spesifikasi</h2><pre class="sum">${esc(JSON.stringify(p.spec,null,2))}</pre>
        <h2>Tim</h2>${table(mem,[{l:'Nama',f:r=>esc(userName(r.user_id))},{l:'Tanggung jawab',k:'responsibility'}],'Belum ada anggota')}
-       <h2>Milestone</h2>${table(ms,[{l:'Milestone',k:'name'},{l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Status',f:r=>r.done_at?tag('Selesai','good'):(new Date(r.due_date)<new Date()?tag('Terlambat','crit'):tag('Berjalan','info'))},
+       <h2>Tonggak</h2>${table(ms,[{l:'Tonggak',k:'name'},{l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Status',f:r=>r.done_at?tag('Selesai','good'):(new Date(r.due_date)<new Date()?tag('Terlambat','crit'):tag('Berjalan','info'))},
           {l:'',f:r=>(!r.done_at&&is(...MGR))?`<button class="sm ok" onclick="msDone('${r.id}','${id}')">Selesai</button>`:''}],'Belum ada milestone')}</div>
    </div>
    <div class="card"><h2 style="margin-top:0">Berkas terbaru</h2>${table(files,[{l:'Berkas',k:'file_name'},{l:'Tahap',f:r=>st(r.stage)},{l:'Versi',k:'version'},{l:'Diunggah',f:r=>fmtDT(r.uploaded_at)}])}</div>`;
@@ -484,7 +487,7 @@ window.projectDetail = async id => {
       await run(sb.from('projects').update({boundary: ewkt}).eq('id',id)); toast('Batas proyek tersimpan'); projectDetail(id); };
   }
 };
-window.milestoneForm = id => form('Milestone baru',[{n:'name',l:'Nama milestone',req:1},{n:'due_date',l:'Tenggat',type:'date',req:1}],
+window.milestoneForm = id => form('Tonggak baru',[{n:'name',l:'Nama milestone',req:1},{n:'due_date',l:'Tenggat',type:'date',req:1}],
   async d=>{ await run(sb.from('milestones').insert({project_id:id,...d})); projectDetail(id); });
 window.msDone = async (mid,pid) => { await run(sb.from('milestones').update({done_at:new Date().toISOString()}).eq('id',mid)); projectDetail(pid); };
 window.memberForm = id => form('Tambah anggota',[{n:'user_id',l:'Personel',type:'select',req:1,opts:S.profiles.filter(u=>u.active).map(u=>[u.id,`${u.full_name} (${ROLE[u.role]})`])},{n:'responsibility',l:'Tanggung jawab'}],
@@ -497,7 +500,7 @@ PAGES.assignments = async m => {
   if(fs==='aktif') q = q.in('status',['planned','in_progress','submitted','returned']);
   const rows = await run(q.limit(300));
   const today = new Date().toISOString().slice(0,10);
-  m.innerHTML = `<h1>Field Survey Operations — Penugasan</h1><div class="sub">Penugasan harian, PIC, target, progres. Surveyor melapor lewat Field App.</div>
+  m.innerHTML = `<h1>Operasi Survey Lapangan — Penugasan</h1><div class="sub">Penugasan harian, PIC, target, progres. Surveyor melapor lewat aplikasi Android.</div>
    <div class="toolbar">${is(...MGR)?'<button onclick="assignForm()">+ Penugasan baru</button>':''}
      <select onchange="S._asFilter=this.value;go('assignments')"><option value="aktif" ${fs==='aktif'?'selected':''}>Aktif</option><option value="semua" ${fs==='semua'?'selected':''}>Semua</option></select></div>
    <div class="card">${table(rows,[
@@ -533,7 +536,7 @@ PAGES.reports = async m => {
   let q = sb.from('field_reports').select('*, assignments(title,project_id), field_photos(id,storage_path,caption)').order('created_at',{ascending:false}).limit(200);
   if(fs!=='all') q = q.eq('status',fs);
   const rows = await run(q);
-  m.innerHTML = `<h1>Laporan Lapangan</h1><div class="sub">Laporan harian dari Field App — lokasi GPS, foto, kendala. Review oleh Section Head.</div>
+  m.innerHTML = `<h1>Laporan Lapangan</h1><div class="sub">Laporan harian dari aplikasi Android — lokasi GPS, foto, kendala. Ditinjau oleh Section Head.</div>
    <div class="toolbar"><select onchange="S._rpFilter=this.value;go('reports')">${[['submitted','Menunggu review'],['returned','Dikembalikan'],['approved','Disetujui'],['all','Semua']].map(([v,l])=>`<option value="${v}" ${fs===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <div class="card">${table(rows,[
      {l:'Tanggal',f:r=>fmtD(r.report_date)},{l:'Petugas',f:r=>esc(userName(r.user_id))},
@@ -555,7 +558,7 @@ window.showPhotos = async paths => {
 };
 window.decideUI = (entity, id, decision) => {
   form(decision==='approved'?'Setujui':'Kembalikan untuk perbaikan',[{n:'note',l:decision==='approved'?'Catatan (opsional)':'Alasan pengembalian',type:'textarea',req:decision!=='approved'}],
-    async d=>{ await run(sb.rpc('decide',{p_entity:entity,p_id:id,p_decision:decision,p_note:d.note})); toast('Keputusan tercatat di audit trail'); go(S.page); },
+    async d=>{ await run(sb.rpc('decide',{p_entity:entity,p_id:id,p_decision:decision,p_note:d.note})); toast('Keputusan tercatat di jejak audit'); go(S.page); },
     decision==='approved'?'Setujui':'Kembalikan');
 };
 
@@ -565,7 +568,7 @@ PAGES.repo = async m => {
   const files = pid ? await run(sb.from('survey_files').select('*').eq('project_id',pid).order('uploaded_at',{ascending:false})) : [];
   const runs = pid ? await run(sb.from('v_quality_files').select('file_id,score,result').eq('project_id',pid)) : [];
   const qmap = Object.fromEntries(runs.map(r=>[r.file_id,r]));
-  m.innerHTML = `<h1>Survey Data Repository</h1><div class="sub">Berkas asli disimpan utuh (RAW tidak bisa ditimpa). Setiap olah data menjadi versi baru dengan lineage.</div>
+  m.innerHTML = `<h1>Repositori Data Survey</h1><div class="sub">Berkas asli disimpan utuh (data mentah tidak bisa ditimpa). Setiap olah data menjadi versi baru dengan jejak asal-usul.</div>
    <div class="toolbar"><select onchange="S._repoProject=this.value;go('repo')">${projOpts().map(([v,l])=>`<option value="${v}" ${v===pid?'selected':''}>${esc(l)}</option>`).join('')}</select>
      ${pid?'<button onclick="uploadForm()">+ Unggah data survey</button>':'<span class="muted">Buat proyek dulu.</span>'}</div>
    <div class="card">${table(files,[
@@ -578,11 +581,11 @@ PAGES.repo = async m => {
         if(!r.storage_path.startsWith('db://')) b += `<button class="sm ghost" onclick="dl('${r.bucket}','${esc(r.storage_path)}')">Unduh</button> `;
         if(is('data_processor','team_leader','admin')){
           b += `<button class="sm" onclick="qaqcRun('${r.id}')">QA/QC</button> `;
-          if(r.stage==='raw') b += `<button class="sm" onclick="processForm('${r.id}')">Buat processed</button> `;
+          if(r.stage==='raw') b += `<button class="sm" onclick="processForm('${r.id}')">Buat hasil olah</button> `;
           b += `<button class="sm ghost" onclick="exportPoints('${r.id}','${esc(r.file_name)}')">CSV PNEZD</button> `;
           b += stage34Buttons(r); }
         if(r.stage==='processed' && is('team_leader','admin')) b += `<button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Validasi</button> `;
-        if(r.stage==='validated' && is('head_geodetic','admin')) b += `<button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Approve Engineering</button> `;
+        if(r.stage==='validated' && is('head_geodetic','admin')) b += `<button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Setujui data rekayasa</button> `;
         return b; }}
    ],'Belum ada berkas untuk proyek ini')}</div>
    <div class="card muted" style="font-size:12.5px">Format didukung untuk disimpan: CSV, TXT, XLS/XLSX, SHP (zip), GeoJSON, GeoTIFF, LAS/LAZ, DXF, DWG, LandXML, KML, PDF.
@@ -652,7 +655,7 @@ window.exportPoints = async (fid, name) => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = name.replace(/\.[^.]+$/,'')+'_PNEZD.csv'; a.click();
 };
 window.processForm = fid => form('Buat versi PROCESSED',[
-  {type:'html',html:'<p class="muted" style="font-size:12.5px">Berkas RAW tetap utuh. Hasil menjadi berkas baru tahap <b>processed</b> dengan lineage ke RAW.</p>'},
+  {type:'html',html:'<p class="muted" style="font-size:12.5px">Berkas mentah tetap utuh. Hasil menjadi berkas baru tahap <b>hasil olah</b> dengan jejak asal-usul ke RAW.</p>'},
   {n:'uppercase_code',l:'Seragamkan kode jadi huruf besar',type:'checkbox',v:true},
   {n:'drop_exact_duplicates',l:'Buang duplikat identik (no, E, N, Z, kode sama)',type:'checkbox',v:true},
   {n:'drop_missing_coord',l:'Buang titik tanpa koordinat',type:'checkbox',v:false},
@@ -661,7 +664,7 @@ window.processForm = fid => form('Buat versi PROCESSED',[
 ], async d=>{
   let cm; try{ cm = JSON.parse(d.code_map||'{}'); }catch(e){ throw new Error('Koreksi kode bukan JSON'); }
   const nid = await run(sb.rpc('create_processed_version',{p_raw_file:fid, p_opts:{uppercase_code:d.uppercase_code, drop_exact_duplicates:d.drop_exact_duplicates, drop_missing_coord:d.drop_missing_coord, code_map:cm, z_offset:+d.z_offset||0}}));
-  toast('Versi processed dibuat'); go('repo');
+  toast('Versi hasil olah dibuat'); go('repo');
 }, 'Proses');
 window.qaqcRun = async fid => { toast('Menjalankan QA/QC…'); const rid = await run(sb.rpc('run_qaqc',{p_file:fid})); S._qaRun = rid; go('qaqc'); };
 
@@ -673,10 +676,10 @@ PAGES.qaqc = async m => {
   if(rid){ runRow = await run(sb.from('qaqc_runs').select('*').eq('id',rid).single());
     issues = await run(sb.from('qaqc_issues').select('*, survey_points(point_no,lat,lon,elevation,code)').eq('run_id',rid).order('severity',{ascending:false}).limit(2000)); }
   const rules = await run(sb.from('qaqc_rules').select('*').order('code'));
-  m.innerHTML = `<h1>Survey QA/QC Intelligence</h1><div class="sub">Pemeriksaan otomatis 11 aturan. Skor = 100 − 100·Σ(bobot·temuan titik)/(3·N) − 2·Σ(bobot temuan berkas). FAIL bila ada kritis level berkas, kritis titik &gt; 1 %, atau skor &lt; 70.</div>
+  m.innerHTML = `<h1>QA/QC Data Survey</h1><div class="sub">Pemeriksaan otomatis 11 aturan. Skor = 100 − 100·Σ(bobot·temuan titik)/(3·N) − 2·Σ(bobot temuan berkas). FAIL bila ada kritis level berkas, kritis titik &gt; 1 %, atau skor &lt; 70.</div>
    <div class="card">${table(runs,[{l:'Proyek',k:'project_code'},{l:'Berkas',f:r=>`<a href="#" onclick="S._qaRun='${r.run_id}';go('qaqc');return false">${esc(r.file_name)}</a>`},
       {l:'Tahap',f:r=>st(r.stage)},{l:'Titik',cls:'right',f:r=>num(r.total_points)},{l:'Skor',cls:'right',k:'score'},{l:'Hasil',f:r=>st(r.result)},
-      {l:'Kritis',cls:'right',k:'n_critical'},{l:'Warning',cls:'right',k:'n_warning'},{l:'Waktu',f:r=>fmtDT(r.run_at)}],'Belum ada QA/QC. Jalankan dari Repositori Data.')}</div>
+      {l:'Kritis',cls:'right',k:'n_critical'},{l:'Peringatan',cls:'right',k:'n_warning'},{l:'Waktu',f:r=>fmtDT(r.run_at)}],'Belum ada QA/QC. Jalankan dari Repositori Data.')}</div>
    ${runRow?`<div class="grid two"><div class="card"><h2 style="margin-top:0">Temuan — skor ${runRow.score} ${st(runRow.result)}</h2>
       <div style="max-height:420px;overflow:auto">${table(issues,[{l:'',f:r=>st(r.severity)},{l:'Aturan',k:'rule_code'},{l:'Temuan',k:'message'},{l:'Rekomendasi',f:r=>`<span class="muted">${esc(r.recommendation)}</span>`}],'Tidak ada temuan')}</div></div>
       <div class="card"><h2 style="margin-top:0">Lokasi temuan</h2><div id="qmap" class="map" style="height:420px"></div></div></div>`:''}
@@ -693,8 +696,8 @@ PAGES.qaqc = async m => {
 PAGES.deliverables = async m => {
   const rows = await run(sb.from('deliverables').select('*').order('due_date'));
   const C3 = {not_started:'Belum',sent_to_civil3d:'Dikirim ke Civil 3D',design_in_progress:'Desain berjalan',returned:'Kembali ke platform',validated:'Tervalidasi'};
-  m.innerHTML = `<h1>Engineering Integration — Deliverable</h1><div class="sub">Pelacakan produk (DTM, kontur, LandXML, DWG) dan status pertukaran dua arah dengan Autodesk Civil 3D. Perhitungan engineering tetap di Civil 3D.</div>
-   <div class="toolbar"><button onclick="delivForm()">+ Deliverable</button><button onclick="jobForm('civil3d_export')">Kirim paket ke Civil 3D</button><button class="ghost" onclick="jobForm('civil3d_import')">Impor hasil desain Civil 3D</button></div>
+  m.innerHTML = `<h1>Integrasi Rekayasa — Produk Serahan</h1><div class="sub">Pelacakan produk (DTM, kontur, LandXML, DWG) dan status pertukaran dua arah dengan Autodesk Civil 3D. Perhitungan rekayasa tetap di Civil 3D.</div>
+   <div class="toolbar"><button onclick="delivForm()">+ Produk serahan</button><button onclick="jobForm('civil3d_export')">Kirim paket ke Civil 3D</button><button class="ghost" onclick="jobForm('civil3d_import')">Impor hasil desain Civil 3D</button></div>
    <div class="card">${table(rows,[{l:'Proyek',f:r=>esc(S.projects.find(p=>p.id===r.project_id)?.code)},{l:'Jenis',k:'kind'},{l:'Judul',k:'title'},
      {l:'Tahap',f:r=>st(r.stage)},{l:'Civil 3D',f:r=>esc(C3[r.civil3d_status])},{l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Status',f:r=>st(r.status)},
      {l:'',f:r=>{let b=`<button class="sm ghost" onclick="delivForm('${r.id}')">Ubah</button> `;
@@ -707,7 +710,7 @@ PAGES.deliverables = async m => {
 window.delivForm = async id => {
   let d = {kind:'DTM',civil3d_status:'not_started'}; if(id) d = await run(sb.from('deliverables').select('*').eq('id',id).single());
   const files = await run(sb.from('survey_files').select('id,file_name,stage').in('stage',['processed','validated','approved']).limit(300));
-  form(id?'Ubah deliverable':'Deliverable baru',[
+  form(id?'Ubah produk serahan':'Produk serahan baru',[
     {n:'project_id',l:'Proyek',type:'select',req:1,v:d.project_id,opts:projOpts()},
     {type:'row',items:[{n:'kind',l:'Jenis',type:'select',req:1,v:d.kind,opts:['DTM','DSM','KONTUR','LANDXML','DWG','DXF','POINT_ENGINEERING','LAPORAN_TEKNIS','PETA','LAINNYA']},{n:'due_date',l:'Tenggat',type:'date',v:d.due_date}]},
     {n:'title',l:'Judul',v:d.title,req:1},
@@ -722,7 +725,7 @@ PAGES.approvals = async m => {
   const [q, hist] = await Promise.all([run(sb.from('v_review_queue').select('*').order('submitted_at')),
     run(sb.from('approvals').select('*').order('decided_at',{ascending:false}).limit(100))]);
   const mine = r => (r.approver==='team_leader' && is('team_leader','admin')) || (r.approver==='head_geodetic' && is('head_geodetic','admin'));
-  m.innerHTML = `<h1>Review & Approval</h1><div class="sub">Matriks wewenang: laporan & penugasan → Section Head; processed→validated → Section Head (wajib lolos QA/QC); validated→approved & deliverable → Head of Geodetic.</div>
+  m.innerHTML = `<h1>Tinjauan & Persetujuan</h1><div class="sub">Matriks wewenang: laporan & penugasan → Section Head; hasil olah→tervalidasi → Section Head (wajib lolos QA/QC); tervalidasi→disetujui & produk serahan → Head of Geodetic.</div>
    <div class="card"><h2 style="margin-top:0">Menunggu keputusan</h2>${table(q,[{l:'Jenis',k:'entity_type'},{l:'Proyek',k:'project_code'},{l:'Item',k:'title'},{l:'Diajukan',f:r=>fmtDT(r.submitted_at)},
      {l:'Penyetuju',f:r=>esc(ROLE[r.approver])},{l:'',f:r=>mine(r)?`<button class="sm ok" onclick="decideUI('${r.entity_type}','${r.entity_id}','approved')">Setujui</button> <button class="sm bad" onclick="decideUI('${r.entity_type}','${r.entity_id}','returned')">Kembalikan</button>`:'<span class="muted">—</span>'}])}</div>
    <div class="card"><h2 style="margin-top:0">Riwayat keputusan</h2>${table(hist,[{l:'Waktu',f:r=>fmtDT(r.decided_at)},{l:'Jenis',k:'entity_type'},{l:'Keputusan',f:r=>st(r.decision)},{l:'Oleh',f:r=>esc(userName(r.decided_by))},{l:'Peran',f:r=>esc(ROLE[r.decided_role])},{l:'Catatan',k:'note'}])}</div>`;
@@ -750,7 +753,7 @@ window.eqForm = async id => { let e = {kind:'GNSS',status:'available',region_id:
 
 // ---------- KAMUS KODE ----------
 PAGES.dictionary = async m => {
-  m.innerHTML = `<h1>Survey Code Dictionary</h1><div class="sub">Kode lapangan baku — dipakai QA/QC (aturan Q06) dan layer CAD.</div>
+  m.innerHTML = `<h1>Kamus Kode Survey</h1><div class="sub">Kode lapangan baku — dipakai QA/QC (aturan Q06) dan layer CAD.</div>
    <div class="toolbar"><button onclick="dictForm()">+ Kode</button></div>
    <div class="card">${table(S.dict,[{l:'Kode',k:'code'},{l:'Deskripsi',k:'description'},{l:'Kelas fitur',k:'feature_class'},{l:'Geometri',k:'geom_type'},{l:'Layer CAD',k:'cad_layer'},{l:'Aktif',f:r=>r.active?'Ya':'Tidak'},
      {l:'',f:r=>`<button class="sm ghost" onclick="dictForm('${esc(r.code)}')">Ubah</button>`}])}</div>`;
@@ -764,10 +767,10 @@ window.dictForm = code => { const d = S.dict.find(x=>x.code===code) || {active:t
 // ---------- PENGGUNA ----------
 PAGES.users = async m => {
   const rows = await run(sb.from('profiles').select('*').order('active').order('full_name'));
-  m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Buat akun, atur peran & regional, dan reset password anggota tim di sini. Password awal tampil sekali; pemiliknya wajib menggantinya saat pertama masuk.</div>
+  m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Buat akun, atur peran & regional, dan atur ulang kata sandi anggota tim di sini. Kata sandi awal tampil sekali; pemiliknya wajib menggantinya saat pertama masuk.</div>
    <div class="toolbar"><button onclick="accountForm()">+ Akun baru</button></div>
    <div class="card">${table(rows,[{l:'Nama',k:'full_name'},{l:'Email',k:'email'},{l:'Peran',f:r=>esc(ROLE[r.role])},{l:'Regional',f:r=>esc(regName(r.region_id))},
-     {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>${r.id!==S.me.id && (r.role!=='admin'||is('admin'))?` <button class="sm ghost" onclick="resetPw('${r.id}')">Reset password</button>`:''}`}])}</div>
+     {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>${r.id!==S.me.id && (r.role!=='admin'||is('admin'))?` <button class="sm ghost" onclick="resetPw('${r.id}')">Atur ulang kata sandi</button>`:''}`}])}</div>
    <div class="card"><h2 style="margin-top:0">Matriks peran</h2>${roleMatrix()}</div>`;
   window._users = rows;
 };
@@ -783,13 +786,13 @@ window.userForm = id => { const u = window._users.find(x=>x.id===id);
 function roleMatrix(){
   const R = ['surveyor','data_processor','team_leader','head_geodetic','executive'];
   const rows = [
-    ['Terima penugasan, check-in/out GPS, laporan & foto (Field App)', ['✓','✓','—','—','—']],
+    ['Terima penugasan, check-in/out GPS, laporan & foto (aplikasi Android)', ['✓','✓','—','—','—']],
     ['Unggah data survey RAW', ['✓','✓','✓','—','—']],
-    ['Olah data (processed), QA/QC, kamus kode', ['—','✓','✓','—','—']],
+    ['Olah data, QA/QC, kamus kode', ['—','✓','✓','—','—']],
     ['Buat proyek & penugasan', ['—','—','✓','✓','—']],
     ['Review laporan lapangan', ['—','—','✓','—','—']],
-    ['Validasi data (processed → validated)', ['—','—','✓','—','—']],
-    ['Approve engineering data & deliverable', ['—','—','—','✓','—']],
+    ['Validasi data (hasil olah → tervalidasi)', ['—','—','✓','—','—']],
+    ['Setujui data rekayasa & produk serahan', ['—','—','—','✓','—']],
     ['Command Center', ['—','lihat','penuh','penuh','lihat + komentar']],
     ['Lihat data regional', ['sendiri','regional','semua','semua','semua']],
     ['Atur pengguna', ['—','—','✓','—','—']]];
@@ -800,7 +803,7 @@ function roleMatrix(){
 // ---------- AUDIT ----------
 PAGES.audit = async m => {
   const rows = await run(sb.from('audit_log').select('*').order('at',{ascending:false}).limit(300));
-  m.innerHTML = `<h1>Digital Audit Trail</h1><div class="sub">300 perubahan terakhir (siapa, kapan, apa). Data lama & baru tersimpan lengkap.</div>
+  m.innerHTML = `<h1>Jejak Audit Digital</h1><div class="sub">300 perubahan terakhir (siapa, kapan, apa). Data lama & baru tersimpan lengkap.</div>
    <div class="card">${table(rows,[{l:'Waktu',f:r=>fmtDT(r.at)},{l:'Oleh',f:r=>esc(userName(r.actor)||'sistem')},{l:'Tabel',k:'table_name'},{l:'Aksi',k:'action'},
      {l:'Perubahan',f:r=>{ if(r.action!=='UPDATE') return `<span class="muted">${esc(r.row_id)}</span>`;
         const ch = Object.keys(r.new_data||{}).filter(k=>JSON.stringify(r.new_data[k])!==JSON.stringify(r.old_data?.[k]) && k!=='updated_at');
@@ -813,27 +816,27 @@ PAGES.audit = async m => {
 PAGES.cc_overview = async m => {
   const [o, h] = await Promise.all([run(sb.from('v_cc_overview').select('*').single()), run(sb.from('v_project_health').select('*').eq('status','active').not('code','like','%-RUTIN').order('code'))]);
   const k = (l,v,s,kind) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v??'—'}</div><div class="s">${s||''}</div></div>`;
-  m.innerHTML = `<h1>Executive Overview</h1><div class="sub">Semua angka dihitung langsung dari database · diperbarui ${fmtDT(o.generated_at)}</div>
+  m.innerHTML = `<h1>Ringkasan Eksekutif</h1><div class="sub">Semua angka dihitung langsung dari database · diperbarui ${fmtDT(o.generated_at)}</div>
    <div class="grid kpis">
      ${k('Proyek aktif',o.active_projects,`${o.completed_projects} selesai`)}
      ${k('Penugasan berjalan',o.ongoing_assignments)}
      ${k('Penugasan terlambat',o.delayed_assignments, o.delayed_assignments?tag('Perlu tindakan','crit'):tag('Aman','good'))}
      ${k('Progres rata-rata',o.overall_progress_pct==null?'—':num(o.overall_progress_pct,1)+'%','proyek aktif')}
      ${k('Indeks kualitas data',o.data_quality_index,'skor QA/QC 90 hari')}
-     ${k('Alert kritis',o.alerts_critical,`${o.alerts_warning} warning · ${o.alerts_escalated} eskalasi`)}
+     ${k('Peringatan kritis',o.alerts_critical,`${o.alerts_warning} peringatan biasa · ${o.alerts_escalated} eskalasi`)}
      ${k('Laporan hari ini',o.reports_today)}
      ${k('Petugas di lapangan',o.surveyors_in_field,'check-in tanpa check-out')}
    </div>
    <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Kesehatan proyek aktif</h2>${table(h,[{l:'Proyek',f:r=>`<b>${esc(r.code)}</b> ${esc(r.name)}`},{l:'Regional',k:'region_name'},
      {l:'Progres',f:r=>meter(r.progress_pct)},{l:'Waktu berjalan',f:r=>r.elapsed_pct==null?'—':meter(r.elapsed_pct,'warn')},
      {l:'Status jadwal',f:r=>{ if(r.elapsed_pct==null) return '—'; const g = r.elapsed_pct - r.progress_pct; return g>20?tag('Berisiko','crit'):g>10?tag('Waspada','warn'):tag('Sesuai','good'); }},
-     {l:'Terlambat',cls:'right',k:'overdue_assignments'},{l:'Kualitas',cls:'right',f:r=>r.quality_index??'—'},{l:'Alert',cls:'right',k:'open_alerts'}],'Belum ada proyek aktif')}</div>`;
+     {l:'Terlambat',cls:'right',k:'overdue_assignments'},{l:'Kualitas',cls:'right',f:r=>r.quality_index??'—'},{l:'Peringatan',cls:'right',k:'open_alerts'}],'Belum ada proyek aktif')}</div>`;
 };
 
 PAGES.cc_map = async m => {
   const [h, fs] = await Promise.all([run(sb.from('v_project_health').select('id,code,name,status,progress_pct,boundary_geojson,raw_points')), run(sb.from('v_field_status').select('*'))]);
   const pid = S._ccProject || '';
-  m.innerHTML = `<h1>Spatial Monitoring</h1><div class="sub">Batas proyek (warna = progres), distribusi titik survey, posisi terakhir petugas, cakupan survey (sel 50 m)</div>
+  m.innerHTML = `<h1>Pemantauan Spasial</h1><div class="sub">Batas proyek (warna = progres), distribusi titik survey, posisi terakhir petugas, cakupan survey (sel 50 m)</div>
    <div class="toolbar"><select id="ccp"><option value="">— Tampilkan titik & cakupan proyek —</option>${h.map(p=>`<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.code)} ${esc(p.name)}</option>`).join('')}</select><span id="cov" class="muted"></span></div>
    <div id="ccmap" class="map" style="height:600px"></div>`;
   $('#ccp').onchange = e => { S._ccProject = e.target.value; go('cc_map'); };
@@ -857,7 +860,7 @@ PAGES.cc_map = async m => {
 
 PAGES.cc_field = async m => {
   const [fs, eq] = await Promise.all([run(sb.from('v_field_status').select('*').order('region_id')), run(sb.from('equipment').select('*').order('kind'))]);
-  m.innerHTML = `<h1>Field Operation Control</h1><div class="sub">Status petugas, posisi GPS terakhir, laporan hari ini, ketersediaan alat · realtime</div>
+  m.innerHTML = `<h1>Kendali Operasi Lapangan</h1><div class="sub">Status petugas, posisi GPS terakhir, laporan hari ini, ketersediaan alat · langsung</div>
    <div class="card">${table(fs,[{l:'Petugas',f:r=>`<b>${esc(r.full_name)}</b><div class="muted" style="font-size:11px">${esc(ROLE[r.role])}</div>`},{l:'Regional',k:'region_name'},
      {l:'Status',f:r=>r.in_field?tag('Di lapangan','good'):tag('Tidak aktif','info')},{l:'Posisi terakhir',f:r=>r.lat?`${fmtDT(r.last_at)}<div class="muted" style="font-size:11px">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)} ±${num(r.accuracy_m)} m (${esc(r.last_kind)})</div>`:'—'},
      {l:'Penugasan aktif',k:'active_assignments'},{l:'Laporan hari ini',f:r=>r.reports_today?tag(r.reports_today+' terkirim','good'):(r.in_field?tag('Belum','warn'):'—')}])}</div>
@@ -871,7 +874,7 @@ PAGES.cc_quality = async m => {
   const noQ = files.filter(f=>!q.find(x=>x.file_id===f.id)).length;
   const pass = q.filter(x=>x.result==='pass').length, cond = q.filter(x=>x.result==='conditional').length, fail = q.filter(x=>x.result==='fail').length;
   const k = (l,v,s) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s||''}</div></div>`;
-  m.innerHTML = `<h1>Data Quality Control</h1><div class="sub">Hasil QA/QC terakhir per berkas</div>
+  m.innerHTML = `<h1>Kendali Mutu Data</h1><div class="sub">Hasil QA/QC terakhir per berkas</div>
    <div class="grid kpis">${k('QA/QC pass rate', q.length?num(100*pass/q.length,1)+'%':'—', `${pass} pass dari ${q.length} berkas`)}${k('Conditional',cond)}${k('Gagal (invalid)',fail)}
      ${k('Belum diverifikasi',noQ,'berkas tanpa QA/QC')}${k('Duplikat terdeteksi', q.reduce((s,x)=>s+(x.summary?.Q02_DUP_POINTNO||0)+(x.summary?.Q03_DUP_COORD||0),0),'temuan Q02+Q03')}
      ${k('Menunggu validasi', pend.filter(p=>p.entity_type==='survey_file').length)}</div>
@@ -881,9 +884,9 @@ PAGES.cc_quality = async m => {
 
 PAGES.cc_eng = async m => {
   const rows = await run(sb.from('v_engineering_progress').select('*').order('code'));
-  m.innerHTML = `<h1>Engineering Progress</h1><div class="sub">Kesiapan DTM, data topografi teraprove, dan status integrasi Civil 3D per proyek</div>
-   <div class="card">${table(rows,[{l:'Proyek',f:r=>`<b>${esc(r.code)}</b> ${esc(r.name)}`},{l:'Dataset approved',cls:'right',k:'approved_datasets'},
-     {l:'DTM',f:r=>r.dtm_ready?tag('Siap','good'):tag('Belum','warn')},{l:'Deliverable',f:r=>r.deliverables_total?meter(100*r.deliverables_approved/r.deliverables_total,'good'):'—'},
+  m.innerHTML = `<h1>Kemajuan Rekayasa</h1><div class="sub">Kesiapan DTM, data topografi disetujui, dan status integrasi Civil 3D per proyek</div>
+   <div class="card">${table(rows,[{l:'Proyek',f:r=>`<b>${esc(r.code)}</b> ${esc(r.name)}`},{l:'Data disetujui',cls:'right',k:'approved_datasets'},
+     {l:'DTM',f:r=>r.dtm_ready?tag('Siap','good'):tag('Belum','warn')},{l:'Produk serahan',f:r=>r.deliverables_total?meter(100*r.deliverables_approved/r.deliverables_total,'good'):'—'},
      {l:'Civil 3D berjalan',cls:'right',k:'civil3d_in_progress'},{l:'Civil 3D tervalidasi',cls:'right',k:'civil3d_validated'},
      {l:'Surface (valid/total)',cls:'right',f:r=>`${r.surfaces_validated??0}/${r.surfaces_total??0}`},
      {l:'Pengolahan',f:r=>(r.jobs_active?tag(r.jobs_active+' berjalan','info')+' ':'')+(r.jobs_failed_7d?tag(r.jobs_failed_7d+' gagal','crit'):'')||'—'},
@@ -894,7 +897,7 @@ PAGES.cc_eng = async m => {
 PAGES.cc_perf = async m => {
   const team = await run(sb.from('v_team_productivity_30d').select('*'));
   const indiv = is('team_leader','head_geodetic','admin') ? await run(sb.from('v_productivity_30d').select('*').order('region_id')) : null;
-  m.innerHTML = `<h1>Performance Analytics — 30 hari</h1><div class="sub">Sumber: laporan lapangan & penugasan. Penilaian KPI manual tetap di Section Head.</div>
+  m.innerHTML = `<h1>Analisis Kinerja — 30 hari</h1><div class="sub">Sumber: laporan lapangan & penugasan. Penilaian KPI manual tetap di Section Head.</div>
    <div class="card"><h2 style="margin-top:0">Per regional</h2>${table(team,[{l:'Regional',k:'region_name'},{l:'Personel',cls:'right',k:'members'},{l:'Laporan',cls:'right',k:'reports'},
      {l:'Titik',cls:'right',f:r=>num(r.points)},{l:'Luas (ha)',cls:'right',f:r=>num(r.area_ha,2)},{l:'Beban terbuka',cls:'right',k:'open_workload'},{l:'Terlambat',cls:'right',k:'overdue'},
      {l:'Rework',f:r=>r.rework_pct==null?'—':meter(r.rework_pct, r.rework_pct>25?'crit':r.rework_pct>10?'warn':'good')}])}</div>
@@ -910,10 +913,10 @@ PAGES.cc_alerts = async m => {
   if(fs==='active') q = q.neq('status','resolved'); else if(fs!=='all') q = q.eq('status',fs);
   const rows = await run(q);
   const sevOrder = {critical:0,warning:1,info:2}; rows.sort((a,b)=>(a.status==='resolved')-(b.status==='resolved') || sevOrder[a.severity]-sevOrder[b.severity]);
-  m.innerHTML = `<h1>Alert & Exception Management</h1><div class="sub">Pemindaian otomatis tiap 15 menit (pg_cron). Alert tak ditangani dieskalasi otomatis sesuai jalur aturan. Alert selesai otomatis bila kondisinya hilang.</div>
+  m.innerHTML = `<h1>Pengelolaan Peringatan & Penyimpangan</h1><div class="sub">Pemindaian otomatis tiap 15 menit (pg_cron). Peringatan tak ditangani dieskalasi otomatis sesuai jalur aturan. Peringatan selesai otomatis bila kondisinya hilang.</div>
    <div class="toolbar"><select onchange="S._alFilter=this.value;go('cc_alerts')">${[['active','Aktif'],['open','Terbuka'],['acknowledged','Ditangani'],['escalated','Eskalasi'],['resolved','Selesai'],['all','Semua']].map(([v,l])=>`<option value="${v}" ${fs===v?'selected':''}>${l}</option>`).join('')}</select>
      ${is(...MGR)?'<button onclick="runMon()">Jalankan pemindaian sekarang</button>':''}</div>
-   <div class="card">${table(rows,[{l:'Tingkat',f:r=>st(r.severity)},{l:'Alert',f:r=>`<b>${esc(r.title)}</b><div class="muted" style="font-size:12px">${esc(r.detail||'')}</div><div style="font-size:12px;color:var(--link)">→ ${esc(r.recommendation||'')}</div>`},
+   <div class="card">${table(rows,[{l:'Tingkat',f:r=>st(r.severity)},{l:'Peringatan',f:r=>`<b>${esc(r.title)}</b><div class="muted" style="font-size:12px">${esc(r.detail||'')}</div><div style="font-size:12px;color:var(--link)">→ ${esc(r.recommendation||'')}</div>`},
      {l:'PIC',f:r=>esc(userName(r.responsible_id))},{l:'Status',f:r=>st(r.status)+(r.escalation_level?`<div class="muted" style="font-size:11px">level ${r.escalation_level} → ${esc(ROLE[r.escalated_to]||'')}</div>`:'')},
      {l:'Sejak',f:r=>fmtDT(r.created_at)},
      {l:'',f:r=>r.status==='resolved'?`<span class="muted" style="font-size:11px">${esc(r.resolution_note||'')}</span>`:
@@ -927,13 +930,13 @@ window.alertAct = (id, action) => {
     async d=>{ await run(sb.rpc('alert_act',{p_alert:id,p_action:action,p_note:d.note})); toast('Tercatat'); go('cc_alerts'); }, lab);
 };
 window.alertHist = async id => { const rows = await run(sb.from('alert_actions').select('*').eq('alert_id',id).order('at'));
-  $('#modalBox').innerHTML = `<h1>Riwayat alert</h1>${table(rows,[{l:'Waktu',f:r=>fmtDT(r.at)},{l:'Aksi',k:'action'},{l:'Oleh',f:r=>esc(r.actor?userName(r.actor):'sistem')},{l:'Catatan',k:'note'}])}
+  $('#modalBox').innerHTML = `<h1>Riwayat peringatan</h1>${table(rows,[{l:'Waktu',f:r=>fmtDT(r.at)},{l:'Aksi',k:'action'},{l:'Oleh',f:r=>esc(r.actor?userName(r.actor):'sistem')},{l:'Catatan',k:'note'}])}
    <div style="text-align:right;margin-top:12px"><button onclick="closeModal()">Tutup</button></div>`; $('#modal').style.display='flex'; };
-window.runMon = async () => { const r = await run(sb.rpc('run_monitoring_now')); toast(`Pemindaian selesai: ${r.alert_aktif} alert aktif, ${r.dieskalasi} dieskalasi`); go('cc_alerts'); };
+window.runMon = async () => { const r = await run(sb.rpc('run_monitoring_now')); toast(`Pemindaian selesai: ${r.alert_aktif} peringatan aktif, ${r.dieskalasi} dieskalasi`); go('cc_alerts'); };
 
 PAGES.cc_decision = async m => {
   const [rec, sum] = await Promise.all([run(sb.rpc('cc_recommendations')), run(sb.rpc('cc_executive_summary'))]);
-  m.innerHTML = `<h1>Management Decision Support</h1><div class="sub">Rekomendasi berbasis aturan — setiap rekomendasi menyebut data pemicunya, sehingga dapat diverifikasi.</div>
+  m.innerHTML = `<h1>Pendukung Keputusan Manajemen</h1><div class="sub">Rekomendasi berbasis aturan — setiap rekomendasi menyebut data pemicunya, sehingga dapat diverifikasi.</div>
    <div class="card">${table(rec,[{l:'Prioritas',f:r=>tag('P'+r.priority, ['','crit','warn','info'][r.priority])},{l:'Kategori',k:'category'},{l:'Subjek',k:'subject'},{l:'Temuan',k:'finding'},{l:'Rekomendasi',k:'recommendation'}],'Tidak ada bottleneck terdeteksi saat ini')}</div>
    <div class="card"><h2 style="margin-top:0">Ringkasan eksekutif</h2><pre class="sum" id="sumTxt">${esc(sum)}</pre>
      <button class="sm" onclick="navigator.clipboard.writeText($('#sumTxt').textContent);toast('Disalin — tempel ke email / Teams')">Salin ringkasan</button></div>`;

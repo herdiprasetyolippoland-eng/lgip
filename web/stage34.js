@@ -1,7 +1,7 @@
 // =====================================================================
 // LGIP v0.2.0 — Tahap 3 & 4 di Portal
-//   04 Antrean Pemrosesan · 06 Terrain Intelligence (2D & 3D)
-//   07 Analisis Spasial · 09 Masterplan Monitoring · Layer Referensi
+//   04 Antrean Pemrosesan · 06 Analisis Terrain (2D & 3D)
+//   07 Analisis Spasial · 09 Pemantauan Masterplan · Layer Referensi
 //   08 Integrasi Civil 3D (paket keluar / impor hasil desain)
 // Memakai fungsi bersama dari index.html (sb, S, run, form, table, tag, st, meter, makeMap, …)
 // =====================================================================
@@ -9,9 +9,9 @@
 // ---------- menu ----------
 MENU.portal.splice(2, 0, ['Terrain & Analisis', [
   ['jobs', '04 Antrean Pemrosesan', ['data_processor','team_leader','head_geodetic','admin']],
-  ['terrain', '06 Terrain Intelligence', null],
+  ['terrain', '06 Analisis Terrain', null],
   ['analysis', '07 Analisis Spasial', null],
-  ['masterplan', '09 Masterplan Monitoring', null],
+  ['masterplan', '09 Pemantauan Masterplan', null],
   ['layers', 'Layer Referensi', null],
 ]]);
 
@@ -69,10 +69,10 @@ window.jobForm = async (kind, pre = {}) => {
   if (!pid) return toast('Buat proyek dulu', true);
   const P = S.projects.find(p => p.id === pid);
   const inputs = pre.inputs || [];
-  const head = {type:'html', html:`<p class="muted" style="font-size:12.5px">Proyek <b>${esc(P.code)}</b> · EPSG ${P.utm_epsg}. Pekerjaan dijalankan worker di server; hasil masuk Repositori sebagai versi <b>processed</b> dengan lineage.</p>`};
+  const head = {type:'html', html:`<p class="muted" style="font-size:12.5px">Proyek <b>${esc(P.code)}</b> · EPSG ${P.utm_epsg}. Pekerjaan dijalankan worker di server; hasil masuk Repositori sebagai versi <b>hasil olah</b> dengan jejak asal-usul.</p>`};
   let fields = [head], build;
   if (kind === 'ingest') {
-    fields.push({n:'inputs', l:'Berkas RAW', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => f.stage === 'raw' && POINT_FMT.includes(f.format))},
+    fields.push({n:'inputs', l:'Berkas mentah', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => f.stage === 'raw' && POINT_FMT.includes(f.format))},
       {type:'row', items:[{n:'source_epsg', l:'EPSG sumber', type:'number', v:P.utm_epsg, hint:'4326 bila lat/lon (N=lat, E=lon)'},
                           {n:'thin_cell', l:'Penipisan LAS/LAZ (m)', type:'number', step:'0.1', v:2}]},
       {n:'ground_only', l:'LAS: hanya kelas ground (2) bila tersedia', type:'checkbox', v:true});
@@ -92,7 +92,7 @@ window.jobForm = async (kind, pre = {}) => {
     build = d => [[d.inputs], Object.assign({source_epsg:+d.source_epsg}, d.geoid ? {geoid:{bucket:'reference', path:d.geoid, mode:d.mode}} : {})];
   } else if (kind === 'terrain') {
     const bl = await projectLayers(pid, 'breakline');
-    fields.push({n:'inputs', l:'Berkas titik (sebaiknya processed / validated)', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => POINT_FMT.includes(f.format) && !f.metadata?.product)},
+    fields.push({n:'inputs', l:'Berkas titik (sebaiknya hasil olah / tervalidasi)', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => POINT_FMT.includes(f.format) && !f.metadata?.product)},
       {type:'row', items:[{n:'name', l:'Nama surface', v:`EG ${P.code}`, req:1}, {n:'kind', l:'Jenis', type:'select', req:1, v:'EG', opts:[['EG','EG — existing ground'],['DSM','DSM — permukaan atas'],['LIDAR','LiDAR']]}]},
       {type:'row', items:[{n:'cell', l:'Ukuran sel DTM (m, kosong = otomatis)', type:'number', step:'0.05'}, {n:'max_edge', l:'Sisi segitiga maks (m, pangkas tepi)', type:'number', step:'1'}]},
       {type:'row', items:[{n:'contour_minor', l:'Interval kontur minor (m)', type:'number', step:'0.05', v:0.5}, {n:'contour_major', l:'Interval kontur mayor (m)', type:'number', step:'0.05', v:2.5}]},
@@ -120,8 +120,8 @@ window.jobForm = async (kind, pre = {}) => {
       return [[], {base_surface_id:d.base, compare_surface_id:d.comp, design_elevation:d.design===null?null:+d.design, cell:+d.cell, boundary:d.boundary, change_threshold:+d.thr, name:d.name}]; };
   } else if (kind === 'civil3d_export') {
     fields.push({n:'surface', l:'Surface', type:'select', req:1, v:pre.surface, opts: await projectSurfaces(pid)},
-      {type:'row', items:[{n:'title', l:'Judul deliverable'}, {n:'due', l:'Tenggat desain', type:'date'}]},
-      {n:'mk', l:'Catat sebagai deliverable (status: dikirim ke Civil 3D)', type:'checkbox', v:true});
+      {type:'row', items:[{n:'title', l:'Judul produk serahan'}, {n:'due', l:'Tenggat desain', type:'date'}]},
+      {n:'mk', l:'Catat sebagai produk serahan (status: dikirim ke Civil 3D)', type:'checkbox', v:true});
     build = d => [[], {surface_id:d.surface, title:d.title, due_date:d.due, create_deliverable:d.mk}];
   } else if (kind === 'civil3d_import') {
     const dl = await run(sb.from('deliverables').select('id,title,civil3d_status').eq('project_id', pid).in('civil3d_status', ['sent_to_civil3d','design_in_progress']));
@@ -129,7 +129,7 @@ window.jobForm = async (kind, pre = {}) => {
         opts: await projectFiles(pid, f => f.stage === 'raw' && ['LANDXML','DXF'].includes(f.format))},
       {type:'row', items:[{n:'kind', l:'Jenis surface', type:'select', v:'FG', opts:[['FG','FG — desain'],['IMPORT','Surface impor lain']]}, {n:'surface_name', l:'Nama surface di LandXML (opsional)'}]},
       {n:'base', l:'Bandingkan dengan EG (untuk validasi Δz & volume)', type:'select', opts: await projectSurfaces(pid)},
-      {n:'deliverable', l:'Deliverable terkait (status → kembali dari Civil 3D)', type:'select', opts: dl.map(x => [x.id, x.title])},
+      {n:'deliverable', l:'Produk serahan terkait (status → kembali dari Civil 3D)', type:'select', opts: dl.map(x => [x.id, x.title])},
       {n:'cell', l:'Sel hitung volume (m)', type:'number', step:'0.05', v:0.5});
     build = d => [[d.inputs], {kind:d.kind, surface_name:d.surface_name, base_surface_id:d.base, deliverable_id:d.deliverable, cell:+d.cell}];
   }
@@ -147,7 +147,7 @@ window.jobForm = async (kind, pre = {}) => {
 PAGES.jobs = async m => {
   const rows = await run(sb.from('processing_jobs').select('*').order('requested_at', {ascending:false}).limit(150));
   const dur = r => r.started_at ? Math.round(((r.finished_at ? new Date(r.finished_at) : new Date()) - new Date(r.started_at)) / 1000) + ' dtk' : '—';
-  m.innerHTML = `<h1>Data Processing Engine — Antrean Pemrosesan</h1>
+  m.innerHTML = `<h1>Antrean Pemrosesan Data</h1>
    <div class="sub">Pekerjaan berat (TIN, DTM, kontur, volume, LandXML, LAS, geoid) dijalankan worker Python di server, bukan di browser. Status diperbarui langsung.</div>
    <div class="toolbar"><select id="jk">${Object.entries(JOBK).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
      <button onclick="jobForm($('#jk').value)">+ Pekerjaan baru</button>
@@ -193,7 +193,7 @@ PAGES.terrain = async m => {
   const s = sid ? await run(sb.from('surfaces').select('*').eq('id', sid).single()) : null;
   const cmps = pid ? await run(sb.from('surface_comparisons').select('*').eq('project_id', pid).order('created_at', {ascending:false})) : [];
   const canP = is('data_processor','team_leader','admin');
-  m.innerHTML = `<h1>Terrain Intelligence</h1><div class="sub">Surface TIN (Delaunay terbatas + breakline, linear tanpa smoothing) — DTM, kontur, lereng, aspek, hillshade, bentuk lahan, kesesuaian, anomali, volume.</div>
+  m.innerHTML = `<h1>Analisis Terrain</h1><div class="sub">Surface TIN (Delaunay terbatas + breakline, linear tanpa penghalusan) — DTM, kontur, lereng, aspek, hillshade, bentuk lahan, kesesuaian, anomali, volume.</div>
    <div class="toolbar"><select onchange="S._p34=this.value;S._surf=null;go('terrain')">${projOpts().map(([v, l]) => `<option value="${v}" ${v === pid ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
      <select onchange="S._surf=this.value;go('terrain')">${surfs.map(x => `<option value="${x.id}" ${x.id === sid ? 'selected' : ''}>${esc(x.name)} · ${x.kind} · ${x.stage}</option>`).join('') || '<option>— belum ada surface —</option>'}</select>
      ${canP ? `<button onclick="jobForm('terrain')">+ Bangun surface</button>` : ''}
@@ -224,7 +224,7 @@ function terrainBody(s, cmps) {
      <div class="card"><h2 style="margin-top:0">Kelas lereng (eksak per segitiga)</h2>${cls(t.kelas_lereng)}</div>
      <div class="card"><h2 style="margin-top:0">Kesesuaian lahan</h2>${cls(t.kesesuaian)}
        <div class="muted" style="font-size:11.5px;margin-top:6px">Aturan: S1 lereng ≤ ${t.kesesuaian_parameter?.s1_max_slope ?? 8}%, S2 ≤ ${t.kesesuaian_parameter?.s2_max_slope ?? 15}%, S3 ≤ ${t.kesesuaian_parameter?.s3_max_slope ?? 25}% atau lembah; N lebih curam${t.kesesuaian_parameter?.flood_elevation != null ? ` atau elevasi < ${t.kesesuaian_parameter.flood_elevation} m` : ''}.</div></div>
-     <div class="card"><h2 style="margin-top:0">Bentuk lahan (Topographic Position Index)</h2>${cls(t.bentuk_lahan)}</div>
+     <div class="card"><h2 style="margin-top:0">Bentuk lahan (indeks posisi topografi)</h2>${cls(t.bentuk_lahan)}</div>
      <div class="card"><h2 style="margin-top:0">Arah hadap lereng (aspek)</h2>${cls(t.kelas_aspek)}</div>
      <div class="card"><h2 style="margin-top:0">Hipsometri (sebaran luas per elevasi)</h2>${table(t.hipsometri || [], [{l:'Elevasi (m)', f:r => `${num2(r.dari)} – ${num2(r.sampai)}`}, {l:'Luas (ha)', cls:'right', f:r => num(r.luas_m2 / 1e4, 3)}, {l:'Porsi', f:r => meter(r.persen)}])}
        <div class="muted" style="font-size:12px;margin-top:6px">Persentil: ${Object.entries(t.persentil || {}).map(([a, b]) => `${a} ${num2(b)}`).join(' · ')} · σ ${num2(s.z_std)} m</div></div>
@@ -273,7 +273,7 @@ async function terrainMap(s, cmps) {
   $('#tfiles').innerHTML = table(files, [{l:'Berkas', k:'file_name'}, {l:'Format', k:'format'}, {l:'Tahap', f:r => st(r.stage)},
     {l:'', f:r => `<button class="sm ghost" onclick="dl('${r.bucket}','${esc(r.storage_path)}')">Unduh</button>` +
        (r.format === 'LANDXML' && r.stage === 'processed' && is('team_leader','admin') ? ` <button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Validasi surface</button>` : '') +
-       (r.format === 'LANDXML' && r.stage === 'validated' && is('head_geodetic','admin') ? ` <button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Approve engineering</button>` : '')}]);
+       (r.format === 'LANDXML' && r.stage === 'validated' && is('head_geodetic','admin') ? ` <button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Setujui data rekayasa</button>` : '')}]);
 }
 function legend(key, lg) {
   let h = '';
@@ -337,7 +337,7 @@ window.view3d = async sid => {
 PAGES.layers = async m => {
   const pid = projSel();
   const rows = await projectLayers(pid);
-  m.innerHTML = `<h1>Layer Referensi</h1><div class="sub">Masterplan, landbank, batas legal/LAC, tata guna, jalan, utilitas, sempadan, breakline — dipakai analisis spasial & monitoring masterplan.</div>
+  m.innerHTML = `<h1>Layer Referensi</h1><div class="sub">Masterplan, landbank, batas legal/LAC, tata guna, jalan, utilitas, sempadan, breakline — dipakai analisis spasial & pemantauan masterplan.</div>
    <div class="toolbar"><select onchange="S._p34=this.value;go('layers')">${projOpts().map(([v, l]) => `<option value="${v}" ${v === pid ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
      ${is('data_processor','team_leader','head_geodetic','admin') ? `<button onclick="layerUpload()">+ Unggah & impor layer</button>` : ''}</div>
    <div class="grid two"><div class="card">${table(rows, [{l:'Layer', f:r => `<a href="#" onclick="showLayer('${r.id}');return false"><b>${esc(r.name)}</b></a>`},
@@ -397,7 +397,7 @@ PAGES.analysis = async m => {
     intersect:`<div class="row">${lsel('sa_l1', 'Layer A')}${lsel('sa_l2', 'Layer B')}</div>`,
     coverage:`<div class="row"><div><label>Ukuran sel (m)</label><input id="sa_c" type="number" value="50"></div><div></div></div>`
   };
-  m.innerHTML = `<h1>Geospatial Analysis</h1><div class="sub">Semua luas dihitung di zona UTM proyek (meter) oleh PostGIS; setiap hasil tersimpan dengan parameter & pelaksana.</div>
+  m.innerHTML = `<h1>Analisis Geospasial</h1><div class="sub">Semua luas dihitung di zona UTM proyek (meter) oleh PostGIS; setiap hasil tersimpan dengan parameter & pelaksana.</div>
    <div class="toolbar"><select onchange="S._p34=this.value;go('analysis')">${projOpts().map(([v, l]) => `<option value="${v}" ${v === pid ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
      <select onchange="S._sa=this.value;go('analysis')">${Object.entries(SA).map(([k, v]) => `<option value="${k}" ${k === kind ? 'selected' : ''}>${v.l}</option>`).join('')}</select></div>
    <div class="grid two"><div><div class="card">${inputs[kind]}<div style="margin-top:12px"><button id="sa_run">Jalankan analisis</button></div></div>
@@ -454,7 +454,7 @@ function renderSA(res, gj) {
 PAGES.masterplan = async m => {
   const pid = projSel();
   const layers = await projectLayers(pid, 'masterplan');
-  m.innerHTML = `<h1>Masterplan Monitoring</h1><div class="sub">Survey vs masterplan per fitur: sudah tersurvey, kepadatan titik (data processed/validated), dan fitur yang melewati batas proyek.</div>
+  m.innerHTML = `<h1>Pemantauan Masterplan</h1><div class="sub">Survey vs masterplan per fitur: sudah tersurvey, kepadatan titik (data hasil olah/tervalidasi), dan fitur yang melewati batas proyek.</div>
    <div class="toolbar"><select onchange="S._p34=this.value;go('masterplan')">${projOpts().map(([v, l]) => `<option value="${v}" ${v === pid ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
      <select id="mp_l">${layers.map(l => `<option value="${l.id}">${esc(l.name)} (${l.feature_count})</option>`).join('') || '<option value="">— unggah layer kategori masterplan dulu —</option>'}</select>
      <select id="mp_a"></select><span class="muted">Kepadatan min</span><input id="mp_d" type="number" value="20" style="width:80px;min-width:0"><span class="muted">titik/ha</span>

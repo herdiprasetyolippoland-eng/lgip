@@ -19,7 +19,7 @@ PAGES.equipment = async m => {
   const tab = S._regTab || 'alat';
   const canEq = is('team_leader','admin','data_processor'), canAdm = is('team_leader','admin','data_processor');
   m.innerHTML = `<h1>Register Instrumen</h1>
-   <div class="sub">Alat ukur, lisensi software, personel pemegang dan riwayat kalibrasi. Status kalibrasi & "boleh dipakai" dihitung otomatis setiap hari (WIB) — dipakai Field App, QA/QC (Q12) dan Command Center.</div>
+   <div class="sub">Alat ukur, lisensi software, personel pemegang dan riwayat kalibrasi. Status kalibrasi & "boleh dipakai" dihitung otomatis setiap hari (WIB) — dipakai aplikasi Android, QA/QC (Q12) dan Command Center.</div>
    <div class="tabs" role="tablist">${[['alat','Alat ukur'],['lisensi','Lisensi software'],['personel','Personel'],['ringkasan','Ringkasan per tim']]
      .map(([k, l]) => `<button role="tab" class="${k === tab ? 'on' : ''}" onclick="S._regTab='${k}';go('equipment')">${l}</button>`).join('')}</div>
    <div id="regBody"><div class="empty">Memuat…</div></div>`;
@@ -120,7 +120,7 @@ window.calForm = (id, code) => form(`Catat kalibrasi — ${code}`, [
     const up = await sb.storage.from('reference').upload(certificate_path, f); if (up.error) throw up.error; }
   const res = await saveData('equipment_calibrations', null, {equipment_id:id, calibrated_on:d.calibrated_on, valid_until:d.valid_until, institution:d.institution,
     certificate_no:d.certificate_no, standard_ref:d.standard_ref, data_source:'Input portal', certificate_path, notes:d.notes, _reason:d._reason});
-  if (res === 'saved') toast('Kalibrasi tercatat — status & alert diperbarui otomatis'); go('equipment');
+  if (res === 'saved') toast('Kalibrasi tercatat — status & peringatan diperbarui otomatis'); go('equipment');
 }, 'Simpan kalibrasi');
 window.calHist = async id => {
   const rows = await run(sb.from('equipment_calibrations').select('*').eq('equipment_id', id).order('calibrated_on', {ascending:false}));
@@ -176,12 +176,12 @@ PAGES.qfield = async m => {
   const qm = Object.fromEntries(quality.map(q => [q.file_id, q]));
   const canPkg = is('data_processor','team_leader','head_geodetic','admin');
   m.innerHTML = `<h1>QField — GeoPackage</h1>
-   <div class="sub">Pengukuran spasial offline di QField, terhubung penuh ke database: paket dibuat dari proyek & register, hasil kembali otomatis sebagai data RAW dengan instrumen, tanggal ukur, foto dan QA/QC.</div>
+   <div class="sub">Pengukuran spasial tanpa sinyal di QField, terhubung penuh ke database: paket dibuat dari proyek & register, hasil kembali otomatis sebagai data mentah dengan instrumen, tanggal ukur, foto dan QA/QC.</div>
    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:14px">
-     ${[['1','Paket','Portal / Field App membuat ZIP: proyek QGIS + GeoPackage (batas, area tugas, BM/CP tervalidasi, kamus kode, alat laik).'],
+     ${[['1','Paket','Portal / aplikasi Android membuat ZIP: proyek QGIS + GeoPackage (batas, area tugas, BM/CP tervalidasi, kamus kode, alat laik).'],
         ['2','Lapangan','QField › Impor proyek dari ZIP. Ukur titik/garis/area; kode & alat dari daftar, akurasi GNSS & waktu terisi otomatis.'],
-        ['3','Kirim','QField › Kirim folder terkompresi. Unggah ZIP di Field App (bisa offline, terkirim saat ada sinyal) atau di halaman ini.'],
-        ['4','Impor','Worker: titik RAW (tanpa duplikat), garis/area → layer, foto, instrumen → QA/QC (Q12 kalibrasi) → Command Center.']]
+        ['3','Kirim','QField › Kirim folder terkompresi. Unggah ZIP di aplikasi Android (bisa tanpa sinyal, terkirim saat ada sinyal) atau di halaman ini.'],
+        ['4','Impor','Worker: titik mentah (tanpa duplikat), garis/area → layer, foto, instrumen → QA/QC (Q12 kalibrasi) → Command Center.']]
        .map(([n, t, d]) => `<div class="card" style="margin:0"><div class="mono" style="color:var(--amber-ink);font-size:12px;font-weight:600">LANGKAH ${n}</div><div style="font-weight:600;margin:2px 0 4px">${t}</div><div class="muted" style="font-size:12.5px">${d}</div></div>`).join('')}
    </div>
    <div class="toolbar"><select onchange="S._p34=this.value;go('qfield')">${projOpts().map(([v, l]) => `<option value="${v}" ${v === pid ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
@@ -199,7 +199,7 @@ PAGES.qfield = async m => {
      {l:'QA/QC', f:r => qm[r.file_id] ? `${st(qm[r.file_id].result)} <span class="mono">${qm[r.file_id].score}</span>` : '—'},
      {l:'Paket', f:r => r.package_id ? tag('terdaftar', 'good') : tag('tanpa paket', 'warn')},
      {l:'', f:r => r.job_id ? `<button class="sm ghost" onclick="jobLog('${r.job_id}')">Log</button>` : ''}], 'Belum ada hasil QField')}</div>
-   ${canPkg ? '' : '<div class="muted" style="font-size:12px">Surveyor: minta paket untuk penugasan Anda lewat Field App › Tugas.</div>'}`;
+   ${canPkg ? '' : '<div class="muted" style="font-size:12px">Surveyor: minta paket untuk penugasan Anda lewat aplikasi Android › Tugas.</div>'}`;
 };
 window.qfPackage = async () => {
   const pid = projSel(), aid = $('#qf_a').value || null;
@@ -257,7 +257,7 @@ PAGES.cc_field = async m => {
   const [fs, eq, sm] = await Promise.all([run(sb.from('v_field_status').select('*').order('region_id')),
     run(sb.from('v_equipment_register').select('*').order('id_instrumen')), run(sb.from('v_equipment_summary').select('*').order('tim'))]);
   const act = eq.filter(e => !e.boleh_dipakai || e.status_kalibrasi === 'Jatuh tempo 30 hari' || e.dipakai_hari_ini);
-  m.innerHTML = `<h1>Field Operation Control</h1><div class="sub">Status petugas, posisi GPS terakhir, laporan hari ini, dan kelaikan instrumen dari Register · realtime</div>
+  m.innerHTML = `<h1>Kendali Operasi Lapangan</h1><div class="sub">Status petugas, posisi GPS terakhir, laporan hari ini, dan kelaikan instrumen dari Register · langsung</div>
    <div class="card">${table(fs, [{l:'Petugas', f:r => `<b>${esc(r.full_name)}</b><div class="muted" style="font-size:11px">${esc(ROLE[r.role])}</div>`}, {l:'Regional', k:'region_name'},
      {l:'Status', f:r => r.in_field ? tag('Di lapangan', 'good') : tag('Tidak aktif', 'info')},
      {l:'Posisi terakhir', f:r => r.lat ? `${fmtDT(r.last_at)}<div class="mono muted" style="font-size:11px">${r.lat.toFixed(5)}, ${r.lon.toFixed(5)} ±${num(r.accuracy_m)} m</div>` : '—'},

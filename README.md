@@ -1,4 +1,4 @@
-# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.6
+# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.7
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v0.4.7:** tampilan berbahasa Indonesia di Portal, Command Center & Android; terjemahan otomatis browser dimatikan agar nama orang, kode dan data tidak berubah.
 
 **Baru di v0.4.6:** penanggung jawab semua instrumen survey = Data Processing di tim alat itu berada (otomatis saat alat ditambah / dipindah; lisensi Civil 3D tetap per pemakai). Skrip: `12_v046.sql`. Cadangan database mingguan terenkripsi ada di repo privat `lgip-backup`.
 
