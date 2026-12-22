@@ -1,0 +1,51 @@
+# Membangun APK Android LGIP Field di server GitHub (gratis) — tidak perlu
+# Android Studio di laptop. Hasil: menu Actions › run terbaru › Artifacts,
+# dan halaman Releases (tautan unduh untuk tim).
+name: Build APK LGIP Field
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['field/**', 'config.js', '.github/workflows/build-apk.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: field } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Salin konfigurasi server
+        run: cp ../config.js www/config.js
+      - name: Pasang Capacitor
+        run: npm install --no-audit --no-fund
+      - name: Buat proyek Android
+        run: npx cap add android
+      - name: Izin GPS & kamera
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />#' $M
+          grep -c ACCESS_FINE_LOCATION $M
+      - name: Ikon aplikasi
+        continue-on-error: true
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#0b1626' --splashBackgroundColor '#0b1626'
+      - name: Sinkron web ke Android
+        run: npx cap sync android
+      - name: Build APK
+        working-directory: field/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Beri nama APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk LGIP-Field-${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: LGIP-Field-APK, path: field/LGIP-Field-*.apk }
+      - name: Terbitkan di Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: field-build-${{ github.run_number }}
+          name: LGIP Field build ${{ github.run_number }}
+          files: field/LGIP-Field-*.apk
+          body: APK uji coba LGIP Field (debug build). Unduh di HP Android, izinkan "Instal dari sumber tidak dikenal".
