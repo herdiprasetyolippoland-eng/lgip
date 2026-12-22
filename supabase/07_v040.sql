@@ -701,7 +701,8 @@ select 'deliverable', d.id, p.code, p.region_id, d.kind || ' — ' || d.title, d
 -- ---------------------------------------------------------------------
 -- WORK ORDER & ALUR KERJA (tampilan)
 -- ---------------------------------------------------------------------
-create or replace view v_work_orders with (security_invoker = true) as
+drop view if exists v_work_orders;
+create view v_work_orders with (security_invoker = true) as
 select w.*, rg.code region_code, p.code project_code,
        count(a.id) filter (where a.status <> 'cancelled')                         jobs,
        count(a.id) filter (where a.status in ('planned','in_progress','returned','submitted')) jobs_open,
