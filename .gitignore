@@ -1,0 +1,5 @@
+node_modules/
+field/android/
+field/www/config.js
+*.apk
+worker/storage/
