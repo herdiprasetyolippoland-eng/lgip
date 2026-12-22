@@ -38,7 +38,7 @@ PAGES.equipment = async m => {
      <div class="card" style="overflow-x:auto">${table(vis, [
        {l:'ID instrumen', f:r => `<b class="mono" style="white-space:nowrap">${esc(r.id_instrumen)}</b><div class="muted" style="font-size:11.5px">${esc(r.tim)} · ${esc(r.jenis)}</div>`},
        {l:'Merk · tipe / no. seri', f:r => `${esc([r.merk, r.tipe].filter(Boolean).join(' ') || '—')}<div class="mono muted" style="font-size:11.5px">${r.nomor_seri ? esc(r.nomor_seri) + (r.serial_verified ? '' : ' · belum diverifikasi') : 'seri —'}</div>`},
-       {l:'Pemegang', f:r => r.pemegang_id ? `<span class="mono">${esc(r.pemegang_id)}</span><div style="font-size:12.5px">${esc(r.nama_pemegang)}</div>` : '—'},
+       {l:'Penanggung jawab', f:r => r.pemegang_id ? `<span class="mono">${esc(r.pemegang_id)}</span><div style="font-size:12.5px">${esc(r.nama_pemegang)}</div>` : '—'},
        {l:'Kondisi', f:r => esc(r.kondisi || '—')},
        {l:'Status pakai', f:r => `${tag(r.status_pakai, r.status === 'available' ? 'good' : r.status === 'procurement' ? 'serious' : r.status === 'in_use' ? 'info' : 'warn')}<div class="muted" style="font-size:11.5px;margin-top:3px">${esc(r.kepemilikan)}</div>`},
        {l:'Kalibrasi', f:r => `${tag(r.status_kalibrasi, CAL_KIND[r.status_kalibrasi])}<div class="mono muted" style="font-size:11.5px;margin-top:3px;white-space:nowrap">${r.berlaku_sd ? fmtDate(r.kalibrasi_terakhir) + ' → ' + fmtDate(r.berlaku_sd) : ''}</div>`},
@@ -88,6 +88,7 @@ window.exportRegister = async () => {
   a.download = `Register_Instrumen_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
 };
 async function personnelOpts() { return (await run(sb.from('personnel').select('id,code,full_name').eq('active', true).order('code'))).map(p => [p.id, `${p.code} — ${p.full_name}`]); }
+async function dpOpts() { return (await run(sb.from('personnel').select('id,code,full_name,region_id').eq('active', true).eq('position', 'data_processor').order('code'))).map(p => [p.id, `${p.code} — ${p.full_name} (${S.regions.find(r => r.id === p.region_id)?.code || ''})`]); }
 window.eqEdit = async id => {
   let e = {kind:'GNSS', status:'available', condition:'baik', ownership:'milik_sendiri', calibration_required:true, calibration_interval_months:12, region_id:S.me.region_id};
   if (id) e = await run(sb.from('equipment').select('*').eq('id', id).single());
@@ -96,7 +97,7 @@ window.eqEdit = async id => {
     {type:'row', items:[{n:'brand', l:'Merk', v:e.brand}, {n:'model', l:'Tipe', v:e.model}]},
     {type:'row', items:[{n:'serial_no', l:'Nomor seri', v:e.serial_no}, {n:'serial_verified', l:'Nomor seri sudah dicek fisik', type:'checkbox', v:e.serial_verified}]},
     {type:'row', items:[{n:'region_id', l:'Tim', type:'select', req:1, v:e.region_id, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`])},
-                        {n:'holder_personnel_id', l:'Pemegang', type:'select', v:e.holder_personnel_id, opts:await personnelOpts()}]},
+                        {n:'holder_personnel_id', l:'Penanggung jawab (Data Processing tim)', type:'select', v:e.holder_personnel_id, opts:await dpOpts(), hint:'Kosong = otomatis Data Processing tim alat'}]},
     {type:'row', items:[{n:'condition', l:'Kondisi', type:'select', v:e.condition, opts:[['baik','Baik'],['perlu_servis','Perlu servis'],['rusak','Rusak']]},
                         {n:'status', l:'Status pakai', type:'select', req:1, v:e.status, opts:[['available','Tersedia'],['in_use','Dipakai'],['maintenance','Servis'],['broken','Rusak'],['procurement','Belum tersedia (pengadaan)'],['retired','Tidak aktif']]}]},
     {type:'row', items:[{n:'ownership', l:'Kepemilikan', type:'select', req:1, v:e.ownership, opts:OWN_OPTS},
