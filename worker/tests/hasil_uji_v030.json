@@ -1,0 +1,132 @@
+[
+ {
+  "uji": "Register: status kalibrasi & boleh dipakai sesuai dokumen (sampel 4 alat)",
+  "lulus": true,
+  "rincian": "{\"INS-GMTD-WP-01\": [\"Kedaluwarsa\", false], \"INS-KWC-LDR-01\": [\"Belum ada data\", false], \"INS-KWC-UAV-01\": [\"Tidak wajib\", true], \"INS-KWC-GNSS-01\": [\"Berlaku\", true]}"
+ },
+ {
+  "uji": "Status kalibrasi dihitung per tanggal (GNSS-01 pada 11-02-2027 → Kedaluwarsa)",
+  "lulus": true,
+  "rincian": "Kedaluwarsa"
+ },
+ {
+  "uji": "Kalibrasi baru → masa berlaku +12 bulan & status kembali Berlaku",
+  "lulus": true,
+  "rincian": "{'calibration_due': datetime.date(2027, 12, 1), 's': 'Berlaku'}"
+ },
+ {
+  "uji": "Laporan lapangan tetap tersimpan; alat tidak laik ditandai (LiDAR)",
+  "lulus": true,
+  "rincian": "['INS-KWC-LDR-01: Belum ada data, kondisi ?']"
+ },
+ {
+  "uji": "Alert A12 'instrumen tidak laik dipakai' muncul di Command Center",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Surveyor meminta paket QField; worker membuatnya",
+  "lulus": true,
+  "rincian": "Selesai"
+ },
+ {
+  "uji": "Paket berisi proyek .qgs, GeoPackage, panduan",
+  "lulus": true,
+  "rincian": "['lgip_lapangan.qgs', 'lgip_lapangan.gpkg', 'BACA_SAYA.txt', 'DCIM/']"
+ },
+ {
+  "uji": "Paket memuat titik kontrol BM/CP tervalidasi & alat laik dari register",
+  "lulus": true,
+  "rincian": "kontrol 2, alat 10"
+ },
+ {
+  "uji": "QGIS/QField membuka proyek, CRS EPSG:32748",
+  "lulus": true,
+  "rincian": "KWC-2026-901 — Topo blok uji"
+ },
+ {
+  "uji": "Semua layer valid (path relatif ke GeoPackage)",
+  "lulus": true,
+  "rincian": "{\"Alat laik pakai\": {\"valid\": true, \"fitur\": 10, \"hanya_baca\": true}, \"Area penugasan\": {\"valid\": true, \"fitur\": 1, \"hanya_baca\": true}, \"Area survey\": {\"valid\": true, \"fitur\": 0, \"hanya_baca\": false}"
+ },
+ {
+  "uji": "Formulir: kode & alat = daftar pilihan, foto = lampiran, waktu = tanggal",
+  "lulus": true,
+  "rincian": "{\"fid\": \"Hidden\", \"uuid\": \"Hidden\", \"no_titik\": \"\", \"kode\": \"ValueRelation\", \"deskripsi\": \"\", \"alat\": \"ValueRelation\", \"metode\": \"ValueMap\", \"akurasi_h\": \"\", \"akurasi_v\": \"\", \"tinggi_antena\": \"\", \"surveyor\": \"\", \"waktu\": \"DateTime\", \"foto\": \"ExternalResource\", \"catatan\": \"TextEdit\"}"
+ },
+ {
+  "uji": "Nilai otomatis: uuid, no. titik berurutan, metode, waktu",
+  "lulus": true,
+  "rincian": "{\"uuid\": \"{88082ee7-ad4b-495b-a1e0-01c779fd9ec7}\", \"no_titik\": \"1\", \"metode\": \"GNSS RTK\", \"waktu\": \"PyQt5.QtCore.QDateTime(2026, 12, 22, 2, 27, 44, 485)\"}"
+ },
+ {
+  "uji": "Extent peta = area penugasan (+margin)",
+  "lulus": true,
+  "rincian": "[670015.0, 9300015.0, 670235.0, 9300235.0]"
+ },
+ {
+  "uji": "Titik kontrol hanya-baca",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Input lapangan tersimpan (3 titik, 1 garis, 1 area)",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Unggahan bertanda QField otomatis menjadi pekerjaan impor",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Impor QField selesai",
+  "lulus": true,
+  "rincian": "Selesai"
+ },
+ {
+  "uji": "3 titik RAW masuk dengan Z dari GNSS & uuid QField",
+  "lulus": true,
+  "rincian": "[{\"point_no\": \"1\", \"code\": \"PT\", \"elevation\": 31.25, \"ext_id\": \"{88082ee7-ad4b-495b-a1e0-01c779fd9ec7}\", \"stage\": \"raw\"}, {\"point_no\": \"2\", \"code\": \"PT\", \"elevation\": 31.4, \"ext_id"
+ },
+ {
+  "uji": "Instrumen & tanggal ukur terisi otomatis dari formulir QField",
+  "lulus": true,
+  "rincian": "2026-12-22"
+ },
+ {
+  "uji": "Foto lapangan ikut terunggah",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Garis & area masuk sebagai layer spasial",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "QA/QC otomatis dijalankan setelah impor",
+  "lulus": true,
+  "rincian": "pass"
+ },
+ {
+  "uji": "Jejak impor terhubung ke paket asal",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Unggah ulang tidak menggandakan titik maupun garis/area",
+  "lulus": true,
+  "rincian": "QField: 0 titik baru (3 sudah ada), 0 garis/area, 1 foto"
+ },
+ {
+  "uji": "QA/QC Q12: data dari instrumen tanpa kalibrasi berlaku → FAIL",
+  "lulus": true,
+  "rincian": "{\"Q12_INSTRUMENT_CAL\": 1}"
+ },
+ {
+  "uji": "Paket QField yang diunggah ke proyek lain ditolak dengan pesan jelas",
+  "lulus": true,
+  "rincian": "Paket milik proyek KWC-2026-901 — unggah ke proyek tersebut"
+ }
+]

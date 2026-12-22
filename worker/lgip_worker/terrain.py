@@ -1,0 +1,460 @@
+"""Terrain Intelligence — TIN, DTM, kontur, lereng, aspek, hillshade, klasifikasi,
+anomali, kesesuaian lahan, statistik elevasi.
+
+Prinsip agar hasil sebanding dengan Civil 3D:
+* Surface = TIN Delaunay terbatas (constrained) dengan breakline; tidak ada
+  penghalusan. Elevasi di mana pun = interpolasi linear pada segitiga.
+* Kontur ditarik langsung dari segitiga TIN (bukan dari raster).
+* Luas, kelas lereng & aspek dihitung eksak per segitiga.
+* Raster (DTM, slope, aspect, hillshade) adalah turunan untuk GIS/peta.
+"""
+from __future__ import annotations
+
+import io
+import json
+import math
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.tri as mtri  # noqa: E402
+import numpy as np  # noqa: E402
+import rasterio  # noqa: E402
+import triangle as tr  # noqa: E402
+from matplotlib import colormaps  # noqa: E402
+from PIL import Image  # noqa: E402
+from rasterio.transform import from_origin  # noqa: E402
+from rasterio.warp import Resampling, calculate_default_transform, reproject, transform_bounds  # noqa: E402
+from scipy import ndimage  # noqa: E402
+from shapely import contains_xy  # noqa: E402
+from shapely.geometry import Polygon  # noqa: E402
+
+SLOPE_CLASSES = [(0, 2, "Datar (0–2%)"), (2, 8, "Landai (2–8%)"), (8, 15, "Agak curam (8–15%)"),
+                 (15, 25, "Curam (15–25%)"), (25, 40, "Sangat curam (25–40%)"), (40, 1e9, "Terjal (>40%)")]
+ASPECT_NAMES = ["Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Daya", "Barat", "Barat Laut"]
+
+
+# ---------------------------------------------------------------------------
+# TIN
+# ---------------------------------------------------------------------------
+class TIN:
+    def __init__(self, xyz: np.ndarray, tris: np.ndarray):
+        self.xyz = np.asarray(xyz, float)
+        self.tris = np.asarray(tris, int)
+        self._tri = mtri.Triangulation(self.xyz[:, 0], self.xyz[:, 1], self.tris)
+        self._interp = mtri.LinearTriInterpolator(self._tri, self.xyz[:, 2])
+
+    # -- konstruksi --
+    @classmethod
+    def build(cls, xyz: np.ndarray, breaklines: list[np.ndarray] | None = None, boundary: Polygon | None = None,
+              max_edge: float | None = None, dedupe_tol: float = 0.001):
+        """Delaunay terbatas (Shewchuk Triangle, switch 'p': PSLG tanpa titik tambahan kecuali
+        di perpotongan breakline). Titik dengan XY sama (≤ 1 mm) diambil yang pertama."""
+        info = {}
+        pts = [np.asarray(xyz, float)]
+        segs = []
+        off = len(xyz)
+        for line in breaklines or []:
+            line = np.asarray(line, float)
+            if len(line) < 2:
+                continue
+            pts.append(line)
+            segs += [(off + i, off + i + 1) for i in range(len(line) - 1)]
+            off += len(line)
+        allp = np.vstack(pts)
+        key = np.round(allp[:, :2] / dedupe_tol).astype(np.int64)
+        _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        info["titik_masuk"] = int(len(allp))
+        info["titik_duplikat_xy"] = int(len(allp) - len(first))
+        v = allp[first]
+        s = np.array([(inv[a], inv[b]) for a, b in segs if inv[a] != inv[b]], int).reshape(-1, 2)
+        if len(v) < 3:
+            raise ValueError("Titik terlalu sedikit untuk membentuk surface")
+        A = {"vertices": v[:, :2], "vertex_attributes": v[:, 2:3]}
+        if len(s):
+            A["segments"] = s
+        T = tr.triangulate(A, "pc" if len(s) else "")   # p: PSLG, c: tutup convex hull
+        V = np.column_stack([T["vertices"], T["vertex_attributes"][:, 0]])
+        F = T["triangles"]
+        info["titik_steiner"] = int(len(V) - len(v))
+        # pangkas segitiga di luar batas / sisi terlalu panjang (tepi cembung)
+        keep = np.ones(len(F), bool)
+        if boundary is not None:
+            c = V[F][:, :, :2].mean(axis=1)
+            keep &= contains_xy(boundary, c[:, 0], c[:, 1])
+        if max_edge:
+            e = np.stack([np.linalg.norm(V[F[:, i], :2] - V[F[:, (i + 1) % 3], :2], axis=1) for i in range(3)], 1)
+            keep &= e.max(1) <= max_edge
+        info["segitiga_dipangkas"] = int((~keep).sum())
+        F = F[keep]
+        used = np.unique(F)
+        remap = -np.ones(len(V), int)
+        remap[used] = np.arange(len(used))
+        tin = cls(V[used], remap[F])
+        tin.info = info
+        tin.n_breaklines = len(breaklines or [])
+        return tin
+
+    # -- interpolasi --
+    def z_at(self, x, y) -> np.ndarray:
+        z = self._interp(x, y)
+        return np.ma.filled(z.astype(float), np.nan)
+
+    # -- geometri per segitiga --
+    def tri_geom(self):
+        P = self.xyz[self.tris]
+        u, w = P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]
+        n = np.cross(u, w)
+        n[n[:, 2] < 0] *= -1
+        a2 = 0.5 * np.abs(u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0])
+        a3 = 0.5 * np.linalg.norm(n, axis=1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            gx, gy = -n[:, 0] / n[:, 2], -n[:, 1] / n[:, 2]       # dz/dx, dz/dy
+        slope = 100 * np.hypot(gx, gy)
+        aspect = (np.degrees(np.arctan2(-gx, -gy)) + 360) % 360  # arah turun, searah jarum jam dari utara
+        return a2, a3, slope, aspect, P
+
+    def outline(self) -> list[np.ndarray]:
+        """Tepi luar TIN (ring) — untuk extent & boundary LandXML."""
+        e = np.sort(np.vstack([self.tris[:, [0, 1]], self.tris[:, [1, 2]], self.tris[:, [2, 0]]]), axis=1)
+        u, c = np.unique(e, axis=0, return_counts=True)
+        b = u[c == 1]
+        adj = {}
+        for a, d in b:
+            adj.setdefault(a, []).append(d)
+            adj.setdefault(d, []).append(a)
+        rings, seen = [], set()
+        for start in adj:
+            if start in seen:
+                continue
+            ring, prev, cur = [start], None, start
+            seen.add(start)
+            while True:
+                nxt = [n for n in adj[cur] if n != prev and (n not in seen or n == start)]
+                if not nxt or nxt[0] == start:
+                    break
+                prev, cur = cur, nxt[0]
+                ring.append(cur)
+                seen.add(cur)
+            if len(ring) >= 3:
+                rings.append(self.xyz[ring + [ring[0]]])
+        rings.sort(key=lambda r: -abs(_ring_area(r)))
+        return rings
+
+
+def _ring_area(r):
+    x, y = r[:, 0], r[:, 1]
+    return 0.5 * np.sum(x[:-1] * y[1:] - x[1:] * y[:-1])
+
+
+# ---------------------------------------------------------------------------
+# Raster
+# ---------------------------------------------------------------------------
+def auto_cell(tin: TIN) -> float:
+    a2 = tin.tri_geom()[0].sum()
+    s = math.sqrt(a2 / max(len(tin.xyz), 1)) / 2
+    for c in (0.25, 0.5, 1.0, 2.0, 5.0, 10.0):
+        if s <= c:
+            return c
+    return 10.0
+
+
+def grid_from_tin(tin: TIN, cell: float, max_cells: int = 9_000_000):
+    x0, y0 = np.floor(tin.xyz[:, :2].min(0) / cell) * cell
+    x1, y1 = np.ceil(tin.xyz[:, :2].max(0) / cell) * cell
+    nx, ny = int(round((x1 - x0) / cell)), int(round((y1 - y0) / cell))
+    while nx * ny > max_cells:
+        cell *= 2
+        nx, ny = int(math.ceil((x1 - x0) / cell)), int(math.ceil((y1 - y0) / cell))
+    xs = x0 + (np.arange(nx) + 0.5) * cell
+    ys = y1 - (np.arange(ny) + 0.5) * cell            # baris 0 = utara
+    Z = np.full((ny, nx), np.nan)
+    step = max(1, 2_000_000 // nx)
+    for r in range(0, ny, step):
+        X, Y = np.meshgrid(xs, ys[r:r + step])
+        Z[r:r + step] = tin.z_at(X, Y)
+    return Z, from_origin(x0, y1, cell, cell), cell
+
+
+def horn(Z: np.ndarray, cell: float):
+    """Lereng (%), aspek (° searah jarum jam dari utara, arah turun) — metode Horn 3x3."""
+    p = np.pad(Z, 1, constant_values=np.nan)
+    a, b, c = p[:-2, :-2], p[:-2, 1:-1], p[:-2, 2:]
+    d, f = p[1:-1, :-2], p[1:-1, 2:]
+    g, h, i = p[2:, :-2], p[2:, 1:-1], p[2:, 2:]
+    dzdx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8 * cell)
+    dzdy = ((a + 2 * b + c) - (g + 2 * h + i)) / (8 * cell)   # positif = naik ke utara
+    slope = 100 * np.hypot(dzdx, dzdy)
+    aspect = (np.degrees(np.arctan2(-dzdx, -dzdy)) + 360) % 360
+    flat = np.hypot(dzdx, dzdy) < 1e-9
+    aspect[flat] = np.nan
+    return slope, aspect
+
+
+def hillshade(slope_pct, aspect_deg, az=315.0, alt=45.0):
+    s = np.arctan(slope_pct / 100)
+    a = np.radians(np.nan_to_num(aspect_deg, nan=0.0))
+    zen = np.radians(90 - alt)
+    hs = np.cos(zen) * np.cos(s) + np.sin(zen) * np.sin(s) * np.cos(np.radians(az) - a)
+    return np.clip(hs, 0, 1)
+
+
+def tpi_landform(Z, cell, radius_m=25.0):
+    """Klasifikasi bentuk lahan dari Topographic Position Index (Weiss 2001, disederhanakan)."""
+    r = max(1, int(round(radius_m / cell)))
+    m = np.isfinite(Z)
+    z0 = np.where(m, Z, 0.0)
+    k = np.ones((2 * r + 1, 2 * r + 1))
+    s = ndimage.convolve(z0, k, mode="constant")
+    n = ndimage.convolve(m.astype(float), k, mode="constant")
+    with np.errstate(invalid="ignore", divide="ignore"):
+        tpi = Z - s / n
+    # sel di tepi data (jendela tetangga < 95 % terisi) tidak dinilai TPI-nya → diklasifikasi dari lereng saja
+    tpi[(n / k.size) < 0.95] = 0.0
+    tpi[~m] = np.nan
+    sd = np.nanstd(tpi) or 1.0
+    return tpi, sd
+
+
+def landform_classes(tpi, sd, slope):
+    cls = np.full(tpi.shape, 0, np.uint8)  # 0 nodata
+    v = np.isfinite(tpi)
+    cls[v & (tpi <= -sd)] = 1                                     # lembah / cekungan
+    cls[v & (tpi > -sd) & (tpi <= -0.5 * sd)] = 2                  # lereng bawah
+    cls[v & (np.abs(tpi) < 0.5 * sd) & (slope <= 5)] = 3           # datar
+    cls[v & (np.abs(tpi) < 0.5 * sd) & (slope > 5)] = 4            # lereng tengah
+    cls[v & (tpi >= 0.5 * sd) & (tpi < sd)] = 5                    # lereng atas
+    cls[v & (tpi >= sd)] = 6                                       # punggungan
+    return cls
+
+
+LANDFORM_NAMES = {1: "Lembah / cekungan", 2: "Lereng bawah", 3: "Datar", 4: "Lereng tengah", 5: "Lereng atas", 6: "Punggungan"}
+SUIT_NAMES = {1: "S1 Sangat sesuai", 2: "S2 Sesuai", 3: "S3 Bersyarat", 4: "N Tidak sesuai"}
+
+
+def suitability(Z, slope, landform, p: dict):
+    """Kesesuaian lahan pengembangan kawasan (aturan transparan, parameter dapat diubah):
+    S1 lereng ≤ s1 & tidak rawan genangan; S2 ≤ s2; S3 ≤ s3 atau lembah; N > s3 atau di bawah elevasi banjir."""
+    s1, s2, s3 = p.get("s1_max_slope", 8), p.get("s2_max_slope", 15), p.get("s3_max_slope", 25)
+    flood = p.get("flood_elevation")
+    c = np.zeros(Z.shape, np.uint8)
+    v = np.isfinite(Z) & np.isfinite(slope)
+    c[v] = 4
+    c[v & (slope <= s3)] = 3
+    c[v & (slope <= s2)] = 2
+    c[v & (slope <= s1)] = 1
+    c[v & (landform == 1) & (c < 3)] = 3
+    if flood is not None:
+        c[v & (Z < float(flood))] = 4
+    return c
+
+
+# ---------------------------------------------------------------------------
+# Kontur dari TIN
+# ---------------------------------------------------------------------------
+def contours(tin: TIN, minor: float, major: float):
+    z = tin.xyz[:, 2]
+    lo, hi = math.floor(z.min() / minor) * minor, math.ceil(z.max() / minor) * minor
+    levels = np.round(np.arange(lo, hi + minor / 2, minor), 6)
+    levels = levels[(levels > z.min()) & (levels < z.max())]
+    if not len(levels):
+        return []
+    import matplotlib.pyplot as plt
+    fig = plt.figure()
+    cs = plt.tricontour(tin._tri, z, levels=levels)
+    from shapely.geometry import LineString, MultiLineString
+    from shapely.ops import linemerge
+    out = []
+    for lv, segs in zip(cs.levels, cs.allsegs):
+        is_major = abs((lv / major) - round(lv / major)) < 1e-6
+        parts = [LineString(np.round(sg, 6)) for sg in segs if len(sg) >= 2 and np.ptp(sg, axis=0).max() > 0]
+        if not parts:
+            continue
+        merged = linemerge(MultiLineString(parts))           # sambung potongan yang bertemu di simpul TIN
+        for ln in getattr(merged, "geoms", [merged]):
+            ln = ln.simplify(0)                              # buang simpul kolinear (garis tetap persis)
+            if ln.length > 0:
+                out.append((float(lv), bool(is_major), np.asarray(ln.coords)))
+    plt.close(fig)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Anomali TIN
+# ---------------------------------------------------------------------------
+def anomalies(tin: TIN, names: list[str] | None, k: float = 4.0, min_abs: float = 1.0, steep_pct: float = 100.0):
+    out = []
+    edges = np.vstack([tin.tris[:, [0, 1]], tin.tris[:, [1, 2]], tin.tris[:, [2, 0]]])
+    edges = np.unique(np.sort(edges, 1), axis=0)
+    nb = [[] for _ in range(len(tin.xyz))]
+    for a, b in edges:
+        nb[a].append(b)
+        nb[b].append(a)
+    z = tin.xyz[:, 2]
+    dev = np.array([z[i] - np.median(z[n]) if len(n) >= 3 else 0.0 for i, n in enumerate(nb)])
+    mad = 1.4826 * np.median(np.abs(dev - np.median(dev))) or 0.01
+    thr = max(k * mad, min_abs)
+    for i in np.where(np.abs(dev) > thr)[0]:
+        out.append({"kind": "spike_vertex", "severity": "warning", "x": tin.xyz[i, 0], "y": tin.xyz[i, 1], "z": z[i],
+                    "value": float(dev[i]), "point_no": names[i] if names and i < len(names) else None,
+                    "message": f"Simpul {'naik' if dev[i] > 0 else 'turun'} {abs(dev[i]):.2f} m dari median tetangga (ambang {thr:.2f} m)"})
+    a2, a3, slope, asp, P = tin.tri_geom()
+    # segitiga yang menyentuh tepi luar TIN (sliver di batas) bukan indikasi kesalahan data → dilewati
+    e_all = np.sort(np.stack([tin.tris[:, [0, 1]], tin.tris[:, [1, 2]], tin.tris[:, [2, 0]]], 1), axis=2)
+    uniq, inv, cnt = np.unique(e_all.reshape(-1, 2), axis=0, return_inverse=True, return_counts=True)
+    on_hull = (cnt[inv.ravel()] == 1).reshape(-1, 3).any(1)
+    for j in np.where((slope > steep_pct) & ~on_hull)[0]:
+        c = P[j].mean(0)
+        out.append({"kind": "steep_triangle", "severity": "info", "x": c[0], "y": c[1], "z": c[2], "value": float(slope[j]),
+                    "point_no": None, "message": f"Segitiga lereng {slope[j]:.0f}% (> {steep_pct:.0f}%) — cek breakline / titik salah"})
+    return out, float(thr)
+
+
+# ---------------------------------------------------------------------------
+# Statistik
+# ---------------------------------------------------------------------------
+def statistics(tin: TIN, Z: np.ndarray, cell: float):
+    a2, a3, slope, aspect, _ = tin.tri_geom()
+    A = a2.sum()
+    zc = Z[np.isfinite(Z)]
+    st = {
+        "luas_2d_m2": float(A), "luas_3d_m2": float(a3.sum()),
+        "rasio_3d_2d": float(a3.sum() / A) if A else None,
+        "z_min": float(tin.xyz[:, 2].min()), "z_max": float(tin.xyz[:, 2].max()),
+        "relief_m": float(np.ptp(tin.xyz[:, 2])),
+        "z_rata": float(zc.mean()), "z_std": float(zc.std()),
+        "persentil": {f"p{q}": float(np.percentile(zc, q)) for q in (5, 25, 50, 75, 95)},
+        "lereng_rata_pct": float(np.average(slope, weights=a2)),
+        "kelas_lereng": [], "kelas_aspek": [], "hipsometri": [],
+    }
+    for lo, hi, nm in SLOPE_CLASSES:
+        m = (slope >= lo) & (slope < hi)
+        st["kelas_lereng"].append({"kelas": nm, "luas_m2": float(a2[m].sum()), "persen": float(100 * a2[m].sum() / A)})
+    flat = slope < 2
+    st["kelas_aspek"].append({"kelas": "Datar (<2%)", "luas_m2": float(a2[flat].sum()), "persen": float(100 * a2[flat].sum() / A)})
+    sec = ((aspect + 22.5) // 45).astype(int) % 8
+    for i, nm in enumerate(ASPECT_NAMES):
+        m = (~flat) & (sec == i)
+        st["kelas_aspek"].append({"kelas": nm, "luas_m2": float(a2[m].sum()), "persen": float(100 * a2[m].sum() / A)})
+    edges = np.linspace(zc.min(), zc.max(), 11)
+    h, _ = np.histogram(zc, bins=edges)
+    for i in range(10):
+        st["hipsometri"].append({"dari": float(edges[i]), "sampai": float(edges[i + 1]), "luas_m2": float(h[i] * cell * cell),
+                                 "persen": float(100 * h[i] / len(zc))})
+    return st
+
+
+def class_areas(cls: np.ndarray, names: dict, cell: float):
+    n = (cls > 0).sum()
+    return [{"kelas": nm, "luas_m2": float((cls == k).sum() * cell * cell), "persen": float(100 * (cls == k).sum() / n) if n else 0}
+            for k, nm in names.items()]
+
+
+# ---------------------------------------------------------------------------
+# Keluaran berkas
+# ---------------------------------------------------------------------------
+def geotiff(arr, transform, epsg, dtype="float32", nodata=-9999.0) -> bytes:
+    a = np.where(np.isfinite(arr), arr, nodata).astype(dtype) if dtype.startswith("float") else arr.astype(dtype)
+    buf = io.BytesIO()
+    with rasterio.MemoryFile() as mf:
+        with mf.open(driver="GTiff", height=a.shape[0], width=a.shape[1], count=1, dtype=dtype, crs=f"EPSG:{epsg}",
+                     transform=transform, nodata=nodata if dtype.startswith("float") else 0, compress="deflate", tiled=True) as ds:
+            ds.write(a, 1)
+        buf.write(mf.read())
+    return buf.getvalue()
+
+
+def rgba_overlay(rgba: np.ndarray, transform, epsg, max_px: int = 2048):
+    """Proyeksikan RGBA (UTM) ke Web Mercator agar pas di peta Leaflet. Return (png_bytes, [[S,W],[N,E]])."""
+    h, w = rgba.shape[:2]
+    left, top = transform.c, transform.f
+    right, bottom = left + w * transform.a, top + h * transform.e
+    src_crs, dst_crs = f"EPSG:{epsg}", "EPSG:3857"
+    dt, dw, dh = calculate_default_transform(src_crs, dst_crs, w, h, left, bottom, right, top)
+    sc = min(1.0, max_px / max(dw, dh))
+    dw2, dh2 = max(1, int(dw * sc)), max(1, int(dh * sc))
+    dt2 = dt * dt.scale(dw / dw2, dh / dh2)
+    out = np.zeros((4, dh2, dw2), np.uint8)
+    for b in range(4):
+        reproject(rgba[..., b], out[b], src_transform=transform, src_crs=src_crs, dst_transform=dt2, dst_crs=dst_crs,
+                  resampling=Resampling.nearest if b == 3 else Resampling.bilinear, src_nodata=None)
+    W, S, E, N = transform_bounds(dst_crs, "EPSG:4326", dt2.c, dt2.f + dh2 * dt2.e, dt2.c + dw2 * dt2.a, dt2.f)
+    buf = io.BytesIO()
+    Image.fromarray(np.moveaxis(out, 0, -1), "RGBA").save(buf, "PNG")
+    return buf.getvalue(), [[S, W], [N, E]]
+
+
+def colorize(values, vmin, vmax, cmap="terrain", shade=None):
+    norm = np.clip((values - vmin) / ((vmax - vmin) or 1), 0, 1)
+    rgba = (colormaps[cmap](np.nan_to_num(norm)) * 255).astype(np.uint8)
+    if shade is not None:
+        f = (0.55 + 0.45 * np.nan_to_num(shade))[..., None]
+        rgba[..., :3] = np.clip(rgba[..., :3] * f, 0, 255).astype(np.uint8)
+    rgba[..., 3] = np.where(np.isfinite(values), 215, 0)
+    return rgba
+
+
+def classed(cls, colors: dict):
+    rgba = np.zeros(cls.shape + (4,), np.uint8)
+    for k, hexc in colors.items():
+        m = cls == k
+        rgba[m] = [int(hexc[1:3], 16), int(hexc[3:5], 16), int(hexc[5:7], 16), 200]
+    return rgba
+
+
+SLOPE_COLORS = {1: "#2f9e6b", 2: "#9cc95a", 3: "#f2d24b", 4: "#f2a33a", 5: "#d9682b", 6: "#b3243a"}
+LANDFORM_COLORS = {1: "#2b6cb0", 2: "#63a4d8", 3: "#e8e3c8", 4: "#c9a86a", 5: "#a5703c", 6: "#6b3d1f"}
+SUIT_COLORS = {1: "#2f9e6b", 2: "#a6c94f", 3: "#f2b632", 4: "#c8404a"}
+
+
+def slope_class_grid(slope):
+    c = np.zeros(slope.shape, np.uint8)
+    for k, (lo, hi, _) in enumerate(SLOPE_CLASSES, 1):
+        c[(slope >= lo) & (slope < hi)] = k
+    return c
+
+
+def grid3d_json(Z, transform, epsg, max_n=220) -> bytes:
+    f = max(1, int(math.ceil(max(Z.shape) / max_n)))
+    z = Z[::f, ::f]
+    return json.dumps({"nx": z.shape[1], "ny": z.shape[0], "dx": transform.a * f, "dy": -transform.e * f,
+                       "x0": transform.c, "y0": transform.f, "epsg": epsg,
+                       "zmin": float(np.nanmin(z)), "zmax": float(np.nanmax(z)),
+                       "z": [None if not np.isfinite(v) else round(float(v), 2) for v in z.ravel()]}).encode()
+
+
+# ---------------------------------------------------------------------------
+# Volume
+# ---------------------------------------------------------------------------
+def volume_vs_plane_exact(tin: TIN, h: float):
+    """Volume galian/timbunan EKSAK TIN terhadap bidang datar z=h (integrasi linear per segitiga
+    setelah dipotong bidang) — identik dengan metode TIN volume Civil 3D untuk desain datar."""
+    cut = fill = 0.0
+    for tri in tin.xyz[tin.tris]:
+        d = tri[:, 2] - h
+        for sign in (1, -1):
+            poly = _clip(tri, d * sign)
+            if len(poly) < 3:
+                continue
+            for i in range(1, len(poly) - 1):
+                p0, p1, p2 = poly[0], poly[i], poly[i + 1]
+                a = 0.5 * abs((p1[0] - p0[0]) * (p2[1] - p0[1]) - (p2[0] - p0[0]) * (p1[1] - p0[1]))
+                v = a * (p0[3] + p1[3] + p2[3]) / 3
+                if sign > 0:
+                    cut += v
+                else:
+                    fill += v
+    return cut, fill
+
+
+def _clip(tri, d):
+    """Potong segitiga pada d>=0; kembalikan poligon (x, y, z, d)."""
+    pts = [np.array([*tri[i], d[i]]) for i in range(3)]
+    out = []
+    for i in range(3):
+        a, b = pts[i], pts[(i + 1) % 3]
+        if a[3] >= 0:
+            out.append(a)
+        if (a[3] >= 0) != (b[3] >= 0):
+            t = a[3] / (a[3] - b[3])
+            out.append(a + t * (b - a))
+    return out

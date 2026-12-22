@@ -1,0 +1,7 @@
+{
+  "appId": "id.lippoland.geospatial.field",
+  "appName": "LGIP Field",
+  "webDir": "www",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" }
+}

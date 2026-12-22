@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0F16">
+<title>LGIP Field</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tema FIELD SUNLIGHT — kontras tinggi untuk terik matahari, tombol ≥ 52 px */
+:root{--bg:#FFFFFF;--panel:#FFFFFF;--line:#0A0F16;--soft:#F2F4F7;--ink:#0A0F16;--ink2:#26313F;--ink3:#4A5566;--amber:#F2B632;
+  --good:#0F7A4F;--warn:#8A5A00;--crit:#B42332;--navy:#0A0F16;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,Roboto,sans-serif;font-size:16px;padding-bottom:84px}
+header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 12px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header b{flex:1;font-size:17px} header small{display:block;color:#C9D1DB;font-weight:400;font-size:12.5px}
+.net{font-family:var(--mono);font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--good);color:#fff}
+.net::before{content:"● "} .net.off{background:var(--crit)}
+.wrap{padding:14px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:15px;margin-bottom:12px}
+.card.soft{border-width:1px;border-color:#C9D0D9}
+h2{font-size:14px;margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase}
+.muted{color:var(--ink3);font-size:14px}
+button{font:inherit;border:0;border-radius:12px;min-height:54px;padding:12px 16px;background:var(--navy);color:#fff;width:100%;font-weight:700;font-size:16px}
+button.y{background:var(--amber);color:#0A0F16} button.g{background:var(--good)} button.r{background:var(--crit)}
+button.ghost{background:#fff;border:2px solid var(--line);color:var(--ink)} button:disabled{opacity:.45}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.row{display:flex;gap:10px} .row>*{flex:1}
+label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin:14px 0 5px}
+input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:2px solid #9AA4B2;border-radius:10px;padding:12px;width:100%}
+input[type=range]{padding:0;border:0;accent-color:var(--navy)}
+.as{border-left-width:10px} .as.p1{border-left-color:var(--crit)} .as.p2{border-left-color:var(--amber)}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:6px;background:var(--soft);margin:0 4px 4px 0}
+.tag.code{font-family:var(--mono);background:var(--navy);color:#fff} .tag.bad{background:#FBE3E5;color:var(--crit)} .tag.ok{background:#DDF3E8;color:var(--good)} .tag.warn{background:#FFF0C9;color:var(--warn)}
+.big{font-size:27px;font-weight:700;line-height:1.15}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{flex:1;text-align:center;padding:9px 0 12px;color:var(--ink2);text-decoration:none;font-size:13px;font-weight:500;border-top:4px solid transparent;margin-top:-2px}
+.tabs a.on{color:var(--ink);font-weight:700;border-top-color:var(--amber)} .tabs a span{display:block;font-size:20px}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px} .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+#toast{position:fixed;left:14px;right:14px;bottom:92px;background:var(--navy);color:#fff;border-left:6px solid var(--good);padding:13px;border-radius:10px;display:none;z-index:9;font-weight:500}
+#toast.err{border-left-color:var(--crit)}
+.gps{font-family:var(--mono);font-size:14px;color:var(--ink);background:var(--soft);border-radius:10px;padding:10px;margin-top:8px}
+.eq{display:flex;align-items:center;gap:10px;padding:10px;border:2px solid #C9D0D9;border-radius:10px;margin-bottom:6px;font-size:15px}
+.eq input{width:22px;height:22px;flex:none;margin:0}
+.eq .mono{font-family:var(--mono);font-weight:600}
+.kvs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.kv{border:2px solid #C9D0D9;border-radius:10px;padding:8px 10px}.kv b{display:block;font-family:var(--mono);font-size:24px}.kv span{font-size:13px;color:var(--ink2)}
+.kv.warn{border-color:var(--amber);background:#FFF8E1}.kv.bad{border-color:var(--crit);background:#FBE3E5}
+.kpirow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #E3E7EC;font-size:15px}.kpirow b{font-family:var(--mono)}
+.li{padding:9px 0;border-bottom:1px solid #E3E7EC}.mono{font-family:var(--mono)}
+.card.warnc{border-color:var(--amber);border-width:3px}.card.badc{border-color:var(--crit);border-width:3px}
+.tabs a{font-size:12px}
+.eq input.txt{width:100%;height:auto;flex:auto;margin-top:6px}
+.row>*{min-width:0}
+.newbox{border:2px dashed var(--amber);border-radius:10px;padding:4px 12px 12px;margin-top:8px;background:#FFFBEF}
+</style>
+</head>
+<body>
+<header><svg role="img" aria-label="Logo LGIP" width="28" height="28" viewBox="0 0 44 44"><path d="M22 5 39 36H5z" fill="none" stroke="#F2B632" stroke-width="3"/><circle cx="22" cy="26" r="3.6" fill="#F2B632"/></svg><b>LGIP Field<small id="hsub">Geospatial Field Application</small></b><span class="net" id="net">ONLINE</span></header>
+<div class="wrap" id="app"></div>
+<nav class="tabs" id="tabs" style="display:none"></nav>
+<div id="toast"></div>
+<script>
+// =====================================================================
+// LGIP FIELD APPLICATION v0.4.0 — offline-first, modul sesuai peran akun
+// Semua catatan lapangan disimpan dulu di HP (IndexedDB), lalu dikirim
+// ke server saat ada sinyal. client_id mencegah data dobel.
+// =====================================================================
+const CFG = window.LGIP_CONFIG;
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+const $ = s => document.querySelector(s);
+const esc = v => (v==null)?'':String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c=='x'?r:(r&3|8)).toString(16);});
+const today = () => { const d = new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+const fmtDT = d => new Date(d).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const F = { me:null, tab:'home', syncing:false };
+function toast(m, err=false){ const t=$('#toast'); t.textContent=m; t.className=err?'err':''; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', err?6000:3000); }
+
+// ---------- penyimpanan lokal ----------
+const DB = { db:null,
+  open(){ return new Promise((ok,no)=>{ const r = indexedDB.open('lgip-field',1);
+    r.onupgradeneeded = () => { const d=r.result; d.createObjectStore('outbox',{keyPath:'id'}); d.createObjectStore('cache'); };
+    r.onsuccess = () => { this.db=r.result; ok(); }; r.onerror = () => no(r.error); }); },
+  tx(store, mode='readonly'){ return this.db.transaction(store, mode).objectStore(store); },
+  req(r){ return new Promise((ok,no)=>{ r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); }); },
+  put(store, v, k){ return this.req(this.tx(store,'readwrite').put(v,k)); },
+  get(store, k){ return this.req(this.tx(store).get(k)); },
+  all(store){ return this.req(this.tx(store).getAll()); },
+  del(store, k){ return this.req(this.tx(store,'readwrite').delete(k)); }
+};
+const cacheGet = k => DB.get('cache',k); const cacheSet = (k,v) => DB.put('cache',v,k);
+
+// ---------- GPS ----------
+function getGPS(){ return new Promise(ok=>{
+  if(!navigator.geolocation) return ok(null);
+  navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude, lon:p.coords.longitude, acc:Math.round(p.coords.accuracy)}),
+    e=>{ toast('GPS tidak tersedia: '+e.message, true); ok(null); }, {enableHighAccuracy:true, timeout:20000, maximumAge:15000}); }); }
+const ewkt = g => g ? `SRID=4326;POINT(${g.lon} ${g.lat})` : null;
+
+// ---------- foto: kompres 1600 px JPEG ----------
+async function compress(file){
+  const img = await createImageBitmap(file); const s = Math.min(1, 1600/Math.max(img.width,img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width*s); c.height = Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.82));
+}
+
+// =====================================================================
+// MODUL PER PERAN — ditentukan dari profil akun saat login (bukan pilihan pengguna).
+// Aturan sebenarnya ditegakkan di database (RLS & fungsi); aplikasi hanya menampilkan modul yang relevan.
+// =====================================================================
+const ROLE_L = {surveyor:'PIC Surveyor', asisten_surveyor:'Asisten Surveyor', data_processor:'Data Processing', team_leader:'Section Head',
+  head_geodetic:'Head of Masterplanning', executive:'Executive', admin:'Administrator'};
+const GROUP = r => ['surveyor','asisten_surveyor'].includes(r) ? 'field' : r === 'data_processor' ? 'dp' : ['team_leader','admin'].includes(r) ? 'sh' : 'lead';
+const TABS = {
+  field: [['home','⌂','Beranda'],['tasks','☰','Job'],['send','⇪','Kirim Data'],['outbox','⇅','Sinkron'],['history','✓','Riwayat']],
+  dp:    [['dphome','⌂','Beranda'],['studio','☰','Job Studio'],['inbox','⇩','Data Masuk'],['dpreport','✎','Lapor Harian'],['outbox','⇅','Sinkron']],
+  sh:    [['shhome','⌂','Beranda'],['wo','☰','WO & Job'],['approve','✓','Approval'],['team','◎','Tim']],
+  lead:  [['leadhome','⌂','Ringkasan'],['team','◎','Tim']],
+};
+// Job LAPANGAN (PIC Surveyor & Asisten) dan job STUDIO (Data Processing)
+const JOB_TYPES_L = [['topografi','Topografi'],['batas','Batas / patok'],['stake_out','Stake out'],['as_built','As-built'],['bm_kontrol','BM / kontrol'],['drone','Drone'],['volume','Volume / opname'],['lainnya','Lainnya (lapangan)']];
+const JOB_TYPES_S = [['olah_data','Pengolahan data'],['drafting','Gambar / drafting CAD'],['laporan','Laporan / berita acara'],['update_database','Update database / register'],['peta_layout','Peta & layout'],['analisis','Analisis spasial / volume'],['studio_lainnya','Lainnya (studio)']];
+const JOB_TYPES = [...JOB_TYPES_L, ...JOB_TYPES_S];
+const studioType = k => JOB_TYPES_S.some(x => x[0] === k);
+const jt = k => (JOB_TYPES.find(x => x[0] === k) || [k, ''])[1];
+const ST = {dikirim:['Menunggu diterima DP','warn'], diterima:['Diterima — diolah',''], dikembalikan:['Dikembalikan','bad'], dilaporkan:['Dilaporkan ke Section Head',''], selesai:['Selesai','ok'],
+  submitted:['Menunggu review',''], approved:['Disetujui','ok'], returned:['Dikembalikan','bad'], pending:['Menunggu approval','warn'], rejected:['Ditolak','bad']};
+const stTag = s => { const x = ST[s] || [s, '']; return `<span class="tag ${x[1]}">${esc(x[0])}</span>`; };
+const group = () => GROUP(F.me.role);
+const mineA = a => a.assigned_to === F.me.id || (a.team_member_ids || []).includes(F.me.id);
+const needNet = () => { if (navigator.onLine) return false; $('#app').innerHTML = '<div class="card"><h2>Butuh internet</h2><div class="muted">Modul ini menampilkan data terbaru dari server. Sambungkan internet lalu buka lagi.</div></div>'; return true; };
+const q = async p => { const {data, error} = await p; if (error) throw error; return data; };
+const safeName = n => n.replace(/[^\w.\-]+/g, '_');
+const FMT_OK = ['CSV','XLS','XLSX','TXT','SHP','GEOJSON','GEOTIFF','LAS','LAZ','DXF','DWG','LANDXML','KML','PDF','GPKG','ZIP'];
+const fmtOf = name => { let e = (name.split('.').pop() || '').toUpperCase(); if (e === 'XML') e = 'LANDXML'; if (e === 'TIF' || e === 'TIFF') e = 'GEOTIFF'; return FMT_OK.includes(e) ? e : 'LAINNYA'; };
+// Setiap daftar pilihan punya pilihan terakhir "＋ … baru". Bila daftar kosong, pilihan itu langsung terpilih.
+const NEW = '__new';
+function pickNew(id, opts, newLabel, {selected = null, action = null, box = ''} = {}){
+  const none = !opts.length;
+  return `<select id="${id}" ${action ? `data-act="${esc(action)}"` : ''} onchange="pickChanged('${id}')">${opts.map(([v,l])=>`<option value="${v}" ${v===selected?'selected':''}>${l}</option>`).join('')}
+    <option value="${NEW}" ${none?'selected':''}>＋ ${esc(newLabel)}</option></select>`
+    + (box ? `<div id="${id}_new" class="newbox" style="display:${none && !action?'block':'none'}">${box}</div>` : '')
+    + (none && action ? `<button type="button" class="y" style="margin-top:8px" onclick="${esc(action)}">＋ ${esc(newLabel)}</button>` : '');
+}
+window.pickChanged = id => { const el = $('#'+id), isNew = el.value === NEW, b = $('#'+id+'_new');
+  if (b) b.style.display = isNew ? 'block' : 'none';
+  if (isNew && el.dataset.act) { el.value = el.options[0].value; new Function(el.dataset.act)(); } };
+const val = id => { const el = $('#'+id); return el && el.value !== NEW ? el.value : null; };
+const isNewPick = id => $('#'+id)?.value === NEW;
+const kv = (n, l, kind = '') => `<div class="kv ${kind}"><b>${n}</b><span>${esc(l)}</span></div>`;
+
+// =====================================================================
+// AUTH
+// =====================================================================
+function viewLogin(){
+  $('#tabs').style.display='none';
+  $('#app').innerHTML = `<div class="card"><h2>Masuk</h2><div class="muted">Gunakan email kantor yang didaftarkan Section Head. Modul yang tampil mengikuti peran akun Anda.</div>
+    <form id="lf"><label>Email</label><input id="le" type="email" required autocomplete="username">
+    <label>Password</label><input id="lp" type="password" required autocomplete="current-password">
+    <div style="margin-top:16px"><button type="submit">Masuk</button></div></form>
+    <div style="margin-top:10px"><button class="ghost" id="ml">Kirim link masuk ke email</button></div></div>`;
+  $('#lf').onsubmit = async e => { e.preventDefault(); const {error} = await sb.auth.signInWithPassword({email:$('#le').value,password:$('#lp').value});
+    if(error) return toast(error.message,true); start(); };
+  $('#ml').onclick = async () => { const {error} = await sb.auth.signInWithOtp({email:$('#le').value, options:{emailRedirectTo:location.href.split('#')[0]}});
+    error?toast(error.message,true):toast('Link dikirim ke email'); };
+}
+async function start(){
+  await DB.open();
+  const {data:{session}} = await sb.auth.getSession();
+  if(!session){ const cached = await cacheGet('me'); if(!cached || navigator.onLine) return viewLogin(); F.me = cached; }
+  else {
+    const cached = await cacheGet('me');
+    if (cached && cached.id !== session.user.id) await clearCache();          // HP dipakai akun lain: jangan tampilkan data akun sebelumnya
+    if(navigator.onLine){ const {data} = await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle(); if(data){ F.me=data; await cacheSet('me',data); } }
+    F.me = F.me || await cacheGet('me');
+  }
+  if(!F.me || !F.me.active){ $('#app').innerHTML = `<div class="card"><h2>Akun belum aktif</h2><div class="muted">Minta Section Head mengaktifkan akun & menetapkan peran Anda di Portal.</div><br><button class="ghost" onclick="logout()">Keluar</button></div>`; return; }
+  buildTabs();
+  await refreshData(); show(TABS[group()][0][0]); sync();
+}
+async function clearCache(){ const keys = await DB.req(DB.tx('cache').getAllKeys()); for (const k of keys) await DB.del('cache', k); }
+function buildTabs(){
+  const t = TABS[group()];
+  $('#hsub').textContent = `${F.me.full_name} · ${ROLE_L[F.me.role] || F.me.role}`;
+  $('#tabs').innerHTML = t.map(([k, ic, l]) => `<a href="#" data-t="${k}"><span>${ic}</span>${l}${k === 'outbox' ? ' <b id="qn"></b>' : ''}</a>`).join('');
+  $('#tabs').style.display = 'flex';
+  document.querySelectorAll('#tabs a').forEach(a => a.onclick = e => { e.preventDefault(); show(a.dataset.t); });
+}
+async function logout(){ const q = (await DB.all('outbox')).filter(i => !i.owner || i.owner === F.me?.id);
+  if(q.length && !confirm(`${q.length} data belum terkirim. Tetap keluar? Data tetap tersimpan di HP dan terkirim saat akun ini masuk lagi.`)) return;
+  await sb.auth.signOut(); location.reload(); }
+
+// ---------- data dari server (disimpan untuk offline) ----------
+async function refreshData(){
+  if(!navigator.onLine) return;
+  try{
+    const {data:me} = await sb.from('profiles').select('*').eq('id', F.me.id).maybeSingle();
+    if (me) { const changed = me.role !== F.me.role || me.active !== F.me.active; F.me = me; await cacheSet('me', me);
+      if (changed) { if (!me.active) return location.reload(); buildTabs(); } }          // peran diubah Section Head → modul ikut berubah
+    const g = group();
+    const jobs = sb.from('assignments').select('*, projects(code,name,region_id)').in('status',['planned','in_progress','returned','submitted']).order('due_date');
+    if (g === 'field') {
+      const [as, eq, last, prj, us, wo, ho] = await Promise.all([jobs,
+        sb.from('v_equipment_register').select('id,id_instrumen,jenis,merk,tipe,status_kalibrasi,berlaku_sd,boleh_dipakai,tim,region_id').order('id_instrumen'),
+        sb.from('field_checkins').select('kind,at,assignment_id').eq('user_id',F.me.id).in('kind',['check_in','check_out']).order('at',{ascending:false}).limit(1),
+        sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code'),
+        sb.from('profiles').select('id,full_name,role,region_id').eq('active',true).in('role',['surveyor','asisten_surveyor']),
+        sb.from('work_orders').select('id,code,title,status,requesting_division,source').in('status',['baru','diproses']),
+        sb.from('v_handovers').select('id,assignment_id,assignment_title,project_code,kind,status,sent_at,returned_note,points_count,files,photo_paths,to_name').eq('from_user',F.me.id).order('sent_at',{ascending:false}).limit(30)]);
+      if(as.data) await cacheSet('assignments', as.data);
+      if(eq.data) await cacheSet('equipment', eq.data);
+      if(prj.data) await cacheSet('projects', prj.data);
+      if(us.data) await cacheSet('fieldusers', us.data);
+      if(wo.data) await cacheSet('wos', wo.data);
+      if(ho.data) await cacheSet('handovers', ho.data);
+      const pk = await sb.from('qfield_packages').select('id,assignment_id,created_at,survey_files(bucket,storage_path)').order('created_at',{ascending:false}).limit(100);
+      if(pk.data) await cacheSet('qfield_packages', pk.data.map(p=>({id:p.id, assignment_id:p.assignment_id, created_at:p.created_at, bucket:p.survey_files?.bucket, path:p.survey_files?.storage_path})));
+      if(last.data){ const local = await cacheGet('presence'); const srv = last.data[0];
+        if(srv && (!local || new Date(srv.at) > new Date(local.at))) await cacheSet('presence', srv); }
+    } else if (g === 'dp') {
+      const prj = await sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code');
+      if(prj.data) await cacheSet('projects', prj.data);
+      const [as, ho] = await Promise.all([jobs,
+        sb.from('v_handovers').select('*').in('status',['dikirim','diterima','dikembalikan','dilaporkan']).order('sent_at',{ascending:false}).limit(80)]);
+      if(as.data) await cacheSet('assignments', as.data);
+      if(ho.data) await cacheSet('inbox', ho.data);
+    }
+    await cacheKpi();
+  }catch(e){ console.warn(e); }
+}
+async function cacheKpi(){ return;          // v0.4.2: KPI hanya untuk penilai (Section Head & pimpinan); PIC, asisten & Data Processing tidak
+  const bulan = today().slice(0,7) + '-01';
+  const {data} = await sb.from('v_kpi_person_month').select('*').eq('bulan', bulan).eq('user_id', F.me.id);
+  if (data) await cacheSet('kpi', data[0] || null); }
+function kpiCard(k){
+  if (!k) return '';
+  const rows = k.role === 'data_processor'
+    ? [['Laporan harian (hari kerja)', k.dp_kepatuhan_pct, '%'], ['Respon terima data', k.dp_respon_jam, 'jam'], ['Olah s.d. laporan', k.dp_olah_hari, 'hari'], ['Laporan olah tanpa revisi', k.dp_ok_pertama_pct, '%']]
+    : [['Laporan harian di hari lapangan', k.lap_kepatuhan_pct, '%'], ['Disetujui tanpa revisi', k.lap_ok_pertama_pct, '%'], ['Serah terima data ≤ H+1', k.lap_serah_terima_pct, '%'], ['Job tepat waktu', k.lap_job_tepat_pct, '%']];
+  return `<div class="card"><h2>KPI saya — bulan ini</h2><div class="big">${k.skor == null ? '—' : Number(k.skor).toLocaleString('id-ID')}<small class="muted" style="font-size:13px;font-weight:500"> / 100</small></div>
+    ${rows.map(([l,v,u]) => `<div class="kpirow"><span>${l}</span><b>${v == null ? '—' : Number(v).toLocaleString('id-ID') + ' ' + u}</b></div>`).join('')}</div>`;
+}
+
+// =====================================================================
+// TAMPILAN
+// =====================================================================
+async function show(t){
+  F.tab = t; document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
+  await updateQ();
+  try { await VIEWS[t](); } catch(e){ console.warn(e); $('#app').innerHTML = `<div class="card"><h2>Gagal memuat</h2><div class="muted">${esc(e.message)}</div></div>`; }
+  window.scrollTo(0,0);
+}
+const VIEWS = {};
+function eqPicker(all, name){
+  const eq = F.me?.region_id ? all.filter(e=>e.region_id===F.me.region_id) : all;
+  const ok = eq.filter(e=>e.boleh_dipakai), bad = eq.filter(e=>!e.boleh_dipakai);
+  const other = `<label class="eq" style="border-style:dashed"><span style="flex:1"><b>＋ Alat tidak ada di daftar</b><input class="txt" id="${name}_other" placeholder="mis. Total station pinjaman vendor"></span></label>`;
+  if(!eq.length) return `<div class="newbox">${other}</div>`;
+  return `<details class="card soft" style="padding:10px 12px;margin:0"><summary style="font-weight:600;min-height:32px;cursor:pointer">Pilih alat (${ok.length} laik pakai)</summary><div style="margin-top:8px">` + ok.map(e=>`<label class="eq"><input type="checkbox" name="${name}" value="${e.id}"><span><span class="mono">${esc(e.id_instrumen)}</span><br>
+      <span class="muted">${esc([e.merk,e.tipe].filter(Boolean).join(' ')||e.jenis)} · ${e.status_kalibrasi==='Jatuh tempo 30 hari'?'<span class="tag warn">kalibrasi s/d '+esc(e.berlaku_sd)+'</span>':esc(e.status_kalibrasi)}</span></span></label>`).join('')
+    + other + (bad.length?`<div class="muted" style="margin-top:6px">Tidak laik dipakai: ${bad.map(e=>`<span class="tag bad">${esc(e.id_instrumen)} · ${esc(e.status_kalibrasi)}</span>`).join('')}</div>`:'') + '</div></details>';
+}
+const picked = name => [...document.querySelectorAll(`input[name=${name}]:checked`)].map(i=>i.value);
+const otherOf = name => ($('#'+name+'_other')?.value || '').trim() || null;
+const checks = (name, opts) => opts.map(([v, l]) => `<label class="eq"><input type="checkbox" name="${name}" value="${v}"><span>${l}</span></label>`).join('');
+
+// ----------------------------- PIC SURVEYOR & ASISTEN -----------------------------
+VIEWS.home = async () => {
+  const pres = await cacheGet('presence'); const inField = pres && pres.kind==='check_in';
+  const as = (await cacheGet('assignments')||[]).filter(a => mineA(a) && a.category !== 'studio');
+  const activeA = as.filter(a=>['planned','in_progress','returned'].includes(a.status));
+  const todayA = activeA.filter(a => a.work_date <= today());
+  const unacc = activeA.filter(a => !a.accepted_at);
+  const ho = (await cacheGet('handovers')||[]).filter(h => h.status === 'dikembalikan');
+  const eq = await cacheGet('equipment')||[];
+  $('#app').innerHTML = `
+   ${unacc.length ? `<div class="card warnc"><h2>Job baru dari Section Head (${unacc.length})</h2>${unacc.map(a => `<div style="margin:8px 0"><b>${esc(a.title)}</b><div class="muted">${esc(a.projects?.code)} · tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
+      <button class="g" style="margin-top:6px" onclick="acceptJob('${a.id}')">TERIMA JOB</button></div>`).join('')}</div>` : ''}
+   ${ho.length ? `<div class="card badc"><h2>Data dikembalikan Data Processing (${ho.length})</h2>${ho.map(h => `<div style="margin:6px 0"><b>${esc(h.assignment_title)}</b><div style="font-weight:600;color:var(--crit)">${esc(h.returned_note||'')}</div></div>`).join('')}
+      <button onclick="show('send')">Kirim ulang data</button></div>` : ''}
+   <div class="card"><div class="muted">${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
+     <div class="big" style="color:${inField?'var(--good)':'var(--ink2)'}">${inField?'Sedang di lapangan':'Belum check-in'}</div>
+     ${pres?`<div class="muted">${pres.kind==='check_in'?'Check-in':'Check-out'} ${fmtDT(pres.at)}</div>`:''}
+     ${!inField?`<label>Job hari ini</label>${pickNew('ci_as', todayA.map(a=>[a.id, `${esc(a.projects?.code||'')} — ${esc(a.title)}`]), 'Mulai job baru (belum ada daily job)', {action:"newJob('home')"})}
+       ${todayA.length?`<label>Alat yang dibawa</label>${eqPicker(eq,'ci_eq')}
+       <div style="margin-top:12px"><button class="g" onclick="checkIn()">CHECK-IN + rekam GPS</button></div>`:'<div class="muted" style="margin-top:6px">Belum ada daily job dari Section Head. Job baru bisa langsung dikerjakan & dilaporkan sambil menunggu approval.</div>'}`
+     :`<div class="row" style="margin-top:12px"><button class="y" onclick="openReport('${pres.assignment_id||''}')">Laporan harian</button><button class="ghost" onclick="ping()">Kirim posisi</button></div>
+       <div style="margin-top:10px"><button onclick="show('send')">Kirim data & dokumentasi ke DP</button></div>
+       <div style="margin-top:10px"><button class="r" onclick="checkOut()">CHECK-OUT</button></div>`}
+   </div>
+   <div class="card"><h2>Job saya (${activeA.length})</h2>${activeA.map(cardA).join('')||'<div class="muted">Tidak ada job aktif.</div>'}
+     <button class="ghost" onclick="newJob()">+ Job baru (usulan)</button></div>
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+};
+function cardA(a){
+  const late = a.due_date < today() && a.status!=='submitted';
+  return `<div class="card as p${a.priority}" onclick="openReport('${a.id}')" role="button" tabindex="0">
+    <div><span class="tag code">${esc(a.projects?.code||'')}</span><span class="tag">${({planned:'Direncanakan',in_progress:'Berjalan',returned:'Dikembalikan',submitted:'Diajukan'})[a.status]||a.status}</span>${late?'<span class="tag bad">Terlambat</span>':''}
+      ${a.origin==='surveyor'?`<span class="tag ${a.job_approval==='pending'?'warn':a.job_approval==='rejected'?'bad':'ok'}">${a.job_approval==='pending'?'Usulan — menunggu approval':a.job_approval==='rejected'?'Usulan ditolak':'Usulan disetujui'}</span>`:''}
+      ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}</div>
+    <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(jt(a.job_type))}${a.location_text?' · <b>Lokasi baru: '+esc(a.location_text)+'</b>':''}${a.description?' · '+esc(a.description):''}</div>
+    <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · progres ${a.progress_pct}%${a.target_points?` · target ${a.target_points} titik`:''}</div></div>`;
+}
+VIEWS.tasks = async () => {
+  const as = (await cacheGet('assignments')||[]).filter(a => mineA(a) && a.category !== 'studio');
+  const pk = await cacheGet('qfield_packages')||[];
+  $('#app').innerHTML = `<div class="card soft"><h2>Job & Work Order</h2><div class="muted">Ketuk kartu untuk laporan harian. Terima job dari Section Head; bila belum ada daily job, buat job baru.</div>
+     <button class="y" style="margin-top:10px" onclick="newJob()">+ JOB BARU (usulan)</button></div>
+   ${as.map(a=>cardA(a) + `<div class="row" style="margin:-6px 0 12px">${a.accepted_at?'':`<button class="g" onclick="acceptJob('${a.id}')">Terima job</button>`}<button class="ghost" onclick="sendFor('${a.id}')">Kirim data</button></div>`
+     + (a.assigned_to===F.me.id && ['planned','in_progress','returned'].includes(a.status) && a.job_approval!=='rejected' ? `<button class="ghost" style="margin:-4px 0 12px" onclick="finishJob('${a.id}')">Ajukan job selesai</button>` : '')
+     + qfBlock(a, pk.filter(p=>p.assignment_id===a.id))).join('')||'<div class="muted">Belum ada job. Buat job baru di atas, atau sambungkan internet untuk mengunduh job.</div>'}
+   <button class="ghost" onclick="refreshData().then(()=>show('tasks'))">Perbarui dari server</button>`;
+};
+window.acceptJob = async id => {
+  await DB.put('outbox',{id:uuid(), owner:F.me.id, type:'accept', assignment_id:id, created:Date.now(), title:'Terima job'});
+  const as = await cacheGet('assignments')||[]; const x = as.find(a=>a.id===id); if(x){ x.accepted_at = new Date().toISOString(); await cacheSet('assignments', as); }
+  toast('Job diterima'); sync(); show(F.tab);
+};
+window.finishJob = async id => {
+  const a = (await cacheGet('assignments')||[]).find(x => x.id === id);
+  if (a.category === 'studio') return finishStudio(a);
+  const hos = (await cacheGet('handovers')||[]).filter(h => h.assignment_id === id && h.status !== 'dikembalikan');
+  const queued = (await myOutbox()).some(i => i.type === 'handover' && i.assignment_id === id);
+  $('#app').innerHTML = `<div class="card"><h2>Ajukan job selesai</h2><div style="font-weight:600">${esc(a.title)}</div>
+    <div class="muted">${hos.length||queued?`Serah terima data: ${hos.length + (queued?1:0)} kiriman.`:'<b style="color:var(--crit)">Belum ada serah terima data.</b> Kirim data dulu, atau tulis alasan job tanpa data.'}</div>
+    <label>Ringkasan hasil${hos.length||queued?'':' / alasan tanpa data *'}</label><textarea id="fj_n" rows="3" placeholder="mis. 40 titik detail, 2 BM diikat; semua data sudah dikirim"></textarea>
+    <div style="margin-top:12px"><button class="y" id="fj_go">AJUKAN KE SECTION HEAD</button></div>
+    ${hos.length||queued?'':`<div style="margin-top:8px"><button class="ghost" onclick="sendFor('${id}')">Kirim data dulu</button></div>`}
+    <div style="margin-top:8px"><button class="ghost" onclick="show('tasks')">Batal</button></div></div>`;
+  $('#fj_go').onclick = async () => { const n = $('#fj_n').value.trim();
+    if (!hos.length && !queued && !n) return toast('Tulis alasan job tanpa serah terima data', true);
+    await DB.put('outbox',{id:uuid(), owner:F.me.id, type:'submitjob', assignment_id:id, note:n||null, created:Date.now(), title:a.title});
+    const as = await cacheGet('assignments')||[]; const x = as.find(z => z.id === id); if (x) { x.status = 'submitted'; await cacheSet('assignments', as); }
+    toast(navigator.onLine?'Diajukan ke Section Head':'Disimpan di HP — terkirim saat ada sinyal'); sync(); show('tasks'); };
+};
+async function finishStudio(a){
+  const mentioned = (await myOutbox()).some(i => i.type === 'dpdaily' && (i.row.assignment_ids||[]).includes(a.id));
+  $('#app').innerHTML = `<div class="card"><h2>Ajukan job studio selesai</h2><div style="font-weight:600">${esc(a.title)}</div>
+    <div class="muted">Syarat: job ini sudah disebut di laporan harian Anda${mentioned?' (ada di antrean kirim)':''}.</div>
+    <label>Ringkasan keluaran</label><textarea id="fj_n" rows="3" placeholder="mis. gambar situasi A3 & LandXML sudah di Repositori; laporan BA terkirim"></textarea>
+    <div style="margin-top:12px"><button class="y" id="fj_go">AJUKAN KE SECTION HEAD</button></div>
+    <div style="margin-top:8px"><button class="ghost" onclick="F.dpFor='${a.id}';show('dpreport')">Isi laporan harian dulu</button></div>
+    <div style="margin-top:8px"><button class="ghost" onclick="show('studio')">Batal</button></div></div>`;
+  $('#fj_go').onclick = async () => {
+    await DB.put('outbox',{id:uuid(), owner:F.me.id, type:'submitjob', assignment_id:a.id, note:$('#fj_n').value.trim()||null, created:Date.now(), title:a.title});
+    const as = await cacheGet('assignments')||[]; const x = as.find(z => z.id === a.id); if (x) { x.status = 'submitted'; await cacheSet('assignments', as); }
+    toast(navigator.onLine?'Diajukan ke Section Head':'Disimpan di HP — terkirim saat ada sinyal'); sync(); show('studio'); };
+}
+// ---------- JOB STUDIO (Data Processing) ----------
+VIEWS.studio = async () => {
+  const as = (await cacheGet('assignments')||[]).filter(a => a.category === 'studio' && mineA(a));
+  $('#app').innerHTML = `<div class="card soft"><h2>Job Studio</h2><div class="muted">Work Order pengolahan data dari Section Head: olah data, gambar, laporan, update database. Terima job, laporkan progres lewat laporan harian, lalu ajukan selesai.</div>
+     <button class="y" style="margin-top:10px" onclick="newJob('studio')">＋ JOB STUDIO BARU (usulan)</button></div>
+   ${as.map(a => `<div class="card as p${a.priority}"><span class="tag code">${esc(a.projects?.code||'')}</span><span class="tag">${esc(jt(a.job_type)||'Studio')}</span>
+       ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}${a.status==='submitted'?'<span class="tag ok">Diajukan selesai</span>':''}${a.job_approval==='pending'?'<span class="tag warn">Usulan — menunggu approval</span>':''}
+       ${a.due_date < today() && a.status!=='submitted'?'<span class="tag bad">Terlambat</span>':''}
+     <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(a.description||'')}</div>
+     <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
+     <div class="row" style="margin-top:10px">${a.accepted_at?'':`<button class="g" onclick="acceptJob('${a.id}')">Terima job</button>`}
+       <button class="ghost" onclick="F.dpFor='${a.id}';show('dpreport')">Lapor progres</button></div>
+     ${['planned','in_progress','returned'].includes(a.status) && a.assigned_to===F.me.id && a.job_approval!=='rejected' ? `<button class="ghost" style="margin-top:8px" onclick="finishJob('${a.id}')">Ajukan job selesai</button>` : ''}</div>`).join('')
+     || '<div class="card muted">Belum ada job studio. Buat usulan di atas bila Section Head belum memberikan.</div>'}
+   <button class="ghost" onclick="refreshData().then(()=>show('studio'))">Perbarui dari server</button>`;
+};
+window.newJob = async (back = 'home') => {
+  const studio = group() === 'dp';
+  const prj = (await cacheGet('projects')||[]).filter(p => p.region_id === F.me.region_id);
+  const us = (await cacheGet('fieldusers')||[]).filter(u => u.region_id === F.me.region_id && u.id !== F.me.id);
+  const wos = await cacheGet('wos')||[];
+  const rutin = prj.find(p => p.code.endsWith('-RUTIN'));
+  $('#app').innerHTML = `<div class="card"><h2>${studio?'Job studio baru (usulan)':'Job lapangan baru (usulan)'}</h2><div class="muted">Untuk pekerjaan yang belum diberikan Section Head. Disimpan di HP bila belum ada sinyal.</div>
+   <form id="jf">
+    <label>Proyek *</label>${pickNew('j_p', prj.filter(p=>!p.code.endsWith('-RUTIN')).map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]).concat(rutin?[[rutin.id, `${esc(rutin.code)} — pekerjaan rutin / tanpa proyek`]]:[]), 'Lokasi / proyek belum terdaftar',
+       {selected:rutin?.id, box:`<label>Nama lokasi / proyek baru *</label><input id="j_loc" placeholder="mis. Kavling Jl. Boulevard Timur, Blok F"><div class="muted">Job dicatat di ${esc(rutin?.code||'proyek rutin')}; Section Head dapat membuatkan proyeknya.</div>`})}
+    <label>Judul job *</label><input id="j_t" required placeholder="${studio?'mis. Gambar situasi & LandXML Blok C':'mis. Stake out as jalan Cluster B'}">
+    <label>Jenis</label><select id="j_k">${(studio?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+    <label>Dasar pekerjaan *</label><input id="j_r" required placeholder="mis. permintaan lisan Pak Andi (PE) 08.00">
+    <label>Work Order terkait</label><select id="j_w"><option value="">— Tanpa WO / permintaan baru (tulis di "Dasar pekerjaan") —</option>${wos.map(w=>`<option value="${w.id}">${esc(w.code)} — ${esc(w.title)}</option>`).join('')}</select>
+    <label>Uraian</label><textarea id="j_d" rows="2"></textarea>
+    ${studio?'':`<label>Anggota tim</label>${checks('j_team', us.map(u=>[u.id, `${esc(u.full_name)} · ${ROLE_L[u.role]}`]))}`}
+    ${studio?'':`<label class="eq" style="border-style:dashed"><span style="flex:1"><b>＋ Anggota belum punya akun</b><input class="txt" id="j_team_other" placeholder="nama, pisahkan dengan koma"></span></label>`}
+    <div class="row"><div><label>Tanggal</label><input type="date" id="j_wd" value="${today()}"></div><div><label>Target selesai</label><input type="date" id="j_dd" value="${today()}"></div></div>
+    ${studio?'':'<label>Target titik</label><input type="number" id="j_tp" min="0" inputmode="numeric">'}
+    <div style="margin-top:14px"><button type="submit" class="y">SIMPAN JOB</button></div>
+    <div style="margin-top:8px"><button type="button" class="ghost" onclick="show('${back}')">Batal</button></div></form></div>`;
+  $('#jf').onsubmit = async e => { e.preventDefault();
+    const id = uuid(), loc = isNewPick('j_p') ? ($('#j_loc').value||'').trim() : null;
+    if (isNewPick('j_p') && !loc) return toast('Tulis nama lokasi / proyek baru', true);
+    const p = isNewPick('j_p') ? rutin : prj.find(x => x.id === val('j_p'));
+    if (!p) return toast('Daftar proyek belum terunduh — sambungkan internet sekali', true);
+    const others = ($('#j_team_other')?.value||'').trim();
+    const desc = [$('#j_d').value.trim(), others ? 'Anggota tanpa akun: ' + others : ''].filter(Boolean).join(' · ') || null;
+    const job = {id, project_id:p.id, title:$('#j_t').value.trim(), description:desc, job_type:$('#j_k').value, work_date:$('#j_wd').value,
+      due_date:$('#j_dd').value||$('#j_wd').value, team:picked('j_team'), target_points:+($('#j_tp')?.value||0)||null, work_order_id:$('#j_w')?.value||null, reason:$('#j_r').value.trim(), location:loc};
+    await DB.put('outbox',{id, owner:F.me.id, type:'job', job, created:Date.now(), title:job.title});
+    const as = await cacheGet('assignments')||[];
+    as.push({id, project_id:p.id, projects:{code:p.code, name:p.name}, location_text:loc, category:studio?'studio':'lapangan', title:job.title, description:job.description, job_type:job.job_type, assigned_to:F.me.id, team_member_ids:job.team,
+      work_date:job.work_date, due_date:job.due_date, priority:2, status:'planned', progress_pct:0, target_points:job.target_points, origin:'surveyor', job_approval:'pending', accepted_at:new Date().toISOString()});
+    await cacheSet('assignments', as);
+    toast(navigator.onLine ? 'Job diusulkan ke Section Head' : 'Job disimpan di HP — terkirim saat ada sinyal'); sync();
+    if (back === 'send') { F.sendFor = id; } show(back); };
+};
+
+// ---------- serah terima data & dokumentasi ke Data Processing ----------
+let HO = {photos:[], files:[]};
+window.sendFor = aid => { F.sendFor = aid; show('send'); };
+VIEWS.send = async () => {
+  const as = (await cacheGet('assignments')||[]).filter(a => mineA(a) && ['planned','in_progress','returned','submitted'].includes(a.status));
+  const hos = await cacheGet('handovers')||[];
+  HO = {photos:[], files:[]};
+  $('#app').innerHTML = `<div class="card"><h2>Kirim data ke Data Processing</h2><div class="muted">Data lapangan (CSV/TXT/RW5, ZIP QField) dan foto dokumentasi. Tersimpan di HP bila belum ada sinyal.</div>
+   <form id="hf">
+    <label>Job *</label>${pickNew('h_a', as.map(a=>[a.id, `${esc(a.projects?.code||'')} — ${esc(a.title)}`]), 'Mulai job baru dulu', {selected:F.sendFor, action:"newJob('send')"})}
+    <label>Jenis</label><select id="h_k"><option value="data_lapangan">Data lapangan</option><option value="qfield">Hasil QField (ZIP)</option><option value="dokumentasi">Dokumentasi saja</option><option value="revisi">Revisi data yang dikembalikan</option></select>
+    <div class="row"><div><label>Tanggal ukur</label><input type="date" id="h_d" value="${today()}"></div><div><label>Jumlah titik</label><input type="number" id="h_n" min="0" inputmode="numeric"></div></div>
+    <label>Berkas data</label><input type="file" id="h_f" multiple><div class="muted" id="h_fv"></div>
+    <label>Foto dokumentasi</label><input type="file" id="h_ph" accept="image/*" capture="environment" multiple><div class="photos" id="h_phv"></div>
+    <label>Catatan untuk Data Processing</label><textarea id="h_note" rows="2" placeholder="mis. 2 BM diikat, patok P-07 hilang"></textarea>
+    <div style="margin-top:14px"><button type="submit" class="y">KIRIM KE DATA PROCESSING</button></div></form></div>
+   <div class="card"><h2>Kiriman terakhir</h2>${hos.slice(0,10).map(h=>`<div class="li">${stTag(h.status)}<b>${esc(h.assignment_title)}</b>
+      <div class="muted">${fmtDT(h.sent_at)} → ${esc(h.to_name||'Data Processing')} · ${h.files} berkas · ${(h.photo_paths||[]).length} foto</div>
+      ${h.returned_note?`<div style="color:var(--crit);font-weight:600">${esc(h.returned_note)}</div>`:''}</div>`).join('')||'<div class="muted">Belum ada.</div>'}</div>`;
+  F.sendFor = null;
+  $('#h_f').onchange = e => { HO.files = [...e.target.files]; $('#h_fv').textContent = HO.files.map(f=>f.name).join(', '); };
+  $('#h_ph').onchange = async e => { for(const f of e.target.files){ HO.photos.push({id:uuid(), blob:await compress(f)}); }
+    $('#h_phv').innerHTML = HO.photos.map(p=>`<img src="${URL.createObjectURL(p.blob)}">`).join(''); e.target.value=''; };
+  $('#hf').onsubmit = async e => { e.preventDefault();
+    const a = as.find(x => x.id === val('h_a')); if (!a) return toast('Pilih job, atau mulai job baru dulu', true);
+    if (!HO.files.length && !HO.photos.length) return toast('Lampirkan berkas atau foto', true);
+    await queueHandover(a, {kind:$('#h_k').value, survey_date:$('#h_d').value, points_count:$('#h_n').value?+$('#h_n').value:null, note:$('#h_note').value.trim()||null}, HO.files, HO.photos);
+    show('outbox'); };
+};
+async function queueHandover(a, meta, files, photos){
+  const id = uuid();
+  await DB.put('outbox',{id, owner:F.me.id, type:'handover', assignment_id:a.id, project_id:a.project_id, meta,
+    files:files.map(f=>({blob:f, name:f.name, size:f.size})), photos, created:Date.now(), title:a.title});
+  toast(navigator.onLine?'Data dikirim ke Data Processing…':'Disimpan di HP — dikirim otomatis saat ada sinyal'); sync();
+}
+function qfBlock(a, pks){
+  const last = pks[0];
+  return `<div class="card soft" style="margin-top:-6px">
+    <h2>QField · ${esc(a.title)}</h2>
+    ${last?`<div class="muted">Paket terbaru ${fmtDT(last.created_at)}</div>
+      <button class="y" style="margin-top:8px" onclick="qfDownload('${last.bucket}','${esc(last.path)}')">Unduh paket → buka di QField</button>`
+      :`<div class="muted">Belum ada paket QField untuk job ini.</div>`}
+    <div class="row" style="margin-top:8px"><button class="ghost" onclick="qfRequest('${a.id}')">${last?'Minta paket baru':'Minta paket'}</button>
+      <button onclick="qfPick('${a.id}')">Kirim hasil QField</button></div>
+    <input type="file" id="qf_${a.id}" accept=".zip,.gpkg,application/zip" style="display:none">
+  </div>`;
+}
+window.qfRequest = async aid => { if(!navigator.onLine) return toast('Butuh internet untuk meminta paket', true);
+  const {error} = await sb.rpc('request_qfield_package',{p_assignment:aid}); if(error) return toast(error.message,true);
+  toast('Paket sedang dibuat — tekan "Perbarui dari server" ±1 menit lagi'); };
+window.qfDownload = async (bucket, path) => { const {data,error} = await sb.storage.from(bucket).createSignedUrl(path, 3600, {download:true});
+  if(error) return toast(error.message,true); window.open(data.signedUrl,'_blank');
+  toast('Setelah terunduh: QField › Buka proyek › Impor proyek dari ZIP'); };
+window.qfPick = aid => { const inp = $('#qf_'+aid); inp.onchange = async e => { const f = e.target.files[0]; if(!f) return;
+    const a = (await cacheGet('assignments')||[]).find(x => x.id === aid);
+    await queueHandover(a, {kind:'qfield', survey_date:today(), note:'Hasil QField'}, [f], []); show('outbox'); };
+  inp.click(); };
+
+// ---------- check-in / out / posisi ----------
+async function presence(kind, assignment_id, equipment_ids, equipment_other){
+  toast('Membaca GPS…'); const g = await getGPS();
+  const row = {client_id:uuid(), user_id:F.me.id, assignment_id:assignment_id||null, kind, at:new Date().toISOString(), equipment_ids:equipment_ids||[],
+    geom:ewkt(g), accuracy_m:g?.acc ?? null, device_info:navigator.userAgent.slice(0,120)};
+  if (equipment_other) row.equipment_other = equipment_other;
+  await DB.put('outbox',{id:row.client_id, owner:F.me.id, type:'checkin', row, created:Date.now()});
+  if(kind!=='position') await cacheSet('presence',{kind, at:row.at, assignment_id:row.assignment_id});
+  toast(`${kind==='check_in'?'Check-in':kind==='check_out'?'Check-out':'Posisi'} tercatat${g?` (±${g.acc} m)`:' tanpa GPS'}`);
+  sync(); show('home');
+}
+window.checkIn = () => presence('check_in', val('ci_as'), picked('ci_eq'), otherOf('ci_eq'));
+window.checkOut = async () => { const p = await cacheGet('presence'); presence('check_out', p?.assignment_id); };
+window.ping = async () => { const p = await cacheGet('presence'); presence('position', p?.assignment_id); };
+
+// ---------- laporan harian lapangan ----------
+let RP = { photos:[], gps:null };
+window.openReport = async (aid) => {
+  const as = await cacheGet('assignments')||[]; const eq = await cacheGet('equipment')||[];
+  const a = as.find(x=>x.id===aid);
+  if(!a){ toast('Pilih job terlebih dahulu',true); return show('tasks'); }
+  RP = { photos:[], gps:null, a };
+  $('#app').innerHTML = `<div class="card"><div class="muted">${esc(a.projects?.code)} · ${esc(a.projects?.name)}</div><h2 style="margin-top:4px">${esc(a.title)}</h2>
+    <form id="rf">
+     <label>Tanggal</label><input type="date" id="r_date" value="${today()}" required>
+     <label>Kegiatan yang dikerjakan *</label><textarea id="r_act" rows="3" required placeholder="mis. Pengukuran detail topografi blok A sisi utara, pengikatan BM-03"></textarea>
+     <div class="row"><div><label>Jumlah titik</label><input type="number" id="r_pts" min="0" inputmode="numeric" value="0"></div>
+       <div><label>Luas (ha)</label><input type="number" id="r_area" min="0" step="0.01" inputmode="decimal" value="0"></div></div>
+     <label>Progres job: <b id="r_pv">${a.progress_pct}</b>%</label><input type="range" id="r_prog" min="0" max="100" step="5" value="${a.progress_pct}" oninput="$('#r_pv').textContent=this.value">
+     <label>Alat yang dipakai</label>${eqPicker(eq,'r_eq')}
+     <label>Cuaca</label><select id="r_wx"><option>Cerah</option><option>Berawan</option><option>Gerimis</option><option>Hujan</option></select>
+     <label>Kendala</label><select id="r_obc" onchange="$('#r_ob').placeholder=this.value==='lainnya'?'Jelaskan kendala baru ini (wajib)':'Uraian kendala (bila ada)'"><option value="">Tidak ada</option><option value="cuaca">Cuaca</option><option value="akses">Akses lokasi</option><option value="alat">Alat</option>
+       <option value="sinyal_gnss">Sinyal GNSS / fix</option><option value="warga_lahan">Warga / status lahan</option><option value="keamanan">Keamanan</option><option value="lainnya">＋ Kendala lain (tulis di bawah)</option></select>
+     <textarea id="r_ob" rows="2" placeholder="Uraian kendala (bila ada)" style="margin-top:6px"></textarea>
+     <label>Foto lapangan</label><input type="file" id="r_ph" accept="image/*" capture="environment" multiple>
+     <div class="photos" id="r_phv"></div>
+     <div class="gps" id="r_gps">Lokasi laporan belum direkam.</div>
+     <div class="row" style="margin-top:8px"><button type="button" class="ghost" onclick="recGPS()">Rekam GPS</button></div>
+     <div style="margin-top:14px"><button type="submit" class="y">SIMPAN & KIRIM LAPORAN</button></div>
+     <div style="margin-top:8px"><button type="button" class="ghost" onclick="show('home')">Batal</button></div>
+    </form></div>`;
+  $('#r_ph').onchange = async e => { for(const f of e.target.files){ const b = await compress(f); RP.photos.push({id:uuid(), blob:b, taken_at:new Date().toISOString()}); }
+    $('#r_phv').innerHTML = RP.photos.map(p=>`<img src="${URL.createObjectURL(p.blob)}">`).join(''); e.target.value=''; };
+  $('#rf').onsubmit = submitReport;
+  recGPS();
+};
+window.recGPS = async () => { $('#r_gps').textContent = 'Membaca GPS…'; RP.gps = await getGPS();
+  $('#r_gps').textContent = RP.gps ? `GPS ${RP.gps.lat.toFixed(6)}, ${RP.gps.lon.toFixed(6)} · akurasi ±${RP.gps.acc} m` : 'GPS tidak terbaca — laporan tetap bisa dikirim.'; };
+async function submitReport(e){
+  e.preventDefault();
+  const cid = uuid();
+  const row = {client_id:cid, assignment_id:RP.a.id, user_id:F.me.id, report_date:$('#r_date').value, activities:$('#r_act').value.trim(),
+    points_collected:+$('#r_pts').value||0, area_ha:+$('#r_area').value||0, progress_pct:+$('#r_prog').value,
+    equipment_ids:picked('r_eq'), equipment_other:otherOf('r_eq'), weather:$('#r_wx').value,
+    obstacle_category:$('#r_obc').value||null, obstacles:$('#r_ob').value.trim()||null, geom:ewkt(RP.gps), accuracy_m:RP.gps?.acc??null};
+  await DB.put('outbox',{id:cid, owner:F.me.id, type:'report', row, project_id:RP.a.project_id, photos:RP.photos.map(p=>({...p, geom:ewkt(RP.gps)})), created:Date.now(), title:RP.a.title});
+  toast(navigator.onLine?'Laporan disimpan, mengirim…':'Laporan disimpan di HP — dikirim otomatis saat ada sinyal');
+  const as = await cacheGet('assignments')||[]; const x = as.find(a=>a.id===RP.a.id); if(x){ x.progress_pct = Math.max(x.progress_pct,row.progress_pct); if(x.status==='planned') x.status='in_progress'; await cacheSet('assignments',as); }
+  sync(); show('home');
+}
+VIEWS.history = async () => {
+  if(!navigator.onLine){ $('#app').innerHTML = '<div class="card muted">Riwayat laporan membutuhkan koneksi internet.</div>'; return; }
+  const {data} = await sb.from('field_reports').select('report_date,activities,points_collected,status,review_note,assignments(title)').eq('user_id',F.me.id).order('created_at',{ascending:false}).limit(30);
+  $('#app').innerHTML = `<div class="card"><h2>Riwayat laporan harian (30 terakhir)</h2></div>${(data||[]).map(r=>`<div class="card">
+     ${stTag(r.status)}<span class="muted">${new Date(r.report_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</span>
+     <div style="font-weight:600;margin-top:6px">${esc(r.assignments?.title)}</div><div class="muted">${esc(r.activities)} · ${r.points_collected} titik</div>
+     ${r.review_note?`<div style="margin-top:6px;font-size:14px;font-weight:600;color:var(--warn)">Catatan Section Head: ${esc(r.review_note)}</div>`:''}</div>`).join('')||'<div class="muted">Belum ada laporan.</div>'}`;
+};
+
+// ----------------------------- DATA PROCESSING -----------------------------
+VIEWS.dphome = async () => {
+  const ib = await cacheGet('inbox')||[];
+  const st = (await cacheGet('assignments')||[]).filter(a => a.category === 'studio' && mineA(a) && ['planned','in_progress','returned'].includes(a.status));
+  const todayRep = (await DB.all('outbox')).some(i => i.type === 'dpdaily' && i.row.report_date === today()) || (await cacheGet('dp_today')) === today();
+  $('#app').innerHTML = `<div class="card"><div class="muted">${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</div>
+    <div class="kvs">${kv(ib.filter(h=>h.status==='dikirim').length,'Data menunggu diterima','warn')}${kv(ib.filter(h=>h.status==='diterima').length,'Diterima — olah & laporkan')}
+      ${kv(ib.filter(h=>h.status==='dilaporkan').length,'Di Section Head')}${kv(ib.filter(h=>h.status==='dikembalikan').length,'Dikembalikan ke PIC')}</div>
+    <div class="kvs">${kv(st.filter(a=>!a.accepted_at).length,'Job studio belum diterima', st.some(a=>!a.accepted_at)?'warn':'')}${kv(st.length,'Job studio aktif')}</div>
+    <div style="margin-top:12px"><button class="y" onclick="show('inbox')">BUKA DATA MASUK</button></div>
+    <div style="margin-top:10px"><button class="ghost" onclick="show('studio')">Job Studio saya</button></div>
+    <div style="margin-top:10px"><button class="${todayRep?'ghost':''}" onclick="show('dpreport')">${todayRep?'Laporan harian hari ini sudah dibuat':'BUAT LAPORAN HARIAN'}</button></div></div>
+   <button class="ghost" style="margin-bottom:12px" onclick="show('dphist')">Riwayat laporan & pengajuan</button>
+   <div class="card soft muted">Perubahan register instrumen, kalibrasi, personel & kamus kode diajukan dari Portal (laptop) dan berlaku setelah disetujui Section Head.</div>
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+};
+VIEWS.inbox = async () => {
+  if (navigator.onLine) await refreshData();
+  const ib = await cacheGet('inbox')||[];
+  const grp = [['dikirim','Menunggu diterima'],['diterima','Sedang diolah'],['dikembalikan','Dikembalikan ke PIC'],['dilaporkan','Di Section Head']];
+  $('#app').innerHTML = grp.map(([s,l]) => { const xs = ib.filter(h=>h.status===s); return xs.length ? `<div class="card soft"><h2>${l} (${xs.length})</h2></div>` + xs.map(h=>`<div class="card">
+     <span class="tag code">${esc(h.project_code)}</span>${stTag(h.status)}<span class="tag">${esc(h.kind.replace('_',' '))}</span>
+     <div style="font-weight:600;margin-top:6px">${esc(h.assignment_title)}</div>
+     <div class="muted">Dari ${esc(h.from_name)} · ${fmtDT(h.sent_at)}${h.points_count!=null?` · ${h.points_count} titik`:''}</div>
+     ${h.note?`<div style="margin-top:4px">${esc(h.note)}</div>`:''}
+     ${(h.file_list||[]).map(f=>`<div><a href="#" onclick="dlFile('${f.bucket}','${esc(f.storage_path)}');return false" class="mono" style="font-size:14px">${esc(f.file_name)}</a></div>`).join('')}
+     ${(h.photo_paths||[]).length?`<button class="ghost" style="margin-top:6px;min-height:44px" onclick='viewPhotos(${JSON.stringify(h.photo_paths)})'>Lihat ${h.photo_paths.length} foto</button>`:''}
+     ${h.returned_note?`<div style="color:var(--crit);font-weight:600;margin-top:4px">${esc(h.returned_note)}</div>`:''}
+     ${s==='dikirim'?`<div class="row" style="margin-top:8px"><button class="g" onclick="hoAct('receive','${h.id}')">TERIMA</button><button class="r" onclick="hoBack('${h.id}')">Kembalikan</button></div>`:''}
+     ${s==='diterima'?`<div class="row" style="margin-top:8px"><button class="y" onclick="olahForm('${h.id}')">Laporkan hasil olah</button><button class="ghost" onclick="hoBack('${h.id}')">Kembalikan</button></div>`:''}
+     </div>`).join('') : ''; }).join('') || '<div class="card muted">Belum ada data masuk.</div>';
+};
+window.dlFile = async (b, p) => { const {data,error} = await sb.storage.from(b).createSignedUrl(p, 600, {download:true}); if(error) return toast(error.message,true); window.open(data.signedUrl,'_blank'); };
+window.viewPhotos = async paths => { const urls = await Promise.all(paths.map(p=>sb.storage.from('field-photos').createSignedUrl(p,3600)));
+  $('#app').innerHTML = `<div class="card"><h2>Foto dokumentasi</h2><div class="photos" style="grid-template-columns:repeat(2,1fr)">${urls.map(u=>u.data?`<a href="${u.data.signedUrl}" target="_blank"><img src="${u.data.signedUrl}"></a>`:'').join('')}</div>
+    <button class="ghost" style="margin-top:10px" onclick="show('inbox')">Kembali</button></div>`; };
+window.hoAct = async (act, id) => { if (!navigator.onLine) return toast('Butuh internet', true);
+  const {error} = await sb.rpc('handover_receive', {p_id:id}); if (error) return toast(error.message, true); toast('Data diterima — silakan diolah'); show('inbox'); };
+window.hoBack = id => {
+  $('#app').innerHTML = `<div class="card"><h2>Kembalikan data ke PIC</h2><label>Data / dokumentasi yang kurang *</label><textarea id="rb_n" rows="3"></textarea>
+    <div style="margin-top:12px"><button class="r" id="rb_go">KEMBALIKAN</button></div><div style="margin-top:8px"><button class="ghost" onclick="show('inbox')">Batal</button></div></div>`;
+  $('#rb_go').onclick = async () => { const n = $('#rb_n').value.trim(); if (!n) return toast('Isi kekurangannya', true);
+    const {error} = await sb.rpc('handover_return', {p_id:id, p_note:n}); if (error) return toast(error.message, true); toast('Dikembalikan ke PIC'); show('inbox'); };
+};
+window.olahForm = async id => {
+  const h = (await cacheGet('inbox')||[]).find(x => x.id === id);
+  $('#app').innerHTML = `<div class="card"><h2>Laporan hasil olah → Section Head</h2><div class="muted">${esc(h.project_code)} · ${esc(h.assignment_title)} · dari ${esc(h.from_name)}</div>
+    <label>Ringkasan hasil olah *</label><textarea id="o_s" rows="3">Olah data ${esc(h.assignment_title)}</textarea>
+    <div class="row"><div><label>Titik diolah</label><input type="number" id="o_p" value="${h.points_count||0}"></div><div><label>Luas (ha)</label><input type="number" id="o_a" step="0.01"></div></div>
+    <label>Kendala / catatan</label><textarea id="o_i" rows="2"></textarea>
+    <div class="muted" style="margin-top:6px">Berkas processed & hasil QA/QC dilampirkan dari Portal (laptop) agar hasil QA/QC otomatis ikut.</div>
+    <div style="margin-top:12px"><button class="y" id="o_go">KIRIM KE SECTION HEAD</button></div><div style="margin-top:8px"><button class="ghost" onclick="show('inbox')">Batal</button></div></div>`;
+  $('#o_go').onclick = async () => { if (!navigator.onLine) return toast('Butuh internet', true);
+    const {error} = await sb.from('processing_reports').insert({id:uuid(), project_id:h.project_id, handover_ids:[h.id], summary:$('#o_s').value.trim(), points_processed:+$('#o_p').value||0,
+      area_ha:$('#o_a').value?+$('#o_a').value:null, issues:$('#o_i').value.trim()||null, submitted_by:F.me.id});
+    if (error) return toast(error.message, true); toast('Laporan olah dikirim ke Section Head'); show('inbox'); };
+};
+VIEWS.dpreport = async () => {
+  const all = (await cacheGet('assignments')||[]), mineS = a => a.category === 'studio' && mineA(a);
+  const as = [...all.filter(mineS), ...all.filter(a => !mineS(a))];
+  const pre = F.dpFor; F.dpFor = null;
+  const ib = (await cacheGet('inbox')||[]).filter(h => ['dikirim','diterima','dilaporkan'].includes(h.status));
+  $('#app').innerHTML = `<div class="card"><h2>Laporan harian Data Processing</h2><div class="muted">Bagian KPI kegiatan. Disimpan di HP bila belum ada sinyal.</div>
+   <form id="df">
+    <label>Tanggal</label><input type="date" id="d_date" value="${today()}" required>
+    <label>Kegiatan hari ini *</label><textarea id="d_act" rows="3" required placeholder="mis. Olah CSV batas Blok C, koreksi kode, QA/QC, export LandXML"></textarea>
+    <label>Job yang dikerjakan</label>${as.map(a=>`<label class="eq"><input type="checkbox" name="d_as" value="${a.id}" ${a.id===pre?'checked':''}><span>${a.category==='studio'?'<b>Studio</b>':'Lapangan'} · <span class="mono">${esc(a.projects?.code||'')}</span> ${esc(a.title)}</span></label>`).join('')}
+    <label class="eq" style="border-style:dashed"><span style="flex:1"><b>＋ Kegiatan di luar job</b><input class="txt" id="d_other" placeholder="mis. rapat koordinasi, perbaikan kamus kode"></span></label>
+    <label>Serah terima yang diproses</label>${checks('d_ho', ib.map(h=>[h.id, `${esc(h.assignment_title)} · ${esc(h.from_name)}`]))||'<div class="muted">—</div>'}
+    <div class="row"><div><label>Berkas diolah</label><input type="number" id="d_f" min="0" value="0"></div><div><label>Titik diolah</label><input type="number" id="d_p" min="0" value="0"></div></div>
+    <div class="row"><div><label>Jam kerja</label><input type="number" id="d_h" step="0.5" value="8"></div><div><label>Produk</label><input id="d_pr" placeholder="DTM, kontur…"></div></div>
+    <label>Kendala</label><textarea id="d_ob" rows="2"></textarea>
+    <div style="margin-top:14px"><button type="submit" class="y">KIRIM LAPORAN HARIAN</button></div></form></div>`;
+  $('#df').onsubmit = async e => { e.preventDefault();
+    const oth = ($('#d_other').value||'').trim();
+    const row = {client_id:uuid(), user_id:F.me.id, report_date:$('#d_date').value, activities:$('#d_act').value.trim() + (oth ? ' · Di luar job: ' + oth : ''), assignment_ids:picked('d_as'), handover_ids:picked('d_ho'),
+      files_processed:+$('#d_f').value||0, points_processed:+$('#d_p').value||0, work_hours:$('#d_h').value?+$('#d_h').value:null, products:$('#d_pr').value.trim()||null, obstacles:$('#d_ob').value.trim()||null};
+    await DB.put('outbox',{id:row.client_id, owner:F.me.id, type:'dpdaily', row, created:Date.now(), title:'Laporan harian '+row.report_date});
+    if (row.report_date === today()) await cacheSet('dp_today', today());
+    toast(navigator.onLine?'Laporan harian dikirim…':'Disimpan di HP — dikirim saat ada sinyal'); sync(); show('dphome'); };
+};
+VIEWS.dphist = async () => {
+  if (!navigator.onLine) { $('#app').innerHTML = '<div class="card muted">Riwayat membutuhkan koneksi internet.</div>'; return; }
+  const [d, p, c] = await Promise.all([q(sb.from('dp_daily_reports').select('*').eq('user_id',F.me.id).order('report_date',{ascending:false}).limit(15)),
+    q(sb.from('processing_reports').select('*').eq('submitted_by',F.me.id).order('submitted_at',{ascending:false}).limit(15)),
+    q(sb.from('change_requests').select('*').eq('requested_by',F.me.id).order('requested_at',{ascending:false}).limit(15))]);
+  $('#app').innerHTML = `<div class="card"><h2>Laporan harian</h2>${d.map(r=>`<div class="li">${stTag(r.status)}<b>${new Date(r.report_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</b> <span class="muted">${esc(r.activities)}</span>${r.review_note?`<div style="color:var(--warn);font-weight:600">${esc(r.review_note)}</div>`:''}</div>`).join('')||'<div class="muted">—</div>'}</div>`
+   + `<div class="card"><h2>Laporan olah</h2>${p.map(r=>`<div class="li">${stTag(r.status)}<span class="muted">${fmtDT(r.submitted_at)}</span><div>${esc(r.summary)}</div>${r.review_note?`<div style="color:var(--warn);font-weight:600">${esc(r.review_note)}</div>`:''}</div>`).join('')||'<div class="muted">—</div>'}</div>`
+   + `<div class="card"><h2>Pengajuan perubahan data</h2>${c.map(r=>`<div class="li">${stTag(r.status)}<b class="mono">${esc(r.label||r.target_table)}</b> <span class="muted">${esc(r.reason)}</span>${r.decision_note?`<div style="color:var(--warn)">${esc(r.decision_note)}</div>`:''}</div>`).join('')||'<div class="muted">—</div>'}</div>`;
+};
+
+// ----------------------------- SECTION HEAD -----------------------------
+const ENT = {job_proposal:'Job baru usulan surveyor', field_report:'Laporan harian lapangan', processing_report:'Laporan olah data', dp_daily_report:'Laporan harian Data Processing',
+  change_request:'Perubahan data', assignment:'Penyelesaian job', survey_file:'Validasi berkas (di Portal)', deliverable:'Deliverable (Head)'};
+VIEWS.shhome = async () => {
+  if (needNet()) return;
+  const [rq, pl, al, fs] = await Promise.all([q(sb.from('v_review_queue').select('entity_type,submitted_at').eq('approver','team_leader')), q(sb.from('v_workflow_pipeline').select('*')),
+    q(sb.from('alerts').select('severity').neq('status','resolved')), q(sb.from('v_field_status').select('in_field'))]);
+  const sum = k => pl.reduce((a,r)=>a+(r[k]||0),0);
+  $('#app').innerHTML = `<div class="card"><div class="muted">${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}</div>
+    <div class="big">${rq.length} menunggu keputusan</div>
+    <div class="kvs">${['job_proposal','field_report','processing_report','dp_daily_report','change_request'].map(t=>kv(rq.filter(x=>x.entity_type===t).length, ENT[t], rq.some(x=>x.entity_type===t)?'warn':'')).join('')}</div>
+    <div style="margin-top:12px"><button class="y" onclick="show('approve')">BUKA APPROVAL</button></div></div>
+   <div class="card"><h2>Alur kerja tim</h2><div class="kvs">${kv(sum('wo_baru'),'WO belum dibuatkan job', sum('wo_baru')?'warn':'')}${kv(sum('job_belum_diterima'),'Job belum diterima PIC')}
+     ${kv(sum('st_menunggu'),'Data belum diterima DP', sum('st_menunggu')?'warn':'')}${kv(sum('st_diolah'),'Data sedang diolah')}${kv(fs.filter(x=>x.in_field).length,'Personel di lapangan')}${kv(al.length,'Alert terbuka', al.some(a=>a.severity==='critical')?'bad':'')}</div>
+     <div class="row" style="margin-top:12px"><button onclick="woForm()">+ Work Order</button><button class="ghost" onclick="show('wo')">Job & rotasi</button></div>
+     <div class="muted" style="margin-top:8px">Susunan tim & pemindahan instrumen: Portal › Tim & Instrumen.</div></div>
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+};
+VIEWS.wo = async () => {
+  if (needNet()) return; await loadUsers();
+  const [wos, as] = await Promise.all([q(sb.from('v_work_orders').select('*').in('status',['baru','diproses']).order('created_at',{ascending:false})),
+    q(sb.from('assignments').select('*, projects(code)').in('status',['planned','in_progress','returned','submitted']).order('due_date'))]);
+  F.shWos = wos; F.shJobs = as;
+  $('#app').innerHTML = `<div class="row" style="margin-bottom:12px"><button class="y" onclick="woForm()">+ WORK ORDER</button></div>
+   <div class="row" style="margin-bottom:12px"><button class="ghost" onclick="jobForm(null,'lapangan')">+ Job lapangan</button><button class="ghost" onclick="jobForm(null,'studio')">+ Job studio</button></div>
+   <div class="card soft"><h2>Work Order aktif (${wos.length})</h2></div>
+   ${wos.map(w=>`<div class="card as p${w.priority}"><span class="tag code">${esc(w.code)}</span><span class="tag ${w.status==='baru'?'warn':''}">${w.status==='baru'?'Baru':'Diproses'}</span><span class="tag">${esc(w.region_code)}</span>
+     <div style="font-weight:600;margin-top:6px">${esc(w.title)}</div><div class="muted">${esc([w.requesting_division,w.requester_name].filter(Boolean).join(' · ')||w.source)} · ${w.jobs} job${w.pic_names?' · '+esc(w.pic_names):''}</div>
+     <button style="margin-top:8px" onclick="jobForm('${w.id}')">Buat job ${studioType(w.job_type)?'studio':'lapangan'} dari WO</button></div>`).join('')||'<div class="muted card">Tidak ada WO aktif.</div>'}
+   <div class="card soft"><h2>Job aktif (${as.length})</h2></div>
+   ${as.map(a=>`<div class="card"><span class="tag code">${esc(a.projects?.code)}</span><span class="tag ${a.category==='studio'?'warn':''}">${a.category==='studio'?'Studio':'Lapangan'}</span>${a.accepted_at?'<span class="tag ok">Diterima</span>':'<span class="tag warn">Belum diterima</span>'}${a.job_approval==='pending'?'<span class="tag warn">Usulan</span>':''}
+     <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">PIC ${esc(F.users?.[a.assigned_to]||'')}${(a.team_member_ids||[]).length?' + '+a.team_member_ids.map(x=>esc(F.users?.[x]||'')).join(', '):''} · tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
+     <button class="ghost" style="margin-top:8px" onclick="rotForm('${a.id}')">Rotasi tim</button></div>`).join('')}`;
+};
+async function loadUsers(){ if (F.userList && F.projects) return F.userList;
+  F.userList = await q(sb.from('profiles').select('id,full_name,role,region_id,active').eq('active',true).order('full_name'));
+  F.users = Object.fromEntries(F.userList.map(u=>[u.id,u.full_name])); F.regions = await q(sb.from('regions').select('id,code,name').order('id'));
+  F.projects = await q(sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code')); return F.userList; }
+const catRoles = cat => cat === 'studio' ? ['data_processor'] : ['surveyor','asisten_surveyor'];
+const fieldOpts = (sel, cat = 'lapangan') => F.userList.filter(u=>catRoles(cat).includes(u.role)).map(u=>`<option value="${u.id}" ${u.id===sel?'selected':''}>${esc(u.full_name)} · ${esc(F.regions.find(r=>r.id===u.region_id)?.code||'')}</option>`).join('');
+const teamChecks = (name, sel=[], cat = 'lapangan') => F.userList.filter(u=>catRoles(cat).includes(u.role)).map(u=>`<label class="eq"><input type="checkbox" name="${name}" value="${u.id}" ${sel.includes(u.id)?'checked':''}><span>${esc(u.full_name)} · ${ROLE_L[u.role]} · ${esc(F.regions.find(r=>r.id===u.region_id)?.code||'')}</span></label>`).join('');
+window.woForm = async () => {
+  if (needNet()) return; await loadUsers();
+  $('#app').innerHTML = `<div class="card"><h2>Work Order baru</h2><form id="wf">
+    <label>Sumber</label><select id="w_s"><option value="masterplanning">Divisi Masterplanning</option><option value="divisi_lain">Divisi lain</option><option value="internal">Internal tim survey</option></select>
+    <div class="row"><div><label>Divisi peminta</label><input id="w_dv"></div><div><label>Nama peminta</label><input id="w_rq"></div></div>
+    <label>No. memo / email</label><input id="w_ref">
+    <label>Judul pekerjaan *</label><input id="w_t" required>
+    <label>Uraian</label><textarea id="w_d" rows="2"></textarea>
+    <div class="row"><div><label>Jenis</label><select id="w_k">${JOB_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div><label>Tim</label><select id="w_r">${F.regions.map(r=>`<option value="${r.id}" ${r.id===F.me.region_id?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
+    <div class="row"><div><label>Prioritas</label><select id="w_p"><option value="1">Tinggi</option><option value="2" selected>Sedang</option><option value="3">Rendah</option></select></div><div><label>Tenggat</label><input type="date" id="w_due"></div></div>
+    <div style="margin-top:14px"><button type="submit" class="y">SIMPAN WORK ORDER</button></div><div style="margin-top:8px"><button type="button" class="ghost" onclick="show('wo')">Batal</button></div></form></div>`;
+  $('#wf').onsubmit = async e => { e.preventDefault();
+    const {error} = await sb.from('work_orders').insert({source:$('#w_s').value, requesting_division:$('#w_dv').value||null, requester_name:$('#w_rq').value||null, reference_no:$('#w_ref').value||null,
+      title:$('#w_t').value.trim(), description:$('#w_d').value||null, job_type:$('#w_k').value, region_id:+$('#w_r').value, priority:+$('#w_p').value, due_date:$('#w_due').value||null});
+    if (error) return toast(error.message, true); toast('Work Order tersimpan'); show('wo'); };
+};
+window.jobForm = async (woId, catIn) => {
+  if (needNet()) return; await loadUsers();
+  const w = (F.shWos||[]).find(x=>x.id===woId) || {};
+  const cat = catIn || (studioType(w.job_type) ? 'studio' : 'lapangan');
+  const reg = w.region_id || F.me.region_id, rutin = F.projects.find(p=>p.code===`${F.regions.find(r=>r.id===reg)?.code}-RUTIN`);
+  $('#app').innerHTML = `<div class="card"><h2>${w.code?'Job '+cat+' dari '+esc(w.code):'Job '+cat+' baru'}</h2><form id="jbf">
+    <label>Proyek *</label>${pickNew('b_p', F.projects.map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]), 'Proyek baru', {selected:w.project_id||rutin?.id,
+      box:`<div class="row"><div><label>Kode proyek *</label><input id="b_pc" placeholder="${esc(F.regions.find(r=>r.id===reg)?.code||'KWC')}-2026-0xx"></div><div><label>Tim</label><select id="b_pr">${F.regions.map(r=>`<option value="${r.id}" ${r.id===reg?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
+        <label>Nama proyek *</label><input id="b_pn" value="${esc(w.title||'')}">`})}
+    <label>Judul job *</label><input id="b_t" required value="${esc(w.title||'')}">
+    <label>Jenis</label><select id="b_k">${(cat==='studio'?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}" ${k===w.job_type?'selected':''}>${l}</option>`).join('')}</select>
+    <label>${cat==='studio'?'PIC Data Processing':'PIC Surveyor'} *</label><select id="b_pic" required>${fieldOpts(null, cat)}</select>
+    <label>${cat==='studio'?'Data Processing lain (opsional)':'Asisten / anggota tim'}</label>${teamChecks('b_team', [], cat)}
+    <div class="row"><div><label>Mulai</label><input type="date" id="b_wd" value="${today()}"></div><div><label>Tenggat *</label><input type="date" id="b_dd" required value="${w.due_date||today()}"></div></div>
+    ${cat==='studio'?'':'<label>Target titik</label><input type="number" id="b_tp" min="0">'}
+    <label>Instruksi</label><textarea id="b_d" rows="2">${esc(w.description||'')}</textarea>
+    <div style="margin-top:14px"><button type="submit" class="y">TERBITKAN JOB</button></div><div style="margin-top:8px"><button type="button" class="ghost" onclick="show('wo')">Batal</button></div></form></div>`;
+  $('#jbf').onsubmit = async e => { e.preventDefault(); const pic = $('#b_pic').value;
+    let pid = val('b_p');
+    if (isNewPick('b_p')) {
+      const code = ($('#b_pc').value||'').trim().toUpperCase(), name = ($('#b_pn').value||'').trim(), rid = +$('#b_pr').value;
+      if (!code || !name) return toast('Isi kode & nama proyek baru', true);
+      const epsg = {GMTD:32750}[F.regions.find(r=>r.id===rid)?.code] || 32748;
+      pid = uuid();
+      const {error:pe} = await sb.from('projects').insert({id:pid, code, name, region_id:rid, status:'active', utm_epsg:epsg, crs_horizontal:`SRGI2013 / UTM ${epsg-32700}S`, start_date:today()});
+      if (pe) return toast(pe.message, true); F.projects = null; F.userList = null;
+    }
+    const {error} = await sb.from('assignments').insert({id:uuid(), project_id:pid, title:$('#b_t').value.trim(), job_type:$('#b_k').value, assigned_to:pic,
+      team_member_ids:picked('b_team').filter(x=>x!==pic), work_date:$('#b_wd').value, due_date:$('#b_dd').value, target_points:+($('#b_tp')?.value||0)||null, category:cat,
+      description:$('#b_d').value||null, work_order_id:w.id||null, priority:w.priority||2});
+    if (error) return toast(error.message, true); toast('Job diterbitkan — muncul di HP PIC & tim'); show('wo'); };
+};
+window.rotForm = async id => {
+  await loadUsers(); const a = (F.shJobs||[]).find(x=>x.id===id);
+  $('#app').innerHTML = `<div class="card"><h2>Rotasi tim</h2><div class="muted">${esc(a.title)} — saat ini PIC ${esc(F.users[a.assigned_to]||'')}</div>
+    <label>PIC baru *</label><select id="rt_p">${fieldOpts(a.assigned_to, a.category)}</select>
+    <label>Anggota tim</label>${teamChecks('rt_team', a.team_member_ids||[], a.category)}
+    <label>Alasan rotasi *</label><textarea id="rt_r" rows="2"></textarea>
+    <div style="margin-top:14px"><button class="y" id="rt_go">ROTASI</button></div><div style="margin-top:8px"><button class="ghost" onclick="show('wo')">Batal</button></div></div>`;
+  $('#rt_go').onclick = async () => { const {error} = await sb.rpc('rotate_assignment', {p_assignment:id, p_new_pic:$('#rt_p').value, p_team:picked('rt_team'), p_reason:$('#rt_r').value.trim()});
+    if (error) return toast(error.message, true); toast('Tim dirotasi'); show('wo'); };
+};
+VIEWS.approve = async () => {
+  if (needNet()) return; await loadUsers();
+  const [jp, fr, pr, dd, cr, other] = await Promise.all([
+    q(sb.from('assignments').select('id,title,proposal_note,assigned_to,created_at,job_type,projects(code)').eq('job_approval','pending')),
+    q(sb.from('field_reports').select('id,report_date,activities,points_collected,user_id,obstacles,equipment_issues,assignments(title),field_photos(id)').eq('status','submitted').order('created_at')),
+    q(sb.from('processing_reports').select('*').eq('status','submitted').order('submitted_at')),
+    q(sb.from('dp_daily_reports').select('*').eq('status','submitted').order('report_date')),
+    q(sb.from('change_requests').select('*').eq('status','pending').order('requested_at')),
+    q(sb.from('v_review_queue').select('entity_type').in('entity_type',['survey_file']))]);
+  const done = await q(sb.from('assignments').select('id,title,assigned_to,submitted_at,submit_note,projects(code)').eq('status','submitted').order('submitted_at'));
+  const btn = (e, id) => `<div class="row" style="margin-top:8px"><button class="g" onclick="dec('${e}','${id}','approved')">SETUJUI</button><button class="r" onclick="dec('${e}','${id}','returned')">${e==='job_proposal'||e==='change_request'?'TOLAK':'KEMBALIKAN'}</button></div>`;
+  const sec = (t, n) => `<div class="card soft"><h2>${t} (${n})</h2></div>`;
+  $('#app').innerHTML =
+    sec(ENT.job_proposal, jp.length) + jp.map(a=>`<div class="card"><span class="tag code">${esc(a.projects?.code)}</span><div style="font-weight:600">${esc(a.title)}</div>
+      <div class="muted">${esc(F.users[a.assigned_to]||'')} · ${esc(jt(a.job_type))} · ${fmtDT(a.created_at)}</div><div>Dasar: ${esc(a.proposal_note||'')}</div>${btn('job_proposal',a.id)}</div>`).join('')
+  + sec('Job diajukan selesai', done.length) + done.map(a=>`<div class="card"><span class="tag code">${esc(a.projects?.code)}</span><div style="font-weight:600">${esc(a.title)}</div>
+      <div class="muted">${esc(F.users[a.assigned_to]||'')} · ${a.submitted_at?fmtDT(a.submitted_at):''}</div>${a.submit_note?`<div>${esc(a.submit_note)}</div>`:''}${btn('assignment',a.id)}</div>`).join('')
+  + sec(ENT.field_report, fr.length) + fr.map(r=>`<div class="card"><div style="font-weight:600">${esc(F.users[r.user_id]||'')} — ${esc(r.assignments?.title)}</div>
+      <div class="muted">${new Date(r.report_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · ${r.points_collected} titik · ${(r.field_photos||[]).length} foto</div><div>${esc(r.activities)}</div>
+      ${r.obstacles?`<div style="color:var(--warn)">Kendala: ${esc(r.obstacles)}</div>`:''}${(r.equipment_issues||[]).length?`<div style="color:var(--crit);font-weight:600">${esc(r.equipment_issues.join('; '))}</div>`:''}${btn('field_report',r.id)}</div>`).join('')
+  + sec(ENT.processing_report, pr.length) + pr.map(r=>`<div class="card"><div style="font-weight:600">${esc(F.users[r.submitted_by]||'')}</div><div class="muted">${fmtDT(r.submitted_at)} · ${r.points_processed} titik · QA/QC ${esc(r.qaqc_result||'—')}</div>
+      <div>${esc(r.summary)}</div>${r.issues?`<div style="color:var(--warn)">${esc(r.issues)}</div>`:''}${btn('processing_report',r.id)}</div>`).join('')
+  + sec(ENT.dp_daily_report, dd.length) + dd.map(r=>`<div class="card"><div style="font-weight:600">${esc(F.users[r.user_id]||'')} · ${new Date(r.report_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
+      <div>${esc(r.activities)}</div><div class="muted">${r.files_processed} berkas · ${r.points_processed} titik · ${r.work_hours??'—'} jam</div>${btn('dp_daily_report',r.id)}</div>`).join('')
+  + sec(ENT.change_request, cr.length) + cr.map(r=>`<div class="card"><div style="font-weight:600">${esc(F.users[r.requested_by]||'')} — ${esc(r.target_table)} <span class="mono">${esc(r.label||'')}</span></div>
+      ${Object.keys(r.payload).map(k=>`<div style="font-size:14px"><b>${esc(k)}</b>: ${r.action==='update'?esc(r.before?.[k]??'kosong')+' → ':''}<span style="color:var(--good);font-weight:600">${esc(r.payload[k]??'kosong')}</span></div>`).join('')}
+      <div class="muted">Alasan: ${esc(r.reason)}</div>${r.requested_by===F.me.id?'':btn('change_request',r.id)}</div>`).join('')
+  + (other.length ? `<div class="card soft muted">${other.length} berkas menunggu validasi — tinjau di Portal (perlu melihat QA/QC & peta).</div>` : '');
+};
+window.dec = (e, id, d) => {
+  if (d === 'approved') return doDec(e, id, d, null);
+  $('#app').insertAdjacentHTML('afterbegin', `<div class="card badc" id="decbox"><h2>${d==='returned'&&['job_proposal','change_request'].includes(e)?'Alasan penolakan':'Alasan pengembalian'} *</h2>
+    <textarea id="dec_n" rows="3"></textarea><div class="row" style="margin-top:8px"><button class="r" id="dec_go">KIRIM</button><button class="ghost" onclick="$('#decbox').remove()">Batal</button></div></div>`);
+  window.scrollTo(0,0); $('#dec_go').onclick = () => { const n = $('#dec_n').value.trim(); if (!n) return toast('Alasan wajib diisi', true); doDec(e, id, d, n); };
+};
+async function doDec(e, id, d, note){ const {error} = await sb.rpc('decide', {p_entity:e, p_id:id, p_decision:d, p_note:note});
+  if (error) return toast(error.message, true); toast(d==='approved'?'Disetujui':'Dikembalikan dengan catatan'); show('approve'); }
+VIEWS.team = async () => {
+  if (needNet()) return;
+  const bulan = today().slice(0,7) + '-01';
+  const [fs, kp] = await Promise.all([q(sb.from('v_field_status').select('*').order('region_id')), q(sb.from('v_kpi_person_month').select('full_name,role,region_id,skor').eq('bulan', bulan))]);
+  const sk = Object.fromEntries(kp.map(k=>[k.full_name, k.skor]));
+  $('#app').innerHTML = `<div class="card soft"><h2>Tim hari ini</h2><div class="muted">${fs.filter(x=>x.in_field).length} di lapangan · skor = KPI bulan ini</div></div>` + fs.map(p=>`<div class="card">
+    <span class="tag ${p.in_field?'ok':''}">${p.in_field?'Di lapangan':'Tidak di lapangan'}</span><span class="tag">${esc(p.region_name||'')}</span>
+    <div style="font-weight:600;margin-top:6px">${esc(p.full_name)} <span class="muted">· ${ROLE_L[p.role]||p.role}</span></div>
+    <div class="muted">${p.last_at?'Terakhir '+fmtDT(p.last_at):'Belum ada posisi'} · ${p.reports_today} laporan hari ini${sk[p.full_name]!=null?` · skor <b>${Number(sk[p.full_name]).toLocaleString('id-ID')}</b>`:''}</div>
+    ${p.active_assignments?`<div style="font-size:14px">${esc(p.active_assignments)}</div>`:''}
+    ${p.lat?`<a href="https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}" target="_blank">Lihat posisi</a>`:''}</div>`).join('');
+};
+
+// ----------------------------- PIMPINAN -----------------------------
+VIEWS.leadhome = async () => {
+  if (needNet()) return;
+  const [pl, al] = await Promise.all([q(sb.from('v_workflow_pipeline').select('*').order('region_id')), q(sb.from('alerts').select('severity,title').neq('status','resolved').order('created_at',{ascending:false}).limit(5))]);
+  $('#app').innerHTML = pl.map(r=>`<div class="card"><h2>Tim ${esc(r.region_code)}</h2><div class="kvs">${kv(r.wo_baru+r.wo_diproses,'Work Order aktif')}${kv(r.job_aktif,'Job aktif')}
+     ${kv(r.st_menunggu+r.st_diolah,'Data di Data Processing')}${kv(r.job_usulan+r.lapangan_review+r.olah_review+r.harian_dp_review+r.perubahan_menunggu,'Menunggu Section Head', 'warn')}${kv(r.validasi_menunggu,'Validasi data')}</div></div>`).join('')
+   + `<div class="card"><h2>Alert terbaru</h2>${al.map(a=>`<div class="li"><span class="tag ${a.severity==='critical'?'bad':'warn'}">${a.severity}</span>${esc(a.title)}</div>`).join('')||'<div class="muted">Tidak ada alert terbuka.</div>'}
+     <div class="muted" style="margin-top:8px">Analisis lengkap & approval engineering ada di Command Center (laptop).</div></div>
+   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+};
+
+// =====================================================================
+// SINKRONISASI (hanya data milik akun yang sedang masuk)
+// =====================================================================
+async function myOutbox(){ return (await DB.all('outbox')).filter(i => !i.owner || i.owner === F.me?.id); }
+async function updateQ(){ if(!DB.db) return 0; const n = (await myOutbox()).length; const el = $('#qn'); if (el) el.textContent = n?`(${n})`:''; return n; }
+async function up(bucket, path, blob, opts){ const r = await sb.storage.from(bucket).upload(path, blob, {upsert:false, ...(opts||{})});
+  if(r.error && !/exists|Duplicate/i.test(r.error.message)) throw r.error; }
+async function sync(){
+  if(F.syncing || !navigator.onLine || !DB.db || !F.me) return; F.syncing = true;
+  let ok=0, fail=0;
+  try{
+    const {data:{session}} = await sb.auth.getSession(); if(!session){ F.syncing=false; return; }
+    const items = (await myOutbox()).sort((a,b)=>a.created-b.created);
+    for(const it of items){
+      try{
+        if(it.type==='checkin'){
+          const {error} = await sb.from('field_checkins').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
+        } else if(it.type==='job'){
+          const j = it.job; const {error} = await sb.rpc('propose_job', {p_id:j.id, p_project:j.project_id, p_title:j.title, p_description:j.description, p_job_type:j.job_type,
+            p_work_date:j.work_date, p_due_date:j.due_date, p_team:j.team, p_target_points:j.target_points, p_work_order:j.work_order_id, p_reason:j.reason, p_location:j.location||null}); if(error) throw error;
+        } else if(it.type==='submitjob'){
+          const {error} = await sb.rpc('submit_job', {p_assignment:it.assignment_id, p_note:it.note}); if(error) throw error;
+        } else if(it.type==='accept'){
+          const {error} = await sb.rpc('accept_job', {p_assignment:it.assignment_id}); if(error) throw error;
+        } else if(it.type==='report'){
+          const {error} = await sb.from('field_reports').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
+          const {data:rep, error:e2} = await sb.from('field_reports').select('id').eq('client_id', it.row.client_id).single(); if(e2) throw e2;
+          for(const p of it.photos){
+            const path = `${it.project_id}/${it.row.client_id}/${p.id}.jpg`;
+            await up('field-photos', path, p.blob, {contentType:'image/jpeg'});
+            const {error:e3} = await sb.from('field_photos').upsert({client_id:p.id, report_id:rep.id, storage_path:path, taken_at:p.taken_at, geom:p.geom},{onConflict:'client_id', ignoreDuplicates:true});
+            if(e3) throw e3;
+          }
+        } else if(it.type==='handover'){
+          const base = `${it.project_id}/handover/${it.id}`;
+          const photo_paths = [];
+          for(const p of it.photos||[]){ const path = `${base}/${p.id}.jpg`; await up('field-photos', path, p.blob, {contentType:'image/jpeg'}); photo_paths.push(path); }
+          const files = [];
+          for(const f of it.files||[]){ const path = `${base}/${safeName(f.name)}`; await up('raw-survey', path, f.blob); files.push([f, path]); }
+          const {error} = await sb.from('data_handovers').upsert({id:it.id, client_id:it.id, assignment_id:it.assignment_id, from_user:F.me.id, kind:it.meta.kind,
+            survey_date:it.meta.survey_date, points_count:it.meta.points_count, note:it.meta.note, photo_paths},{onConflict:'client_id', ignoreDuplicates:true});
+          if(error) throw error;
+          for(const [f, path] of files){
+            const {data:ex} = await sb.from('survey_files').select('id').eq('storage_path', path).maybeSingle();
+            if(ex) continue;
+            const fmt = fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
+            const {error:e4} = await sb.from('survey_files').insert({project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
+              storage_path:path, size_bytes:f.size, stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':null, column_order:qf?'QField GPKG':null,
+              metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id}});
+            if(e4) throw e4;
+          }
+        } else if(it.type==='dpdaily'){
+          const {error} = await sb.from('dp_daily_reports').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
+        }
+        await DB.del('outbox', it.id); ok++;
+      }catch(err){ fail++; it.error = err.message; it.tries = (it.tries||0)+1; await DB.put('outbox', it); console.warn(err); }
+    }
+  } finally { F.syncing = false; }
+  await updateQ();
+  if(ok) { toast(`${ok} data terkirim ke server`); refreshData(); }
+  if(fail) toast(`${fail} data gagal dikirim — dicoba lagi otomatis`, true);
+  if(F.tab==='outbox') VIEWS.outbox();
+}
+const OUTL = {submitjob:'Ajukan job selesai', report:'Laporan harian', qfield:'Hasil QField', handover:'Serah terima data', job:'Job baru (usulan)', accept:'Terima job', dpdaily:'Laporan harian DP'};
+VIEWS.outbox = async () => {
+  const q = (await myOutbox()).sort((a,b)=>a.created-b.created);
+  $('#app').innerHTML = `<div class="card"><h2>Antrean sinkron</h2><div class="muted">${q.length?`${q.length} data tersimpan di HP menunggu dikirim.`:'Semua data sudah terkirim.'}</div>
+    <div style="margin-top:10px"><button onclick="sync()" ${navigator.onLine?'':'disabled'}>Kirim sekarang</button></div></div>
+    ${q.map(it=>`<div class="card soft"><b>${it.type==='checkin'?({check_in:'Check-in',check_out:'Check-out',position:'Posisi'})[it.row.kind]:(OUTL[it.type]||it.type)+(it.title?' — '+esc(it.title):'')}</b>
+      <div class="muted">${fmtDT(it.created)}${it.photos?.length?` · ${it.photos.length} foto`:''}${it.files?.length?` · ${it.files.length} berkas`:''}</div>${it.error?`<div style="color:var(--crit);font-size:12.5px">Percobaan ${it.tries}: ${esc(it.error)}</div>`:''}</div>`).join('')}`;
+};
+
+// ---------- status jaringan ----------
+function net(){ const on = navigator.onLine; $('#net').textContent = on?'ONLINE':'OFFLINE'; $('#net').classList.toggle('off',!on); if(on) sync(); }
+window.addEventListener('online', net); window.addEventListener('offline', net);
+setInterval(()=>{ if(navigator.onLine) sync(); }, 60000);
+setInterval(()=>{ if(navigator.onLine && F.me) refreshData(); }, 300000);
+net();
+if('serviceWorker' in navigator && location.protocol==='https:' && location.hostname!=='localhost') navigator.serviceWorker.register('sw.js');
+start();
+</script>
+</body>
+</html>

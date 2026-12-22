@@ -1,0 +1,187 @@
+[
+ {
+  "uji": "Ingest XLSX: 1681 titik",
+  "lulus": true,
+  "rincian": "Selesai"
+ },
+ {
+  "uji": "Pekerjaan terrain selesai",
+  "lulus": true,
+  "rincian": "Selesai"
+ },
+ {
+  "uji": "Luas 2D = 160.000 m² (eksak)",
+  "lulus": true,
+  "rincian": "160000.0000"
+ },
+ {
+  "uji": "Luas 3D ≈ 160.000·√(1+0,05²)",
+  "lulus": true,
+  "rincian": "160217.33 vs 160199.88"
+ },
+ {
+  "uji": "Kelas lereng: ≥ 99 % 'Landai 2–8%'",
+  "lulus": true,
+  "rincian": "99.781%"
+ },
+ {
+  "uji": "Aspek: ≥ 99 % menghadap Barat",
+  "lulus": true,
+  "rincian": "99.812%"
+ },
+ {
+  "uji": "39 level kontur (30,5 … 49,5)",
+  "lulus": true,
+  "rincian": "39"
+ },
+ {
+  "uji": "Kontur di luar pengaruh spike: tepat 1 garis lurus 400 m per level",
+  "lulus": true,
+  "rincian": "32 garis, rata 400.0000 m"
+ },
+ {
+  "uji": "Spike +3 m terdeteksi pada titik P841",
+  "lulus": true,
+  "rincian": "[('P841', 3.0)]"
+ },
+ {
+  "uji": "Breakline E0+105 utuh sebagai rangkaian sisi TIN",
+  "lulus": true,
+  "rincian": "2 simpul di garis"
+ },
+ {
+  "uji": "LandXML terbaca ulang (simpul & segitiga sama)",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Ingest CSV",
+  "lulus": true,
+  "rincian": "Selesai"
+ },
+ {
+  "uji": "Surface tanpa spike: 0 anomali",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Volume EKSAK TIN vs bidang: galian 400.000 m³",
+  "lulus": true,
+  "rincian": "400,000.0000"
+ },
+ {
+  "uji": "Volume EKSAK TIN vs bidang: timbunan 400.000 m³",
+  "lulus": true,
+  "rincian": "400,000.0000"
+ },
+ {
+  "uji": "Volume GRID 0,5 m selisih < 0,1 % dari eksak",
+  "lulus": true,
+  "rincian": "galian 400,000.00, timbunan 400,000.00"
+ },
+ {
+  "uji": "Impor Civil 3D FG + volume TIN→TIN: galian ≈ 400.000",
+  "lulus": true,
+  "rincian": "400,000.00"
+ },
+ {
+  "uji": "Impor Civil 3D FG + volume TIN→TIN: timbunan ≈ 400.000",
+  "lulus": true,
+  "rincian": "400,000.00"
+ },
+ {
+  "uji": "Validasi impor: CRS cocok",
+  "lulus": true,
+  "rincian": "[{\"cek\": \"CRS\", \"hasil\": \"OK\", \"rincian\": \"EPSG proyek 32748\"}, {\"cek\": \"Di dalam batas proyek (+toleransi)\", \"hasil\": \"OK\", \"rincian\": \"100.0% simpul\"}, {\"cek\": \"Beda tinggi terhadap EG\", \"hasil\": \"OK\", \"rincian\": \"rata +0.00 m, maks |\\u0394z| 10.00 m\"}]"
+ },
+ {
+  "uji": "Paket Civil 3D berisi CSV, LandXML, DXF, BACA_SAYA",
+  "lulus": true,
+  "rincian": "BACA_SAYA.txt, titik_PNEZD.csv, EG_Bersih.xml, kontur_batas.dxf"
+ },
+ {
+  "uji": "Deliverable otomatis berstatus 'sent_to_civil3d'",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Ingest DXF: 5 titik POINT",
+  "lulus": true,
+  "rincian": "Selesai"
+ },
+ {
+  "uji": "Ingest LAS: hanya ground (kelas 2), ditipiskan 5 m",
+  "lulus": true,
+  "rincian": "400 titik, deviasi maks 0.0005 m"
+ },
+ {
+  "uji": "Impor layer GeoJSON: 3 fitur",
+  "lulus": true,
+  "rincian": "Selesai"
+ },
+ {
+  "uji": "Overlay tata guna: Residensial 80.000, Komersial 40.000, RTH 10.000 m²",
+  "lulus": true,
+  "rincian": "{\"Residensial\": 80000.0, \"Komersial\": 40000.0, \"RTH\": 10000.0}"
+ },
+ {
+  "uji": "Perbandingan batas: irisan 80.000, hanya ukur 80.000, IoU 50 %",
+  "lulus": true,
+  "rincian": "{\"run_id\": \"835aafb3-5789-4331-a35b-05c5030f09f3\", \"iou_pct\": 50.0, \"luas_ukur_m2\": 160000.0, \"hanya_ukur_m2\": 80000.0, \"deviasi_maks_m\": 200.0, \"luas_irisan_m2\": 80000.0, \"keliling_ukur_m\": 1600.0, \"selisih_luas_m2\": 80000.0, \"selisih_luas_pct\": 100.0, \"luas_referensi_m2\": 80000.0, \"hanya_referensi_m2\": 0.0, \"keliling_referensi_m\": 1200.0}"
+ },
+ {
+  "uji": "Buffer 10 m berjalan",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Masterplan: 3 fitur, Taman 'melewati batas proyek'",
+  "lulus": true,
+  "rincian": "{\"sesuai\": 2, \"melewati batas proyek\": 1}"
+ },
+ {
+  "uji": "Ukur luas UTM 10.000 m² & keliling 400 m",
+  "lulus": true,
+  "rincian": "{\"epsg\": 32748, \"tipe\": \"POLYGON\", \"run_id\": \"4dc380b1-ddb8-440b-a013-ef468ef6283b\", \"luas_ha\": 1.0, \"luas_m2\": 10000.0,"
+ },
+ {
+  "uji": "Intersect layer berjalan",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Ingest lat/lon (EPSG:4326) → UTM 48S akurat < 1 mm",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Koreksi geoid H = h − N (N=26,5)",
+  "lulus": true,
+  "rincian": "[33.5, 34.5, 35.5, 36.5, 37.5]"
+ },
+ {
+  "uji": "Surface DITOLAK divalidasi sebelum sumber VALIDATED",
+  "lulus": true,
+  "rincian": "Produk turunan hanya dapat divalidasi bila semua data sumbernya sudah VALIDATED."
+ },
+ {
+  "uji": "Surface dari sumber VALIDATED dapat divalidasi; tahap surface ikut berubah",
+  "lulus": true,
+  "rincian": ""
+ },
+ {
+  "uji": "Command Center: DTM siap terdeteksi otomatis",
+  "lulus": true,
+  "rincian": "{\"dtm_ready\": true, \"surfaces_total\": 4, \"surfaces_validated\": 1}"
+ },
+ {
+  "uji": "Job tanpa parameter wajib gagal dengan pesan jelas",
+  "lulus": true,
+  "rincian": "Isi compare_surface_id atau design_elevation"
+ },
+ {
+  "uji": "Alert A10 (pengolahan gagal) muncul di Command Center",
+  "lulus": true,
+  "rincian": ""
+ }
+]

@@ -1,0 +1,439 @@
+# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.2
+
+Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
+
+| Aplikasi | Fungsi | Pengguna utama | Bentuk |
+|---|---|---|---|
+| **Geospatial Portal** | Operasional & pengelolaan data, pengolahan, terrain, analisis spasial, Civil 3D | Data Processing, Section Head, Head | Web |
+| **Geospatial Command Center** | Monitoring, alert & eskalasi, decision support | Section Head, Head, Executive | Web (satu aplikasi dengan Portal) |
+| **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
+
+Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v0.4.2:**
+- **Job Lapangan vs Job Studio.** Job lapangan (topografi, batas, stake out, as-built, BM, drone, volume) untuk PIC Surveyor & Asisten; job studio (olah data, gambar/drafting, laporan/BA, update database, peta & layout, analisis) untuk Data Processing. Menu berbeda: PIC melihat **Job Lapangan**, Data Processing melihat **Job Studio** (Portal & Android); Section Head melihat keduanya. Database menolak job lapangan untuk Data Processing dan sebaliknya; rotasi mengikuti kategori.
+- Data Processing berperan seperti PIC untuk job studio: menerima WO, mengusulkan job studio bila belum diberi, melapor progres lewat laporan harian, dan mengajukan job selesai (syaratnya: job disebut di laporan harian, tanpa serah terima data).
+- **KPI hanya untuk penilai** (Section Head, Head, Executive, admin). PIC, Asisten dan Data Processing tidak melihat KPI apa pun — ditutup di database.
+- **Cuti & Ketidakhadiran** (Portal › Tata kelola): Section Head mencatat cuti, sakit, izin, pelatihan, dinas luar. Hari tersebut tidak dihitung di KPI, tidak memicu alert "belum lapor", dan ditandai saat memilih PIC job serta di Tim & Instrumen.
+- KPI Data Processing kini juga memuat job studio tepat waktu dan waktu terima WO studio.
+
+**Baru di v0.4.1:**
+- **Tim & Instrumen** (Portal › Tata kelola): Section Head mengubah peran, regional dan status akun anggota tim, serta memindahkan instrumen antar tim/pemegang dengan keterangan berita acara. Semua perubahan tercatat; data personel di Register mengikuti akun.
+- **"Mulai baru" di setiap pilihan Android**: job (check-in, kirim data) → mulai job baru; proyek → lokasi/proyek belum terdaftar; alat → alat tidak ada di daftar; anggota → belum punya akun; kendala → kendala lain; kegiatan DP → di luar job; Section Head → proyek baru saat menerbitkan job.
+- **KPI tidak dapat diakses Data Processing** (menu, beranda, Command Center, dan ditutup di database). PIC/asisten hanya melihat KPI miliknya.
+- **Tahap A review ekosistem**: PIC mengajukan job selesai → Section Head; Work Order "siap ditutup" otomatis; satu jalur masuk data lapangan (PIC/asisten hanya lewat Serah Terima; Data Processing/Section Head unggah langsung wajib alasan); tanggal kerja per regional (KWC & CKR = WIB, GMTD = WITA) di seluruh database; rekomendasi alat di Command Center membaca Register; worker cadangan tiap jam; istilah "Section Head" seragam.
+
+**Baru di v0.4.0:** alur kerja berbasis peran — Section Head, Data Processing, PIC Surveyor & Asisten — di Portal, Command Center dan aplikasi Android (modul tampil sesuai peran akun saat login). Lihat bagian *Alur kerja per peran* di bawah.
+
+**Isi v0.3.0:** Tahap 1–4 + **Register Instrumen** (personel, alat ukur, riwayat kalibrasi, lisensi software — diimpor dari dokumen register), **jalur QField–GeoPackage** dua arah, dan **tema Geodetic Datum** di ketiga aplikasi (Portal *Contour Paper*, Command Center *Datum Night*, Field App *Field Sunlight*).
+
+### Semua sistem saling terhubung (v0.3.0)
+
+| Dari → Ke | Yang mengalir | Otomatis? |
+|---|---|---|
+| Register → Field App | Hanya alat laik pakai milik tim yang bisa dipilih saat check-in & laporan | ya |
+| Field App → Command Center | Check-in GPS + alat dibawa, laporan, foto; alat tidak laik → alert **A12** | ya, realtime |
+| Portal / Field App → QField | Paket ZIP: proyek QGIS + GeoPackage (batas, area tugas, BM/CP tervalidasi, kamus kode, alat laik) | job worker |
+| QField → Field App / Portal → Database | ZIP hasil → titik RAW (tanpa duplikat), garis/area, foto, instrumen, tanggal ukur | ya (unggahan bertanda QField langsung jadi job impor) |
+| Database → QA/QC | Kalibrasi instrumen **pada tanggal ukur** (Q12), instrumen belum dipilih (Q13) | ya, setelah impor |
+| Register → Command Center | Kelaikan instrumen per tim, jatuh tempo, kedaluwarsa, dipakai hari ini | ya |
+| Kalibrasi baru → alert | Masa berlaku diperbarui → alert A08 selesai sendiri | ya |
+
+---
+
+## 1. Arsitektur
+
+```
+ HP Surveyor (APK / PWA)                Laptop kantor (browser)
+ ┌──────────────────────┐               ┌──────────────────────────────────────┐
+ │ Field Application    │               │ Portal  ⇄  Command Center            │
+ │ check-in GPS, laporan│               │ proyek · data · QA/QC · approval     │
+ │ foto, antrean offline│               │ terrain 2D/3D · analisis · Civil 3D  │
+ └─────────┬────────────┘               └──────────────────┬───────────────────┘
+           │ HTTPS                                          │ HTTPS
+ ┌─────────▼────────────────────────────────────────────────▼──────────────────┐
+ │ SUPABASE: Auth · Storage · Realtime · PostgreSQL + PostGIS                   │
+ │  RLS per peran & regional · audit trail · tahap data raw→processed→          │
+ │  validated→approved · QA/QC · alert & eskalasi (pg_cron) · analisis PostGIS  │
+ │  antrean pekerjaan (processing_jobs) ──pg_net──► memicu worker               │
+ └───────────────────────────────▲─────────────────────────────────┬────────────┘
+                                 │ hasil + berkas produk            │ repository_dispatch
+ ┌───────────────────────────────┴─────────────────────────────────▼────────────┐
+ │ LGIP WORKER (Python) — GitHub Actions gratis; kelak server kantor            │
+ │  ingest XLSX/DXF/LandXML/LAS · transformasi CRS & geoid · TIN + breakline    │
+ │  DTM · kontur · lereng · aspek · hillshade · bentuk lahan · kesesuaian       │
+ │  anomali · volume galian/timbunan · paket & impor Civil 3D · impor layer      │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Pembagian kerja yang disengaja:**
+- **Perhitungan engineering resmi** tetap di **Autodesk Civil 3D**. LGIP mengirim data siap pakai (LandXML, PNEZD, DXF), lalu menerima hasil desain untuk divisualisasikan, divalidasi, dan dimonitor.
+- **Analisis spasial ringan** (luas, perbandingan batas, overlay, buffer, irisan, masterplan) dijalankan langsung oleh PostGIS, sehingga hasilnya keluar seketika.
+- **Pengolahan berat** (TIN, raster, LAS, volume) dikerjakan worker Python, sehingga browser dan HP tetap ringan.
+
+### Isi paket
+
+```
+config.js                          ← SATU-SATUNYA file yang Anda ubah (URL & anon key)
+index.html                         ← halaman depan
+supabase/01_schema.sql             ← tabel inti, tahap data, proteksi RAW, audit
+supabase/02_security.sql           ← RLS, wewenang approval, storage
+supabase/03_engine.sql             ← pengolahan dasar, QA/QC, alert, eskalasi, Command Center
+supabase/04_stage34.sql            ← Tahap 3–4: antrean, surface, kontur, anomali, layer, analisis, alert A10–A11
+supabase/05_v030.sql               ← v0.3.0: personel, register alat & kalibrasi, lisensi, integrasi, QField, pengerasan keamanan
+supabase/07_v040.sql               ← v0.4.0: Work Order, job usulan, rotasi, serah terima data, laporan olah & harian DP, perubahan data ber-approval, KPI, alert A13–A19
+supabase/08_v041.sql               ← v0.4.1: job selesai, riwayat tim, pemindahan alat, alat belum terdaftar
+supabase/06_seed_register.sql      ← isi Register Instrumen (29 aset, 9 personel, 18 kalibrasi) dari dokumen Section Head
+docs/ANALISA_REGISTER_INSTRUMEN.md ← analisa register vs database, temuan data, rekomendasi
+worker/lgip_worker/                ← mesin pengolahan Python (core, terrain, civil3d, jobs, qfield)
+worker/lgip_worker/templates/      ← templat proyek QField per zona UTM (47N/48N/47S/48S/49S/50S)
+worker/tools/build_qfield_template.py ← pembangun templat (PyQGIS; hanya bila templat diubah)
+worker/tests/test_validation.py    ← uji validasi terhadap permukaan analitik (37 uji)
+worker/tests/test_v030.py          ← uji integrasi register + QField pulang-pergi (26 uji)
+worker/tests/hasil_*.json          ← hasil uji terakhir
+web/index.html, stage34.js, v030.js, v040.js ← Portal + Command Center
+worker/tests/test_v042.py          ← uji v0.4.2 (24 uji)
+worker/tests/test_v041.py          ← uji v0.4.1 (24 uji)
+worker/tests/test_v040.py          ← uji alur kerja per peran dengan RLS aktif (66 uji)
+field/                             ← Field Application (PWA + pembungkus Android)
+.github/workflows/                 ← build-apk.yml · deploy-pages.yml · worker.yml
+```
+
+---
+
+## 2. Pemasangan (semua lewat browser)
+
+> **Memperbarui dari v0.1/v0.2?** Jalankan ulang skrip **01 → 02 → 03 → 04 → 05 → 06 → 07 → 08** (semua aman diulang; kode regional LK/LC otomatis menjadi KWC/CKR), lalu unggah ulang seluruh berkas ke GitHub. APK dibangun ulang otomatis.
+
+### Langkah 1 — Proyek Supabase
+Buka https://supabase.com/dashboard dan buat proyek baru `LGIP` (region Singapore). Simpan **password database**, karena dipakai worker di Langkah 10.
+
+### Langkah 2 — Aktifkan extension
+Database → Extensions → **Enable**:
+- **pg_cron**: pemindaian alert tiap 15 menit.
+- **pg_net**: memicu worker seketika saat pekerjaan dibuat.
+
+### Langkah 3 — Jalankan 8 skrip SQL (urut)
+SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`.
+Pesan berawalan `NOTICE` itu normal.
+
+### Langkah 4 — Pengaturan login
+- Authentication → Sign In / Providers → matikan **Allow new users to sign up**.
+- Authentication → URL Configuration → **Site URL** = alamat GitHub Pages (Langkah 7).
+- Daftarkan anggota tim: Authentication → Users → **Add user → Create new user** (email kantor, password awal, centang *Auto Confirm User*).
+
+### Langkah 5 — Kunci API
+Project Settings → API: **Project URL**, **anon public key**, dan **service_role key**. Service role key hanya untuk GitHub Secrets di Langkah 10, jangan ditaruh di tempat lain.
+
+### Langkah 6 — Unggah kode ke GitHub
+1. Buat akun GitHub, lalu buat repository **`lgip`** (*Public*; penjelasan di bagian 6).
+2. **Add file → Upload files**, lalu seret seluruh isi paket, termasuk folder `.github` dan `worker`.
+   Bila folder `.github` tidak terunggah: **Add file → Create new file**, beri nama `.github/workflows/worker.yml` (dan dua workflow lainnya), lalu tempel isinya.
+3. Edit `config.js` → isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` → Commit.
+
+### Langkah 7 — Terbitkan web
+Settings → Pages → Source: **GitHub Actions**. Lalu Actions → *Deploy Web LGIP* → **Run workflow**.
+Alamat Portal: `https://namaakun.github.io/lgip/web/`
+
+### Langkah 8 — APK Android
+Actions → *Build APK LGIP Field* → **Run workflow**. APK muncul di halaman **Releases**.
+
+### Langkah 9 — Masuk pertama
+Buka Portal → **Jadikan saya admin pertama** → Pengguna & Peran (atur peran dan regional setiap orang).
+
+### Langkah 10 — Worker pengolahan (Tahap 3–4)
+
+**a. Secrets GitHub.** Repo → Settings → Secrets and variables → Actions → **New repository secret**:
+
+| Nama | Isi |
+|---|---|
+| `LGIP_DB_URL` | Supabase → tombol **Connect** → *Session pooler* → salin URI, ganti `[YOUR-PASSWORD]` |
+| `SUPABASE_URL` | `https://xxxx.supabase.co` |
+| `SUPABASE_SERVICE_KEY` | service_role key |
+
+Uji coba: Actions → *LGIP Worker* → **Run workflow**. Log akan berisi "Pekerjaan antre: 0".
+
+**b. Pemicu seketika (disarankan).** Tanpa langkah ini, worker tetap berjalan tiap 10 menit.
+1. GitHub → foto profil → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
+   Atur *Repository access* hanya ke repo `lgip`, dengan *Permissions → Contents: Read and write*. Salin tokennya.
+2. Supabase SQL Editor, jalankan:
+   ```sql
+   insert into lgip_private.settings values
+     ('github_repo','namaakun/lgip'), ('github_token','github_pat_XXXX')
+   on conflict (key) do update set value = excluded.value;
+   ```
+   Skema `lgip_private` tidak terbuka lewat API aplikasi, jadi token hanya bisa dibaca oleh database.
+
+**c. Grid geoid (opsional, untuk koreksi tinggi).** Portal → 04 Antrean Pemrosesan → **Unggah grid geoid** (GeoTIFF undulasi N, mis. INAGeoid2020 dari BIG).
+
+---
+
+## 3. Alur kerja
+
+```
+Lapangan          Repositori (RAW)        Pengolahan (worker)             Validasi                 Engineering
+────────          ────────────────        ───────────────────             ────────                 ───────────
+Field App    →    Unggah CSV/XLSX/   →    Baca titik · Transformasi  →    QA/QC → Section Head  →   Paket Civil 3D
+laporan+GPS       DXF/LandXML/LAS         CRS/geoid · versi processed     validasi titik            ⇣ desain di Civil 3D
+                  Layer masterplan        Bangun surface (TIN)            Section Head validasi      Impor FG → validasi
+                  (SHP/GeoJSON/KML)       → DTM, kontur, lereng, 3D       surface → Head approve    Δz & volume otomatis
+                                          Volume galian/timbunan          engineering               Command Center
+```
+
+### Tata kelola data (ditegakkan di database)
+- Data `RAW` tidak bisa diubah atau dihapus. Setiap olahan menjadi berkas baru dengan **lineage** ke sumbernya.
+- Validasi titik (processed → validated) **wajib lolos QA/QC**.
+- **Produk turunan** (surface/LandXML, DTM, kontur, hasil Civil 3D) **hanya bisa divalidasi bila semua data sumbernya sudah VALIDATED**.
+- Tahap surface mengikuti tahap berkas LandXML-nya. Approval tetap memakai alur yang sama: Section Head → Head.
+
+### Jenis pekerjaan pengolahan (Portal → 04 Antrean Pemrosesan, atau tombol di Repositori/Terrain)
+
+| Pekerjaan | Masukan | Keluaran |
+|---|---|---|
+| **Baca titik (ingest)** | XLSX/XLS, CSV/TXT, DXF (POINT + garis), LandXML (CgPoints/surface), LAS/LAZ | Titik RAW di database (LAS: kelas ground, ditipiskan titik terendah per sel); garis DXF → layer breakline |
+| **Impor layer vektor** | SHP (.zip), GeoJSON, KML, GPKG, DXF | Layer referensi + atribut (otomatis ke WGS84) |
+| **Transformasi CRS / geoid** | Berkas titik | Versi processed: EPSG sumber → EPSG proyek; H = h − N (bilinear dari grid) |
+| **Bangun surface** | Titik + breakline + batas | LandXML TIN, DTM/slope/aspect/hillshade GeoTIFF, DXF (titik, kontur, TIN 3DFACE, breakline), kontur GeoJSON, overlay peta, model 3D, statistik, anomali |
+| **Volume / perubahan** | Surface dasar + surface pembanding atau elevasi rencana | Galian/timbunan/netto, luas, histogram, raster & peta selisih, laporan JSON |
+| **Paket ke Civil 3D** | Surface | ZIP: PNEZD.csv, LandXML (CgPoints + TIN), DXF kontur & batas, BACA_SAYA; deliverable "dikirim ke Civil 3D" |
+| **Impor hasil Civil 3D** | LandXML 1.2 / DXF 3DFACE | Surface FG (segitiga asli, tanpa triangulasi ulang) + cek CRS, batas, Δz terhadap EG + volume otomatis; deliverable "kembali dari Civil 3D" |
+
+### Terrain Intelligence (06)
+- **Surface**: Delaunay terbatas (*constrained*) dengan breakline, interpolasi linear, tanpa smoothing, sama dengan prinsip TIN surface Civil 3D. Titik ber-XY ganda (≤ 1 mm) dibuang. Kode yang bukan permukaan tanah (default `PHN, TL, BGN`) dapat dikecualikan.
+- **Kontur** ditarik dari segitiga TIN (bukan raster), lalu potongannya disambung per elevasi.
+- **Luas 2D/3D, kelas lereng, dan aspek** dihitung eksak per segitiga.
+  Kelas lereng: datar 0–2 %, landai 2–8 %, agak curam 8–15 %, curam 15–25 %, sangat curam 25–40 %, terjal > 40 %.
+- **Bentuk lahan** dari *Topographic Position Index* (radius 25 m): lembah, lereng bawah, datar, lereng tengah, lereng atas, punggungan.
+- **Kesesuaian lahan** (aturan transparan, parameter per pekerjaan):
+
+  | Kelas | Syarat |
+  |---|---|
+  | S1 | lereng ≤ 8 % |
+  | S2 | lereng ≤ 15 % |
+  | S3 | lereng ≤ 25 % atau berada di lembah |
+  | N | lebih curam, atau di bawah elevasi rawan genangan |
+
+- **Anomali**:
+  - *Spike*: selisih simpul terhadap median tetangga TIN > maks(4·MAD; 1,0 m). Nomor titiknya ikut dicatat.
+  - *Segitiga curam*: lereng > 100 % di bagian dalam TIN.
+- **Peta**: overlay elevasi + hillshade, hillshade, kelas lereng, bentuk lahan, dan kesesuaian; kontur dan anomali bisa dinyalakan/dimatikan; peta selisih volume.
+- **3D**: model interaktif (putar, zoom, geser, eksagerasi vertikal).
+
+### Geospatial Analysis (07) — PostGIS, luas di zona UTM proyek
+- Luas & keliling geometri yang digambar di peta.
+- **Perbandingan batas** ukur vs referensi (sertifikat/LAC/masterplan): selisih luas, irisan, area "hanya ukur" dan "hanya referensi", IoU, deviasi maksimum (Hausdorff).
+- **Overlay tata guna/masterplan** di dalam batas proyek: luas dan persen per kelas.
+- **Buffer** (sempadan sungai, SUTET, jalan): luas terdampak dan luas bersih.
+- **Irisan** dua layer, dan **cakupan** titik survey per sel grid.
+
+Setiap hasil analisis tersimpan bersama parameter dan nama pelaksananya.
+
+### Masterplan Monitoring (09)
+Untuk setiap fitur masterplan: luas, porsi di dalam batas proyek, jumlah titik (data processed/validated), kepadatan per ha, dan status (dari kolom atribut). Temuannya berupa *sesuai*, *belum disurvey*, *kepadatan titik kurang*, atau *melewati batas proyek*.
+
+### Command Center
+Bagian Engineering Progress kini otomatis membaca:
+- surface tervalidasi (DTM siap),
+- pekerjaan yang sedang berjalan atau gagal,
+- perhitungan volume terakhir.
+
+Alert baru:
+
+| Kode | Kondisi | Eskalasi |
+|---|---|---|
+| A10 | Pekerjaan pengolahan gagal (7 hari, belum diulang) | 24 jam → Section Head → Head |
+| A11 | Surface processed dengan ≥ 10 anomali | 48 jam → Section Head |
+| A12 | Instrumen tidak laik (kalibrasi/kondisi) dipakai di lapangan (v0.3.0) | 8 jam → Section Head → Head |
+
+### Alur kerja per peran (v0.4.0)
+
+```
+Divisi Masterplanning / divisi lain
+        │ permintaan
+        ▼
+SECTION HEAD ── Work Order ──► Job (PIC + asisten) ──► rotasi tim bila perlu
+        ▲                         │ PIC menerima job (waktu terima = KPI)
+        │ approval                ▼
+        │      PIC SURVEYOR / ASISTEN: check-in GPS, laporan harian, QField
+        │      (belum ada daily job? → Job baru usulan → approval Section Head)
+        │                         │ serah terima data + dokumentasi
+        │                         ▼
+        │      DATA PROCESSING: terima / kembalikan → olah → QA/QC
+        ├──── laporan olah data, laporan harian DP
+        └──── pengajuan perubahan data (instrumen, kalibrasi, lisensi, personel, kamus kode)
+```
+
+| Peran | Portal | Aplikasi Android (tab) |
+|---|---|---|
+| **Section Head** (`team_leader`) | Beranda peran (antrean keputusan), Work Order, Job (terbitkan, rotasi, setujui usulan), Review & Approval (satu antrean), Perubahan Data, KPI + target | Beranda · WO & Job · Approval · Tim |
+| **Data Processing** | Serah Terima Data (terima/kembalikan), Laporan Olah Data, Laporan Harian DP, ajukan perubahan register/kamus (formulir meminta alasan) | Beranda · Data Masuk · Lapor Harian · Sinkron · Riwayat |
+| **PIC Surveyor / Asisten** | Job (terima, usulkan), kirim data, KPI milik sendiri | Beranda · Job · Kirim Data · Sinkron · Riwayat (+KPI) |
+| **Head / Executive** | Command Center, KPI | Ringkasan · Tim |
+
+Catatan penting:
+- **Peran ditentukan profil akun** (Portal › Pengguna & Peran), bukan dipilih di HP. Bila Section Head mengubah peran, aplikasi menyesuaikan tab pada sinkron berikutnya. Bila HP dipakai akun lain, data akun sebelumnya tidak ditampilkan dan antrean kirimnya tidak dikirim atas nama akun baru.
+- **Job usulan** bisa langsung dikerjakan & dilaporkan (offline juga); Section Head menyetujui atau menolak (ditolak → batal).
+- **Serah terima** otomatis ditujukan ke Data Processing regional proyek. Berkas ZIP/GPKG berjenis QField langsung diimpor worker.
+- **Perubahan data oleh Data Processing** (instrumen, kalibrasi, lisensi, personel, kamus kode) disimpan sebagai pengajuan sebelum→sesudah dan baru berlaku setelah disetujui Section Head; pengaju tidak dapat menyetujui sendiri. Penulisan langsung ke tabel-tabel ini kini hanya untuk Section Head/admin.
+- **Proyek `<TIM>-RUTIN`** dibuat otomatis per regional sebagai wadah job tanpa proyek/WO khusus.
+- **KPI** (menu KPI Kegiatan & Personel, ekspor CSV untuk laporan ke HRBP): dihitung dari data, bukan diisi. Lapangan: laporan harian di hari lapangan, disetujui tanpa revisi, serah terima ≤ H+1, job tepat waktu, waktu terima WO. Data Processing: laporan harian per hari kerja (sejak akun dibuat), respon terima data, waktu olah s.d. laporan, laporan olah tanpa revisi, lulus QA/QC. Section Head: waktu respon approval. Target dapat diubah Section Head.
+- **Alert baru**: A13 job usulan > 24 jam, A14 data belum diterima DP > 4 jam, A15 diterima > 2 hari belum dilaporkan, A16 DP tanpa laporan harian kemarin, A17 perubahan data > 24 jam, A18 WO > 1 hari tanpa job, A19 job belum diterima PIC > 8 jam. Semua tertutup otomatis saat kondisi selesai.
+
+### Register Instrumen (Portal › Tata kelola › Register Instrumen)
+- **Alat ukur**: ID, tim, jenis, merk/tipe, nomor seri (dan status verifikasinya), pemegang, kondisi, status pakai, kepemilikan, kalibrasi, *boleh dipakai*, dipakai hari ini, dan **temuan data**. Aksi yang tersedia: **Kalibrasi** (tanggal, lembaga, nomor sertifikat, unggah sertifikat), **Riwayat**, dan **Ubah**.
+- **Status kalibrasi dihitung otomatis**:
+
+  | Status | Syarat |
+  |---|---|
+  | Berlaku | masa berlaku > 30 hari lagi |
+  | Jatuh tempo 30 hari | masa berlaku ≤ 30 hari lagi |
+  | Kedaluwarsa | masa berlaku sudah lewat |
+  | Tidak wajib | alat tidak wajib kalibrasi |
+  | Belum ada data | wajib kalibrasi, tetapi riwayat kosong |
+
+  *Boleh dipakai* = tersedia + kondisi baik + kalibrasi tidak kedaluwarsa.
+- **Lisensi software** (Civil 3D) dan **Personel** (P01…) di tab terpisah. Personel terhubung otomatis ke akun bila emailnya sama.
+- **Ekspor CSV** dengan kolom persis seperti dokumen register.
+- Analisa lengkap register: `docs/ANALISA_REGISTER_INSTRUMEN.md`.
+
+### QField–GeoPackage (Portal › Data › 10 QField, Field App › Tugas)
+1. **Paket**: Data Processing membuat paket per proyek atau penugasan di Portal; surveyor bisa memintanya dari Field App. Isi ZIP:
+   - `lgip_lapangan.qgs`: proyek QGIS dengan formulir lengkap.
+     - Kode dipilih dari kamus; instrumen dipilih dari alat laik pakai.
+     - Metode, akurasi H/V (otomatis dari GNSS), dan waktu terisi otomatis; nomor titik berurutan.
+     - Lampiran foto.
+     - Simbologi tema Geodetic Datum, dengan basemap online Esri/OSM.
+   - `lgip_lapangan.gpkg`: layer `titik_survey`, `garis_survey`, `area_survey` (kosong, siap diisi) dan referensi hanya-baca `titik_kontrol` (BM/CP tervalidasi), `batas_proyek`, `area_penugasan`.
+2. **Lapangan**: QField › Buka proyek › **Impor proyek dari ZIP**. Bisa sepenuhnya offline.
+   Untuk tinggi ortometrik langsung dari GNSS, atur koreksi geoid di pengaturan posisi QField.
+3. **Kirim**: QField › proyek › **Kirim folder terkompresi**. Unggah ZIP itu di Field App (Tugas › *Kirim hasil QField*; tersimpan di HP bila belum ada sinyal) atau di Portal.
+4. **Impor otomatis**: unggahan bertanda QField langsung menjadi job `qfield_import`:
+   - Titik masuk sebagai RAW, dengan dedup berdasarkan uuid fitur QField.
+   - Garis dan area masuk sebagai layer spasial.
+   - Foto masuk ke storage.
+   - Instrumen dan tanggal ukur terisi di berkas.
+   - QA/QC berjalan, termasuk Q12 kalibrasi.
+
+   Paket yang diunggah ke proyek yang salah ditolak.
+
+**Mengapa GeoPackage, bukan koneksi langsung PostGIS / QFieldCloud?** Koneksi langsung butuh internet terus-menerus dan menyimpan password database di HP, sehingga melewati aturan hak akses. Sinkron offline PostGIS di QFieldCloud memerlukan paket berbayar. Jalur GeoPackage gratis, berjalan offline, dan semua data tetap masuk lewat aturan LGIP.
+
+### Tema Geodetic Datum
+- **Portal**: *Contour Paper* (terang), dengan tombol **Mode Night**. Pilihan tersimpan per browser.
+- **Command Center**: *Datum Night*.
+- **Field App**: *Field Sunlight* (kontras tinggi, tombol ≥ 54 px).
+
+Ciri bersama:
+- Aksen tunggal amber (benchmark) dan huruf IBM Plex Sans/Mono.
+- Tahap data dibedakan juga dengan bentuk: RAW kotak kosong, PROCESSED kotak isi, VALIDATED segitiga, APPROVED lingkaran.
+- Tingkat alert dibedakan juga dengan simbol: ▲ kritis, ● warning, ■ info.
+- Label CRS selalu tampil.
+
+---
+
+## 4. Validasi mesin pengolahan
+
+`worker/tests/test_validation.py` menguji worker terhadap **permukaan yang jawabannya diketahui secara eksak**, plus tata kelola. Hasil terakhir: **37/37 lulus** (`worker/tests/hasil_validasi.json`).
+
+| Uji | Hasil |
+|---|---|
+| Bidang miring 5 %, 400×400 m: luas 2D | 160.000,0000 m² (eksak) |
+| Kelas lereng / aspek | 99,8 % "Landai 2–8 %" / 99,8 % "Barat" (sisanya segitiga di sekitar spike uji) |
+| Kontur 0,5 m | 39 level; di luar pengaruh spike tepat 1 garis lurus 400,000 m per level |
+| Spike +3 m pada titik P841 | terdeteksi: P841, +3,00 m |
+| Breakline | utuh menjadi rangkaian sisi TIN |
+| Volume vs elevasi rencana 40 m (eksak per segitiga) | galian 400.000,0000 m³ · timbunan 400.000,0000 m³ |
+| Volume grid 0,5 m | 400.000,00 / 400.000,00 m³ |
+| FG impor LandXML Civil 3D → volume TIN-ke-TIN | 400.000,00 / 400.000,00 m³ |
+| Ingest XLSX, CSV, DXF, LAS (ground, ditipiskan), lat/lon → UTM | semua lulus; transformasi < 1 mm |
+| Koreksi geoid H = h − N | tepat |
+| Overlay tata guna | 80.000 / 40.000 / 10.000 m² sesuai geometri |
+| Perbandingan batas | irisan 80.000 m², IoU 50 % |
+| Tata kelola | surface ditolak sebelum sumber VALIDATED; diterima setelahnya; DTM siap terbaca di Command Center |
+| Pekerjaan gagal | pesan jelas + alert A10 |
+
+**Uji v0.4.1** (`worker/tests/test_v041.py`, **24/24 lulus**): job selesai & WO siap ditutup, PIC tidak bisa unggah tanpa serah terima, WIB/WITA dan tidak ada lagi tanggal server, KPI tertutup untuk Data Processing, perubahan tim & pemindahan alat, lokasi & alat baru dari lapangan, Command Center = Register. Uji v0.4.2 (`worker/tests/test_v042.py`, **24/24 lulus**): KPI tertutup untuk PIC, asisten & DP; job lapangan/studio & aturan PIC; job studio dari terima sampai ajukan selesai; usulan job studio; rotasi sesuai kategori; cuti oleh Section Head, KPI & alert menyesuaikan. Total seluruh uji: **177 lulus**.
+
+**Uji alur kerja per peran v0.4.0** (`worker/tests/test_v040.py`, **66/66 lulus**): setiap langkah dijalankan sebagai pengguna dengan perannya (RLS aktif) — WO & job, terima job, job usulan & approval, rotasi lintas regional, serah terima & pengembalian, laporan olah & harian DP, perubahan data (sebelum/sesudah, ditolak, kode ganda, regional lain), KPI, alert A13–A19, dan penolakan untuk peran yang tidak berwenang.
+
+**Uji integrasi v0.3.0** (`worker/tests/test_v030.py`, **26/26 lulus**):
+- Register: status kalibrasi cocok dengan dokumen, dihitung per tanggal, dan kalibrasi baru memperbarui masa berlaku.
+- Field App: alat tidak laik ditandai pada laporan, lalu alert A12 muncul.
+- QField pulang-pergi memakai mesin QGIS 3.34 sungguhan:
+  - Proyek terbuka dengan CRS benar, semua layer valid, dan formulir/daftar pilihan/nilai otomatis bekerja.
+  - Data lapangan dan foto terimpor; unggah ulang tidak menggandakan.
+  - QA/QC Q12 menggagalkan data dari alat tanpa kalibrasi.
+  - Paket yang diunggah ke proyek salah ditolak.
+
+Cara menjalankan ulang (butuh PostgreSQL + PostGIS dengan skrip 01–08; uji QField butuh `python3.12` ber-PyQGIS):
+`LGIP_DB_URL=... LGIP_STORAGE=local LGIP_LOCAL_STORAGE=./storage python worker/tests/test_validation.py`
+
+**Kesetaraan dengan Civil 3D.**
+- Volume terhadap **elevasi rencana datar** dihitung eksak per segitiga, setara metode TIN volume.
+- Volume **surface ke surface** memakai grid di pusat sel. Pada uji di atas selisihnya 0 %; untuk terrain nyata, perkecil sel (mis. 0,25 m) bila butuh konvergensi lebih rapat.
+- Agar hasil identik, bandingkan dengan Civil 3D memakai **titik, breakline, dan batas yang sama**. Paket Civil 3D menyediakan persis data tersebut.
+
+---
+
+## 5. Peran & wewenang (ringkas)
+
+| Hak akses | PIC Surveyor / Asisten | Data Processing | Section Head | Head | Executive |
+|---|---|---|---|---|---|
+| Buat Work Order | — | — | ✓ | ✓ | — |
+| Terbitkan job, PIC, rotasi tim | — | — | ✓ | — | — |
+| Terima job, job usulan, laporan harian lapangan | ✓ | — | approve / review | — | — |
+| Serah terima data & dokumentasi | kirim | terima / kembalikan | ✓ | — | — |
+| Olah data, QA/QC, laporan olah, laporan harian DP | — | ✓ | review | — | — |
+| Ubah register instrumen, kalibrasi, lisensi, personel, kamus | — | ajukan | ✓ + approve | — | — |
+| Validasi titik & surface | — | — | ✓ | — | — |
+| Approve engineering & deliverable | — | — | — | ✓ | — |
+| KPI | — (dinilai) | — (dinilai) | semua + target | semua | semua |
+| Job yang diterima | Job Lapangan | Job Studio | menerbitkan keduanya | — | — |
+| Cuti & ketidakhadiran | lihat miliknya | lihat miliknya | catat | lihat | — |
+| Tim & Instrumen (peran, regional, pindah alat) | — | ajukan perubahan register | ✓ | lihat | — |
+| Command Center | — | lihat | penuh | penuh | lihat + komentar |
+
+---|---|---|---|---|---|
+| Field App, laporan & foto | ✓ | ✓ | — | — | — |
+| Unggah RAW | ✓ | ✓ | ✓ | — | — |
+| Pengolahan (worker), QA/QC | — | ✓ | ✓ | — | — |
+| Impor layer referensi | — | ✓ | ✓ | ✓ | — |
+| Analisis spasial & terrain (lihat/jalankan) | lihat | ✓ | ✓ | ✓ | lihat |
+| Validasi titik & surface | — | — | ✓ | — | — |
+| Approve engineering & deliverable | — | — | — | ✓ | — |
+| Command Center | — | lihat | penuh | penuh | lihat + komentar |
+
+---
+
+## 6. Keamanan & batasan prototipe
+
+- **Anon key** memang publik. **Service role key** dan **token GitHub** hanya disimpan di GitHub Secrets dan di skema privat database, tidak pernah di aplikasi.
+- **Repo public**: GitHub Pages dan GitHub Actions gratis tanpa batas menit untuk repo public. Kode terlihat publik, tetapi data tidak ada di repo.
+  Bila memilih repo private, kuota Actions terbatas (±2.000 menit/bulan). Ubah jadwal cadangan worker menjadi tiap jam (`0 * * * *`) dan andalkan pemicu seketika.
+- **Batas Supabase Free** (cek https://supabase.com/pricing): database ±500 MB, storage ±1 GB, proyek di-pause bila tidak dipakai ±1 minggu.
+  Raster DTM 1 m untuk 16 ha berukuran ±0,5 MB. Simpan LAS/LAZ besar di SharePoint dan unggah versi yang sudah dipotong per proyek.
+- **Batas worker**: satu pekerjaan maks ±45 menit; LAS maks 300.000 titik setelah penipisan (parameter `max_points`); grid DTM maks ±9 juta sel (sel diperbesar otomatis).
+- **Migrasi ke server kantor**: skrip 01–04 adalah PostgreSQL/PostGIS standar, dan worker berjalan di server mana pun dengan `python -m lgip_worker --loop`. Isi `LGIP_DB_URL` ke server kantor dan `LGIP_STORAGE=local` (folder/NAS) atau storage S3-kompatibel.
+
+---
+
+## 7. Peta jalan
+
+| Tahap | Isi | Status |
+|---|---|---|
+| 1 | Arsitektur, navigasi, autentikasi, RBAC, UI Portal & Command Center | ✅ v0.1.0 |
+| 2 | Proyek, operasi lapangan, repositori, impor berkas | ✅ v0.1.0 |
+| 3 | Pengolahan data, QA/QC, database spasial, visualisasi GIS | ✅ v0.2.0 |
+| 4 | Terrain intelligence 2D/3D, analisis spasial, integrasi Civil 3D, monitoring masterplan | ✅ v0.2.0 |
+| — | Register Instrumen, integrasi alat ↔ data ukur ↔ QA/QC, QField–GeoPackage, tema Geodetic Datum | ✅ v0.3.0 |
+| — | Alur kerja berbasis peran (WO, job usulan, rotasi, serah terima, laporan olah & harian DP, perubahan data ber-approval, KPI), aplikasi Android per peran | ✅ v0.4.0 |
+| 5 | Analitik Command Center lanjutan, laporan PDF harian/mingguan/bulanan otomatis | berikutnya |
+| 6 | Otomasi AI (klasifikasi kode, ringkasan laporan), decision support lanjutan, integrasi Microsoft 365 | berikutnya |
+
+Riwayat versi:
+- **0.4.2** (22 Des 2026) — Job Lapangan (PIC) vs Job Studio (Data Processing) di Portal & Android; KPI hanya untuk penilai; Cuti & Ketidakhadiran dicatat Section Head dan dipakai KPI, alert, penugasan.
+- **0.4.1** (22 Des 2026) — Tim & Instrumen untuk Section Head; "Mulai baru" di setiap pilihan Android; KPI ditutup untuk Data Processing; Tahap A review: job selesai, WO siap ditutup, satu jalur unggah data, tanggal per regional (WIB/WITA), rekomendasi alat dari Register, worker per jam, istilah seragam.
+- **0.4.0** (22 Des 2026) — Alur kerja berbasis peran Section Head / Data Processing / PIC Surveyor & Asisten di Portal, Command Center (9 Alur Kerja & KPI) dan Android (tab sesuai peran saat login); Work Order; job usulan & approval; rotasi tim lintas regional; serah terima data; laporan olah & harian DP; perubahan data ber-approval; KPI kegiatan & personel; alert A13–A19; proyek RUTIN per regional; label peran Section Head.
+- **0.3.0** (21 Des 2026) — Register Instrumen dari dokumen Section Head (personel, alat, kalibrasi, lisensi); status kalibrasi dihitung; integrasi Field App/QA/QC (Q12–Q13)/alert A12/Command Center; jalur QField–GeoPackage; tema Geodetic Datum; kode regional KWC/CKR/GMTD; pengerasan hak eksekusi fungsi.
+- **0.2.0** (21 Des 2026) — Tahap 3–4: worker Python, surface TIN + breakline, produk terrain, volume, Civil 3D dua arah, layer & analisis PostGIS, masterplan monitoring, alert A10–A11, validasi 37 uji.
+- **0.1.0** (21 Des 2026) — fondasi Tahap 1–2, QA/QC & alert, Field App offline.

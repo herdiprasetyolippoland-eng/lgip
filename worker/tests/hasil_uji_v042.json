@@ -1,0 +1,126 @@
+{
+ "lulus": 24,
+ "total": 24,
+ "uji": [
+  {
+   "nama": "SV1 tidak melihat KPI apa pun",
+   "lulus": true,
+   "detail": "{\"p\": 0, \"a\": 0, \"d\": 0, \"t\": 0}"
+  },
+  {
+   "nama": "AS1 tidak melihat KPI apa pun",
+   "lulus": true,
+   "detail": "{\"p\": 0, \"a\": 0, \"d\": 0, \"t\": 0}"
+  },
+  {
+   "nama": "DPK tidak melihat KPI apa pun",
+   "lulus": true,
+   "detail": "{\"p\": 0, \"a\": 0, \"d\": 0, \"t\": 0}"
+  },
+  {
+   "nama": "SH melihat KPI seluruh tim",
+   "lulus": true,
+   "detail": "5"
+  },
+  {
+   "nama": "HEAD melihat KPI seluruh tim",
+   "lulus": true,
+   "detail": "5"
+  },
+  {
+   "nama": "EXE melihat KPI seluruh tim",
+   "lulus": true,
+   "detail": "5"
+  },
+  {
+   "nama": "Kategori otomatis: drafting → studio, topografi → lapangan",
+   "lulus": true,
+   "detail": "{\"9bcde811-fa35-46bd-9b75-cd77edb0d566\": \"studio\", \"8fed3156-1bf2-441d-aeff-f831701aaf60\": \"lapangan\"}"
+  },
+  {
+   "nama": "Job lapangan tidak bisa diberikan ke Data Processing",
+   "lulus": true,
+   "detail": "Job lapangan dikerjakan PIC Surveyor / Asisten — Data Processing menerima job studio."
+  },
+  {
+   "nama": "Job studio tidak bisa diberikan ke PIC Surveyor",
+   "lulus": true,
+   "detail": "Job studio dikerjakan Data Processing — pilih PIC Data Processing."
+  },
+  {
+   "nama": "Anggota tim harus sesuai kategori",
+   "lulus": true,
+   "detail": "Anggota tim harus sesuai kategori job (lapangan: surveyor/asisten; studio: Data Processing)."
+  },
+  {
+   "nama": "Data Processing menerima Work Order studio",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Job studio belum bisa diajukan selesai tanpa laporan harian DP yang menyebutnya",
+   "lulus": true,
+   "detail": "Belum ada laporan harian Data Processing yang menyebut job studio ini."
+  },
+  {
+   "nama": "Data Processing mengajukan job studio selesai (tanpa serah terima data)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Data Processing mengusulkan job studio bila belum diberi",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Rotasi job studio hanya ke Data Processing",
+   "lulus": true,
+   "detail": "PIC baru harus Data Processing yang aktif."
+  },
+  {
+   "nama": "KPI kegiatan job studio tercatat (tahap & kategori)",
+   "lulus": true,
+   "detail": "{\"tahap\": \"Diajukan selesai\", \"category\": \"studio\"}"
+  },
+  {
+   "nama": "KPI Data Processing memuat job studio (tepat waktu & terima WO)",
+   "lulus": true,
+   "detail": "{\"dp_job_tepat_pct\": null, \"dp_terima_wo_jam\": \"0.0\"}"
+  },
+  {
+   "nama": "Command Center memisahkan job lapangan & studio",
+   "lulus": true,
+   "detail": "lapangan 6, studio 1"
+  },
+  {
+   "nama": "PIC tidak dapat mengisi cuti sendiri",
+   "lulus": true,
+   "detail": "new row violates row-level security policy for table \"leaves\""
+  },
+  {
+   "nama": "Data Processing tidak dapat mengisi cuti",
+   "lulus": true,
+   "detail": "new row violates row-level security policy for table \"leaves\""
+  },
+  {
+   "nama": "Section Head mencatat cuti; terbaca 'sedang cuti'",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Hari cuti tidak dihitung sebagai hari kerja wajib lapor",
+   "lulus": true,
+   "detail": "dengan cuti 13, tanpa cuti 14"
+  },
+  {
+   "nama": "Tidak ada alert 'tidak lapor' untuk yang sedang cuti/sakit",
+   "lulus": true,
+   "detail": "0"
+  },
+  {
+   "nama": "Pegawai melihat catatan cutinya sendiri, bukan milik orang lain",
+   "lulus": true,
+   "detail": ""
+  }
+ ]
+}

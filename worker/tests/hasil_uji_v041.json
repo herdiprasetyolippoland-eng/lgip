@@ -1,0 +1,126 @@
+{
+ "lulus": 24,
+ "total": 24,
+ "uji": [
+  {
+   "nama": "Tidak bisa diajukan selesai tanpa laporan harian",
+   "lulus": true,
+   "detail": "Belum ada laporan harian untuk job ini."
+  },
+  {
+   "nama": "Tanpa serah terima data: wajib alasan",
+   "lulus": true,
+   "detail": "Belum ada serah terima data ke Data Processing. Kirim data dulu, atau tulis alasan job tanpa data."
+  },
+  {
+   "nama": "Hanya PIC yang mengajukan job selesai (asisten tidak)",
+   "lulus": true,
+   "detail": "Hanya PIC job yang mengajukan job selesai."
+  },
+  {
+   "nama": "PIC mengajukan job selesai → status 'submitted' (kiriman ulang aman)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Masuk antrean Section Head",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Section Head menyetujui → job selesai, progres 100%",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Work Order otomatis 'siap ditutup' saat semua jobnya selesai",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "PIC tidak bisa unggah data mentah tanpa serah terima",
+   "lulus": true,
+   "detail": "new row violates row-level security policy for table \"survey_files\""
+  },
+  {
+   "nama": "PIC mengunggah sebagai bagian serah terima",
+   "lulus": true,
+   "detail": null
+  },
+  {
+   "nama": "Data Processing tetap boleh unggah langsung (dengan alasan)",
+   "lulus": true,
+   "detail": null
+  },
+  {
+   "nama": "GMTD memakai WITA, KWC memakai WIB",
+   "lulus": true,
+   "detail": "{\"kwc\": \"2026-12-22\", \"gmtd\": \"2026-12-22\", \"wita\": \"2026-12-22\", \"wib\": \"2026-12-22\"}"
+  },
+  {
+   "nama": "Tidak ada lagi fungsi / tampilan yang memakai tanggal server (UTC)",
+   "lulus": true,
+   "detail": "fungsi 0, view 0"
+  },
+  {
+   "nama": "Data Processing tidak melihat KPI apa pun (personel, kegiatan, Section Head, target, produktivitas)",
+   "lulus": true,
+   "detail": "{\"p\": 0, \"a\": 0, \"h\": 0, \"t\": 0, \"d\": 0}"
+  },
+  {
+   "nama": "PIC & asisten juga tidak melihat KPI (v0.4.2: hanya penilai)",
+   "lulus": true,
+   "detail": "{\"p\": 0, \"a\": 0, \"t\": 0}"
+  },
+  {
+   "nama": "Section Head melihat KPI seluruh personel lapangan & Data Processing",
+   "lulus": true,
+   "detail": "5"
+  },
+  {
+   "nama": "Pindah tim tercatat di riwayat & data personel ikut berubah",
+   "lulus": true,
+   "detail": "{\"region_id\": 1, \"position\": \"surveyor\"}"
+  },
+  {
+   "nama": "Data Processing tidak dapat mengubah tim",
+   "lulus": true,
+   "detail": "Hanya admin / Section Head."
+  },
+  {
+   "nama": "Pemindahan alat wajib keterangan (berita acara)",
+   "lulus": true,
+   "detail": "Keterangan pemindahan wajib diisi (mis. no. berita acara)."
+  },
+  {
+   "nama": "Section Head memindahkan 2 alat ke tim GMTD + pemegang baru, riwayat tersimpan",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Data Processing tidak dapat memindahkan alat",
+   "lulus": true,
+   "detail": "Pemindahan instrumen: wewenang Section Head."
+  },
+  {
+   "nama": "Section Head mengubah data instrumen langsung",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Job usulan untuk lokasi yang belum punya proyek (lokasi tercatat)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Alat yang belum terdaftar dicatat & ditandai sebagai temuan alat",
+   "lulus": true,
+   "detail": "['Alat belum terdaftar di Register: Total station pinjaman vendor']"
+  },
+  {
+   "nama": "Rekomendasi alat di Command Center sama dengan Register",
+   "lulus": true,
+   "detail": "2 alat"
+  }
+ ]
+}

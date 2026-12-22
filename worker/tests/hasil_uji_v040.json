@@ -1,0 +1,336 @@
+{
+ "lulus": 66,
+ "total": 66,
+ "uji": [
+  {
+   "nama": "Proyek rutin per regional tersedia (wadah job tanpa Work Order)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Section Head mencatat Work Order dari divisi lain; nomor otomatis",
+   "lulus": true,
+   "detail": "WO-2026-0001"
+  },
+  {
+   "nama": "Surveyor tidak dapat membuat Work Order",
+   "lulus": true,
+   "detail": "new row violates row-level security policy for table \"work_orders\""
+  },
+  {
+   "nama": "Job dibuat dari Work Order → WO otomatis 'diproses'",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "PIC melihat job miliknya",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "PIC menerima Work Order (waktu terima tercatat untuk KPI)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Asisten (anggota tim) melihat job yang sama",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Surveyor regional lain tidak melihat job KWC",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Surveyor lain tidak dapat menerima job orang lain",
+   "lulus": true,
+   "detail": "Job ini bukan milik Anda."
+  },
+  {
+   "nama": "Job usulan wajib menyebut dasar pekerjaan",
+   "lulus": true,
+   "detail": "Alasan / dasar pekerjaan wajib diisi (mis. permintaan lisan dari siapa)."
+  },
+  {
+   "nama": "PIC membuat job baru (belum ada daily job) → status menunggu approval Section Head",
+   "lulus": true,
+   "detail": "pending"
+  },
+  {
+   "nama": "Kiriman ulang dari HP tidak menggandakan job",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Laporan harian bisa dikirim untuk job usulan (pekerjaan tidak tertahan)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Asisten surveyor juga dapat mengusulkan job",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Data Processing tidak membuat job lapangan (hanya job studio)",
+   "lulus": true,
+   "detail": "Data Processing mengusulkan job studio (olah data, gambar, laporan, update database)."
+  },
+  {
+   "nama": "Antrean Section Head memuat job usulan & laporan lapangan",
+   "lulus": true,
+   "detail": "field_report,job_proposal"
+  },
+  {
+   "nama": "Data Processing tidak dapat menyetujui job",
+   "lulus": true,
+   "detail": "Approval job baru dari surveyor: wewenang Section Head."
+  },
+  {
+   "nama": "Job disetujui / ditolak (ditolak → dibatalkan)",
+   "lulus": true,
+   "detail": "{'job_approval': 'approved', 'status': 'in_progress'} {'job_approval': 'rejected', 'status': 'cancelled'}"
+  },
+  {
+   "nama": "Surveyor tidak dapat merotasi tim",
+   "lulus": true,
+   "detail": "Rotasi tim: wewenang Section Head."
+  },
+  {
+   "nama": "Rotasi wajib beralasan",
+   "lulus": true,
+   "detail": "Alasan rotasi wajib diisi."
+  },
+  {
+   "nama": "Rotasi lintas regional: PIC baru (CKR) melihat job & proyek KWC",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "PIC lama tidak lagi melihat job yang dirotasi",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Riwayat rotasi tersimpan",
+   "lulus": true,
+   "detail": "Tim KWC penuh; perkuatan dari CKR"
+  },
+  {
+   "nama": "Surveyor hasil rotasi dapat menyerahkan data mentah ke proyek regional lain",
+   "lulus": true,
+   "detail": null
+  },
+  {
+   "nama": "Serah terima otomatis ditujukan ke Data Processing regional (DP KWC)",
+   "lulus": true,
+   "detail": "dikirim"
+  },
+  {
+   "nama": "Serah terima tidak bisa atas nama orang lain",
+   "lulus": true,
+   "detail": "new row violates row-level security policy for table \"data_handovers\""
+  },
+  {
+   "nama": "DP regional lain tidak melihat serah terima KWC",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Data Processing melihat serah terima + daftar berkas + pengirim",
+   "lulus": true,
+   "detail": "1"
+  },
+  {
+   "nama": "Surveyor tidak dapat menandai 'diterima'",
+   "lulus": true,
+   "detail": "Penerimaan data: wewenang Data Processing regional."
+  },
+  {
+   "nama": "Data Processing menerima data (waktu terima untuk KPI)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Pengembalian wajib menyebut kekurangan",
+   "lulus": true,
+   "detail": "Sebutkan data / dokumentasi yang kurang."
+  },
+  {
+   "nama": "Asisten melihat data dikembalikan beserta catatan",
+   "lulus": true,
+   "detail": "CSV belum dilampirkan"
+  },
+  {
+   "nama": "Surveyor tidak membuat laporan olah",
+   "lulus": true,
+   "detail": "new row violates row-level security policy for table \"processing_reports\""
+  },
+  {
+   "nama": "Laporan olah: hasil QA/QC & job terisi otomatis; serah terima → 'dilaporkan'",
+   "lulus": true,
+   "detail": "pass dilaporkan"
+  },
+  {
+   "nama": "Laporan olah masuk antrean Section Head",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Data Processing tidak menyetujui laporannya sendiri",
+   "lulus": true,
+   "detail": "Review laporan olah data: wewenang Section Head."
+  },
+  {
+   "nama": "Section Head menyetujui laporan olah → serah terima 'selesai'",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Section Head memvalidasi berkas processed (processed → validated)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Laporan harian Data Processing hanya oleh Data Processing",
+   "lulus": true,
+   "detail": "new row violates row-level security policy for table \"dp_daily_reports\""
+  },
+  {
+   "nama": "Section Head meninjau laporan harian Data Processing",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Laporan harian DP regional lain tidak terlihat oleh DP CKR",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Data Processing tidak lagi bisa mengubah register secara langsung",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Pengajuan tanpa perubahan ditolak sistem",
+   "lulus": true,
+   "detail": "Tidak ada perubahan."
+  },
+  {
+   "nama": "Pengajuan perubahan menyimpan sebelum/sesudah; kolom terlarang (id) dibuang",
+   "lulus": true,
+   "detail": "{\"notes\": \"Layar retak\", \"condition\": \"perlu_servis\"}"
+  },
+  {
+   "nama": "Data Processing hanya mengajukan perubahan untuk regionalnya",
+   "lulus": true,
+   "detail": "Data Processing hanya mengajukan perubahan untuk regionalnya."
+  },
+  {
+   "nama": "Kode yang sudah ada tidak bisa diajukan sebagai data baru",
+   "lulus": true,
+   "detail": "Kode PTKB sudah ada — ajukan sebagai perubahan data yang ada."
+  },
+  {
+   "nama": "Pengajuan masuk antrean Section Head",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Data Processing tidak dapat menyetujui perubahan",
+   "lulus": true,
+   "detail": "Approval perubahan data: wewenang Section Head."
+  },
+  {
+   "nama": "Disetujui → register berubah (kondisi)",
+   "lulus": true,
+   "detail": "perlu_servis"
+  },
+  {
+   "nama": "Disetujui → kalibrasi baru tercatat & masa berlaku diperbarui",
+   "lulus": true,
+   "detail": "2027-12-20"
+  },
+  {
+   "nama": "Disetujui → kode survey baru masuk kamus",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Ditolak → data tidak berubah; status tercatat",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Perubahan tercatat di audit trail",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Fungsi internal apply_change tidak dapat dipanggil pengguna",
+   "lulus": true,
+   "detail": "permission denied for function apply_change"
+  },
+  {
+   "nama": "KPI kegiatan: WO, PIC, realisasi titik, serah terima, hasil olah",
+   "lulus": true,
+   "detail": "tahap=Hasil olah disetujui, terima WO 0.0 jam"
+  },
+  {
+   "nama": "KPI bulanan personel lapangan & Data Processing memiliki skor",
+   "lulus": true,
+   "detail": "SV1 100.0, DP 100.0"
+  },
+  {
+   "nama": "KPI Section Head: waktu respon approval",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Target KPI hanya diubah Section Head",
+   "lulus": true,
+   "detail": "4"
+  },
+  {
+   "nama": "Section Head dapat menyesuaikan target KPI",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Saluran alur kerja per regional (Command Center)",
+   "lulus": true,
+   "detail": "{\"wo_diproses\": 1, \"job_aktif\": 3, \"st_diolah\": 0}"
+  },
+  {
+   "nama": "Alert A13/A14/A17/A18/A19 muncul di Command Center",
+   "lulus": true,
+   "detail": "A13_JOB_PROPOSAL_PENDING,A14_HANDOVER_WAITING,A17_CHANGE_PENDING,A18_WO_NO_JOB,A19_JOB_NOT_ACCEPTED"
+  },
+  {
+   "nama": "Alert serah terima ditujukan ke Data Processing penerima",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Kondisi selesai → alert tertutup otomatis",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Pemindai alert internal tidak dapat dipanggil pengguna",
+   "lulus": true,
+   "detail": "permission denied for function generate_alerts_ext_v040"
+  },
+  {
+   "nama": "Executive hanya melihat (tidak dapat membuat WO)",
+   "lulus": true,
+   "detail": ""
+  },
+  {
+   "nama": "Head Geodetic dapat membuat Work Order dari Masterplanning",
+   "lulus": true,
+   "detail": ""
+  }
+ ]
+}
