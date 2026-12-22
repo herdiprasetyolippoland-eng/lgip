@@ -1,0 +1,30 @@
+# Menerbitkan Portal + Command Center dan Field App (PWA) ke GitHub Pages.
+# Aktifkan: Settings › Pages › Source: GitHub Actions
+name: Deploy Web LGIP
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Susun situs
+        run: |
+          mkdir -p site/field
+          cp index.html config.js site/
+          cp -r web site/web
+          cp -r field/www/* site/field/
+          cp config.js site/field/config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: d
+        uses: actions/deploy-pages@v4
