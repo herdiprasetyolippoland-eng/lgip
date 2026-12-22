@@ -78,7 +78,7 @@ create trigger trg_zz_file_std_name before insert or update of stage, assignment
 
 -- SOW yang berlaku (rincian di bagian G)
 create or replace function role_sow(p text) returns text[] language sql immutable as $$ select case p when 'surveyor' then array['02','05','06','11','14'] when 'asisten_surveyor' then array['02','05','06','11','14'] when 'data_processor' then array['02','05','06','08','09','10','11','14'] else '{}'::text[] end $$;
-create or replace function eff_sow(p_person uuid) returns text[] language sql stable security definer set search_path = public as $$ select case when cardinality(sow_codes) > 0 then sow_codes else role_sow(position::text) end from personnel where id = p_person $$;
+create or replace function eff_sow(p_person uuid) returns text[] language sql stable security definer set search_path = public as $$ select case when cardinality(sow_codes) = 0 then role_sow(position::text) when position::text = 'data_processor' and not '02' = any(sow_codes) then array['02'] || sow_codes else sow_codes end from personnel where id = p_person $$;
 create or replace function my_sow() returns text[] language sql stable security definer set search_path = public as $$ select coalesce(eff_sow(my_personnel()), role_sow(my_role()::text)) $$;
 
 -- C. Gerbang QA/QC -----------------------------------------------------
@@ -108,7 +108,7 @@ declare f record; v_sow text; begin
       if f.peran = 'rencana' then raise exception 'Berkas % adalah titik rencana, bukan hasil ukur.', f.n; end if;
       if not qa_ok(f.id) then raise exception 'Berkas % belum lolos QA/QC. Perbaiki temuan, lalu periksa ulang.', f.n; end if; end loop; end if;
   if has_role('data_processor') and new.assignment_id is not null then
-    select sow_code into v_sow from assignments where id = new.assignment_id;
+    select sow_code into v_sow from assignments where id = new.assignment_id and category = 'studio';   -- kiriman lapangan selalu boleh diolah
     if v_sow is not null and not v_sow = any(my_sow()) then raise exception 'SOW % belum ditetapkan untuk Anda. Hubungi Section Head.', v_sow; end if; end if;
   return new; end $$;
 create or replace function report_gate() returns trigger language plpgsql security definer set search_path = public as $$
@@ -174,6 +174,7 @@ declare a assignments%rowtype; t ref_job_type%rowtype; pr projects%rowtype; k te
     elsif k = 'produk' then if n_prod > 0 then s := 'selesai'; i := n_prod || ' berkas produk'; else i := 'Belum ada berkas produk'; end if;
     else if selesai then s := 'selesai'; i := 'Job ditutup'; elsif a.status = 'submitted' then i := 'Menunggu Section Head menutup job'; elsif r_st = 'submitted' then i := 'Laporan menunggu Section Head'; elsif r_st = 'approved' then i := 'Hasil disetujui, tinggal ditutup';
       elsif r_st = 'returned' then s := 'gagal'; i := 'Laporan dikembalikan'; else i := case when a.category = 'studio' then 'Kerjakan, lalu ajukan selesai' else 'Laporan hasil belum dikirim' end; end if; end if;
+    if k in ('terrain','analisis') and s = 'perlu' and a.category = 'lapangan' and n_raw > 0 and n_pt = 0 and n_ok + n_bad + n_un = 0 then s := 'lewati'; i := 'Tidak ada berkas titik'; end if;
     if selesai and s in ('perlu','gagal','jalan') then s := 'lewati'; i := 'Tidak diisi saat job ditutup'; end if;
     if s = 'perlu' and opt then s := 'opsional'; end if;
     if s = 'perlu' and lock then s := 'kunci'; end if;
@@ -188,7 +189,7 @@ create or replace function job_point_files(p uuid) returns setof survey_files la
 
 create or replace function job_rooms() returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'code', a.job_code, 'title', a.title, 'type', a.job_type, 'type_name', t.name, 'short', t.short, 'category', a.category, 'sow', a.sow_code, 'region', r.code, 'region_id', r.id, 'project_id', a.project_id, 'pic', pf.full_name, 'due', a.due_date, 'status', a.status, 'hold', a.on_hold,
-      'sow_ok', not has_role('data_processor') or a.sow_code is null or a.sow_code = any(my_sow()), 'steps', job_steps(a.id)) order by (a.status = 'approved'), a.due_date, a.job_code), '[]')
+      'sow_ok', not has_role('data_processor') or a.category = 'lapangan' or a.sow_code is null or a.sow_code = any(my_sow()), 'steps', job_steps(a.id)) order by (a.status = 'approved'), a.due_date, a.job_code), '[]')
   from assignments a join projects p on p.id = a.project_id join regions r on r.id = p.region_id left join ref_job_type t on t.key = a.job_type left join profiles pf on pf.id = a.assigned_to
   where a.status <> 'cancelled' and a.job_approval = 'approved' and (a.status <> 'approved' or a.updated_at > now() - interval '60 days') and can_see_assignment(a.id) $$;
 
@@ -243,7 +244,7 @@ declare r jsonb := job_result(p); v jsonb; s text; begin
 
 create or replace function job_room(p uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$ begin
   if not can_see_assignment(p) then raise exception 'Job tidak ditemukan atau di luar wilayah kerja Anda.'; end if;
-  return (select jsonb_build_object('id', a.id, 'code', a.job_code, 'title', a.title, 'object', a.object_name, 'type', a.job_type, 'type_name', t.name, 'category', a.category, 'sow', a.sow_code, 'sow_ok', not has_role('data_processor') or a.sow_code is null or a.sow_code = any(my_sow()), 'status', a.status, 'desc', a.description, 'work_date', a.work_date, 'due', a.due_date, 'target_ha', a.target_area_ha, 'target_titik', a.target_points,
+  return (select jsonb_build_object('id', a.id, 'code', a.job_code, 'title', a.title, 'object', a.object_name, 'type', a.job_type, 'type_name', t.name, 'category', a.category, 'sow', a.sow_code, 'sow_ok', not has_role('data_processor') or a.category = 'lapangan' or a.sow_code is null or a.sow_code = any(my_sow()), 'status', a.status, 'desc', a.description, 'work_date', a.work_date, 'due', a.due_date, 'target_ha', a.target_area_ha, 'target_titik', a.target_points,
       'minta', t.data_required, 'hasil', t.output, 'pic', (select full_name from profiles where id = a.assigned_to), 'pic_id', a.assigned_to, 'tim', (select jsonb_agg(full_name) from profiles where id = any(a.team_member_ids)), 'wo', (select code || ' — ' || title from work_orders where id = a.work_order_id), 'lokasi', l.name,
       'proyek', jsonb_build_object('id', p.id, 'code', p.code, 'name', p.name, 'epsg', p.utm_epsg, 'crs', p.crs_horizontal, 'datum', p.crs_vertical, 'spec', p.spec, 'batas', case when p.boundary is not null then st_asgeojson(p.boundary, 7)::jsonb end, 'luas_ha', round((st_area(p.boundary::geography) / 1e4)::numeric, 3), 'tim', r.code, 'tim_nama', r.name),
       'steps', job_steps(a.id), 'ringkasan', job_summary(a.id),
