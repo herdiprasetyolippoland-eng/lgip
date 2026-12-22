@@ -155,6 +155,10 @@ def handle_qfield_package(job: Job):
     from shapely.geometry import MultiPoint
     # extent fokus: area penugasan → (bila tidak ada) batas proyek → titik kontrol
     geoms = next(([r["geometry"] for r in data[k]] for k in ("area_penugasan", "batas_proyek", "titik_kontrol") if data.get(k)), [])
+    if not geoms and p.get("assignment_id"):   # v0.4.8: lokasi baku / check-in job, radius 400 m
+        c = job.q1("select st_x(g) x, st_y(g) y from (select st_transform(qfield_center(%s), %s) g) t where g is not null", (p["assignment_id"], epsg))
+        if c:
+            geoms = [Point(c["x"], c["y"]).buffer(400)]
     if not geoms:
         raise JobError("Proyek belum punya batas / area penugasan / titik kontrol untuk menentukan area peta")
     from shapely.ops import unary_union
