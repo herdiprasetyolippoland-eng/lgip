@@ -130,6 +130,21 @@ const TABS = {
 const JOB_TYPES_L = [['topografi','Topografi'],['batas','Batas / patok'],['stake_out','Stake out'],['as_built','As-built'],['bm_kontrol','BM / kontrol'],['drone','Drone'],['volume','Volume / opname'],['lainnya','Lainnya (lapangan)']];
 const JOB_TYPES_S = [['olah_data','Pengolahan data'],['drafting','Gambar / drafting CAD'],['laporan','Laporan / berita acara'],['update_database','Pemutakhiran database / register'],['peta_layout','Peta & layout'],['analisis','Analisis spasial / volume'],['studio_lainnya','Lainnya (studio)']];
 const JOB_TYPES = [...JOB_TYPES_L, ...JOB_TYPES_S];
+// v0.4.8: klasifikasi, lokasi baku & papan giliran dari server (tersimpan di HP untuk kerja tanpa sinyal)
+function applyRef(){ const T = F.jtype||[]; if(!T.length) return; const L = c => T.filter(t=>t.category===c&&t.active).map(t=>[t.key,t.name]);
+  JOB_TYPES_L.splice(0,99,...L('lapangan')); JOB_TYPES_S.splice(0,99,...L('studio')); JOB_TYPES.splice(0,99,...T.map(t=>[t.key,t.name])); }
+async function loadRef(){ if(navigator.onLine){ const [t,l] = await Promise.all([sb.from('ref_job_type').select('*').order('sort'), sb.from('ref_location').select('id,region_id,code,name').order('name')]);
+    if(t.data?.length){ F.jtype = t.data; await cacheSet('jtype', t.data); } if(l.data){ F.loc = l.data; await cacheSet('loc', l.data); } }
+  F.jtype = F.jtype || await cacheGet('jtype')||[]; F.loc = F.loc || await cacheGet('loc')||[]; applyRef(); }
+const jtO = k => (F.jtype||[]).find(t=>t.key===k)||{};
+const addD = (d,n) => { const x = new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
+const locInput = (id, reg, v) => `<label>Lokasi *</label><input id="${id}" list="${id}_l" value="${esc(v||'')}" placeholder="pilih dari daftar, atau ketik bila baru" autocomplete="off"><datalist id="${id}_l">${(F.loc||[]).filter(l=>l.region_id===reg).map(l=>`<option value="${esc(l.name)}">${esc(l.code)}</option>`).join('')}</datalist>`;
+function wireJob(k, loc, obj, wd, dd, prev){ const K=$('#'+k), D=$('#'+dd), W=$('#'+wd); let t0 = !!D.value; D.addEventListener('change',()=>{t0=true;});
+  const upd = () => { const t = jtO(K.value); if(!t0 && t.key && W.value) D.value = addD(W.value, t.default_days);
+    $('#'+prev).innerHTML = `<b>${esc([(t.name||'Jenis').split(' / ')[0], $('#'+loc).value.trim()||'Lokasi', $('#'+obj).value.trim()||'Objek'].join(' · '))}</b>${t.data_required?`<div class="muted">Data yang dikirim: ${esc(t.data_required)}</div>`:''}`; };
+  [K,W,$('#'+loc),$('#'+obj)].forEach(e=>e.addEventListener('input',upd)); K.addEventListener('change',upd); upd(); }
+const nextStep = a => a.board && !['selesai','batal'].includes(a.board.step) ? `<div style="margin-top:6px;font-weight:600">→ ${esc(a.board.langkah)}<span class="muted" style="font-weight:500"> · giliran ${esc(a.board.giliran_nama===F.me.full_name?'Anda':a.board.giliran)}</span></div>` : '';
+const codeT = a => `<span class="tag code">${esc(a.job_code||a.projects?.code||'')}</span>`;
 const studioType = k => JOB_TYPES_S.some(x => x[0] === k);
 const sowL = c => (F.sow||[]).find(s=>s.code===c), sowT = c => c ? `<span class="tag" title="${esc(sowL(c)?.name||'')}">SOW ${esc(c)}</span>` : '';
 const sowSel = (id, v) => `<label>Lingkup kerja</label><select id="${id}"><option value="">Otomatis dari jenis</option>${(F.sow||[]).map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${s.code} — ${esc(s.name)}</option>`).join('')}</select>`;
@@ -222,8 +237,9 @@ async function refreshData(){
     if (me) { const changed = me.role !== F.me.role || me.active !== F.me.active; F.me = me; await cacheSet('me', me);
       if (changed) { if (!me.active) return location.reload(); buildTabs(); } }          // peran diubah Section Head → modul ikut berubah
     const g = group();
-    const jobs = Promise.all([sb.from('assignments').select('*, projects(code,name,region_id)').in('status',['planned','in_progress','returned','submitted']).order('due_date'), sb.from('v_job_stage').select('id,stage_code,stage_name,progress_pct').in('status',['planned','in_progress','returned','submitted'])])
-      .then(([a, s]) => { (a.data||[]).forEach(x => { x.stage = (s.data||[]).find(z=>z.id===x.id) || null; }); return a; });
+    const jobs = Promise.all([sb.from('assignments').select('*, projects(code,name,region_id)').in('status',['planned','in_progress','returned','submitted']).order('due_date'), sb.from('v_job_board').select('id,stage_code,stage_name,stage_pct,step,giliran,giliran_nama,langkah').in('status',['planned','in_progress','returned','submitted'])])
+      .then(([a, s]) => { (a.data||[]).forEach(x => { const b = (s.data||[]).find(z=>z.id===x.id); x.board = b || null; x.stage = b ? {stage_code:b.stage_code, stage_name:b.stage_name, progress_pct:b.stage_pct||0} : null; }); return a; });
+    await loadRef();
     if (g === 'field') {
       const [as, eq, last, prj, us, wo, ho] = await Promise.all([jobs,
         sb.from('v_equipment_register').select('id,id_instrumen,jenis,merk,tipe,status_kalibrasi,berlaku_sd,boleh_dipakai,tim,region_id').order('id_instrumen'),
@@ -320,11 +336,11 @@ VIEWS.home = async () => {
 function cardA(a){
   const late = a.due_date < today() && a.status!=='submitted' && !a.on_hold;
   return `<div class="card as p${a.priority}" onclick="openReport('${a.id}')" role="button" tabindex="0">
-    <div><span class="tag code">${esc(a.projects?.code||'')}</span>${stg(a)}${a.status==='returned'?'<span class="tag warn">Dikembalikan</span>':''}${sowT(a.sow_code)}${late?'<span class="tag bad">Terlambat</span>':''}
+    <div>${codeT(a)}${stg(a)}${a.status==='returned'?'<span class="tag warn">Dikembalikan</span>':''}${sowT(a.sow_code)}${late?'<span class="tag bad">Terlambat</span>':''}
       ${a.origin==='surveyor'?`<span class="tag ${a.job_approval==='pending'?'warn':a.job_approval==='rejected'?'bad':'ok'}">${a.job_approval==='pending'?'Usulan — menunggu persetujuan':a.job_approval==='rejected'?'Usulan ditolak':'Usulan disetujui'}</span>`:''}
       ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}</div>
-    <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(jt(a.job_type))}${a.location_text?' · <b>Lokasi baru: '+esc(a.location_text)+'</b>':''}${a.description?' · '+esc(a.description):''}</div>
-    <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · progres ${a.stage?a.stage.progress_pct:a.progress_pct}%${a.target_points?` · target ${a.target_points} titik`:''}</div>${a.on_hold?`<div style="font-weight:600;color:var(--crit)">Ditahan: ${esc(a.hold_reason||'')}</div>`:''}</div>`;
+    <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(jt(a.job_type))}${a.description?' · '+esc(a.description):''}</div>
+    <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · progres ${a.stage?a.stage.progress_pct:a.progress_pct}%${a.target_points?` · target ${a.target_points} titik`:''}</div>${nextStep(a)}${a.on_hold?`<div style="font-weight:600;color:var(--crit)">Ditahan: ${esc(a.hold_reason||'')}</div>`:''}</div>`;
 }
 VIEWS.tasks = async () => {
   const as = (await cacheGet('assignments')||[]).filter(a => mineA(a) && a.category !== 'studio');
@@ -386,11 +402,11 @@ VIEWS.studio = async () => {
   const as = (await cacheGet('assignments')||[]).filter(a => a.category === 'studio' && mineA(a));
   $('#app').innerHTML = `<div class="card soft"><h2>Job Studio</h2><div class="muted">Work Order pengolahan data dari Section Head: olah data, gambar, laporan, pemutakhiran database. Terima job, laporkan progres lewat laporan harian, lalu ajukan selesai.</div>
      <button class="y" style="margin-top:10px" onclick="newJob('studio')">＋ JOB STUDIO BARU (usulan)</button></div>
-   ${as.map(a => `<div class="card as p${a.priority}"><span class="tag code">${esc(a.projects?.code||'')}</span><span class="tag">${esc(jt(a.job_type)||'Studio')}</span>${stg(a)}${sowT(a.sow_code)}
+   ${as.map(a => `<div class="card as p${a.priority}">${codeT(a)}<span class="tag">${esc(jt(a.job_type)||'Studio')}</span>${stg(a)}${sowT(a.sow_code)}
        ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}${a.status==='submitted'?'<span class="tag ok">Diajukan selesai</span>':''}${a.job_approval==='pending'?'<span class="tag warn">Usulan — menunggu persetujuan</span>':''}
        ${a.due_date < today() && a.status!=='submitted' && !a.on_hold?'<span class="tag bad">Terlambat</span>':''}
      <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(a.description||'')}</div>${a.on_hold?`<div style="font-weight:600;color:var(--crit)">Ditahan: ${esc(a.hold_reason||'')}</div>`:''}
-     <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
+     <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>${nextStep(a)}
      <div class="row" style="margin-top:10px">${a.accepted_at?'':`<button class="g" onclick="acceptJob('${a.id}')">Terima job</button>`}
        <button class="ghost" onclick="F.dpFor='${a.id}';show('dpreport')">Lapor progres</button></div>${holdB(a)}
      ${['planned','in_progress','returned'].includes(a.status) && a.assigned_to===F.me.id && a.job_approval!=='rejected' ? `<button class="ghost" style="margin-top:8px" onclick="finishJob('${a.id}')">Ajukan job selesai</button>` : ''}</div>`).join('')
@@ -398,38 +414,42 @@ VIEWS.studio = async () => {
    <button class="ghost" onclick="refreshData().then(()=>show('studio'))">Perbarui dari server</button>`;
 };
 window.newJob = async (back = 'home') => {
-  const studio = group() === 'dp';
+  const studio = group() === 'dp'; await loadRef();
   const prj = (await cacheGet('projects')||[]).filter(p => p.region_id === F.me.region_id);
   const us = (await cacheGet('fieldusers')||[]).filter(u => u.region_id === F.me.region_id && u.id !== F.me.id);
   const wos = await cacheGet('wos')||[];
   const rutin = prj.find(p => p.code.endsWith('-RUTIN'));
   $('#app').innerHTML = `<div class="card"><h2>${studio?'Job studio baru (usulan)':'Job lapangan baru (usulan)'}</h2><div class="muted">Untuk pekerjaan yang belum diberikan Section Head. Disimpan di HP bila belum ada sinyal.</div>
    <form id="jf">
-    <label>Proyek *</label>${pickNew('j_p', prj.filter(p=>!p.code.endsWith('-RUTIN')).map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]).concat(rutin?[[rutin.id, `${esc(rutin.code)} — pekerjaan rutin / tanpa proyek`]]:[]), 'Lokasi / proyek belum terdaftar',
-       {selected:rutin?.id, box:`<label>Nama lokasi / proyek baru *</label><input id="j_loc" placeholder="mis. Kavling Jl. Boulevard Timur, Blok F"><div class="muted">Job dicatat di ${esc(rutin?.code||'proyek rutin')}; Section Head dapat membuatkan proyeknya.</div>`})}
-    <label>Judul job *</label><input id="j_t" required placeholder="${studio?'mis. Gambar situasi & LandXML Blok C':'mis. Stake out as jalan Cluster B'}">
-    <label>Jenis</label><select id="j_k">${(studio?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+    <label>Proyek *</label>${pickNew('j_p', prj.filter(p=>!p.code.endsWith('-RUTIN')).map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]).concat(rutin?[[rutin.id, `${esc(rutin.code)} — pekerjaan rutin / tanpa proyek`]]:[]), 'Proyek belum terdaftar',
+       {selected:rutin?.id, box:`<label>Nama proyek baru *</label><input id="j_loc" placeholder="mis. Cluster Crestwood"><div class="muted">Job dicatat di ${esc(rutin?.code||'proyek rutin')}; Section Head dapat membuatkan proyeknya.</div>`})}
+    <label>Klasifikasi job *</label><select id="j_k">${(studio?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+    ${locInput('j_lk', F.me.region_id)}
+    <label>Objek / bagian *</label><input id="j_t" required placeholder="mis. Blok A sisi barat, Kavling K6-11">
+    <div class="card soft" id="j_pv" style="margin:10px 0 0"></div>
     <label>Dasar pekerjaan *</label><input id="j_r" required placeholder="mis. permintaan lisan Pak Andi (PE) 08.00">
     <label>Work Order terkait</label><select id="j_w"><option value="">— Tanpa WO / permintaan baru (tulis di "Dasar pekerjaan") —</option>${wos.map(w=>`<option value="${w.id}">${esc(w.code)} — ${esc(w.title)}</option>`).join('')}</select>
     <label>Uraian</label><textarea id="j_d" rows="2"></textarea>
     ${studio?'':`<label>Anggota tim</label>${checks('j_team', us.map(u=>[u.id, `${esc(u.full_name)} · ${ROLE_L[u.role]}`]))}`}
     ${studio?'':`<label class="eq" style="border-style:dashed"><span style="flex:1"><b>＋ Anggota belum punya akun</b><input class="txt" id="j_team_other" placeholder="nama, pisahkan dengan koma"></span></label>`}
-    <div class="row"><div><label>Tanggal</label><input type="date" id="j_wd" value="${today()}"></div><div><label>Target selesai</label><input type="date" id="j_dd" value="${today()}"></div></div>
+    <div class="row"><div><label>Tanggal</label><input type="date" id="j_wd" value="${today()}"></div><div><label>Target selesai</label><input type="date" id="j_dd"></div></div>
     ${studio?'':'<label>Target titik</label><input type="number" id="j_tp" min="0" inputmode="numeric">'}
     <div style="margin-top:14px"><button type="submit" class="y">SIMPAN JOB</button></div>
     <div style="margin-top:8px"><button type="button" class="ghost" onclick="show('${back}')">Batal</button></div></form></div>`;
+  wireJob('j_k','j_lk','j_t','j_wd','j_dd','j_pv');
   $('#jf').onsubmit = async e => { e.preventDefault();
+    const lok = $('#j_lk').value.trim(); if (!studio && !lok) return toast('Isi lokasi', true);
     const id = uuid(), loc = isNewPick('j_p') ? ($('#j_loc').value||'').trim() : null;
-    if (isNewPick('j_p') && !loc) return toast('Tulis nama lokasi / proyek baru', true);
+    if (isNewPick('j_p') && !loc) return toast('Tulis nama proyek baru', true);
     const p = isNewPick('j_p') ? rutin : prj.find(x => x.id === val('j_p'));
     if (!p) return toast('Daftar proyek belum terunduh — sambungkan internet sekali', true);
     const others = ($('#j_team_other')?.value||'').trim();
-    const desc = [$('#j_d').value.trim(), others ? 'Anggota tanpa akun: ' + others : ''].filter(Boolean).join(' · ') || null;
-    const job = {id, project_id:p.id, title:$('#j_t').value.trim(), description:desc, job_type:$('#j_k').value, work_date:$('#j_wd').value,
-      due_date:$('#j_dd').value||$('#j_wd').value, team:picked('j_team'), target_points:+($('#j_tp')?.value||0)||null, work_order_id:$('#j_w')?.value||null, reason:$('#j_r').value.trim(), location:loc};
+    const desc = [$('#j_d').value.trim(), loc ? 'Proyek baru: ' + loc : '', others ? 'Anggota tanpa akun: ' + others : ''].filter(Boolean).join(' · ') || null;
+    const job = {id, project_id:p.id, object:$('#j_t').value.trim(), title:[(jtO($('#j_k').value).name||'Job').split(' / ')[0], lok, $('#j_t').value.trim()].filter(Boolean).join(' · '), description:desc, job_type:$('#j_k').value, work_date:$('#j_wd').value,
+      due_date:$('#j_dd').value||$('#j_wd').value, team:picked('j_team'), target_points:+($('#j_tp')?.value||0)||null, work_order_id:$('#j_w')?.value||null, reason:$('#j_r').value.trim(), location:lok||null};
     await DB.put('outbox',{id, owner:F.me.id, type:'job', job, created:Date.now(), title:job.title});
     const as = await cacheGet('assignments')||[];
-    as.push({id, project_id:p.id, projects:{code:p.code, name:p.name}, location_text:loc, category:studio?'studio':'lapangan', title:job.title, description:job.description, job_type:job.job_type, assigned_to:F.me.id, team_member_ids:job.team,
+    as.push({id, project_id:p.id, projects:{code:p.code, name:p.name}, location_text:lok||null, category:studio?'studio':'lapangan', title:job.title, description:job.description, job_type:job.job_type, assigned_to:F.me.id, team_member_ids:job.team,
       work_date:job.work_date, due_date:job.due_date, priority:2, status:'planned', progress_pct:0, target_points:job.target_points, origin:'surveyor', job_approval:'pending', accepted_at:new Date().toISOString()});
     await cacheSet('assignments', as);
     toast(navigator.onLine ? 'Job diusulkan ke Section Head' : 'Job disimpan di HP — terkirim saat ada sinyal'); sync();
@@ -496,13 +516,14 @@ window.qfPick = aid => { const inp = $('#qf_'+aid); inp.onchange = async e => { 
 
 // ---------- check-in / out / posisi ----------
 async function presence(kind, assignment_id, equipment_ids, equipment_other){
-  toast('Membaca GPS…'); const g = await getGPS();
+  if (F.gpsBusy) return toast('Tunggu, GPS sedang dibaca…'); F.gpsBusy = true; document.querySelectorAll('#app button').forEach(b=>b.disabled = true);
+  toast('Membaca GPS…'); let g = null; try { g = await getGPS(); } finally { F.gpsBusy = false; }
   const row = {client_id:uuid(), user_id:F.me.id, assignment_id:assignment_id||null, kind, at:new Date().toISOString(), equipment_ids:equipment_ids||[],
     geom:ewkt(g), accuracy_m:g?.acc ?? null, device_info:navigator.userAgent.slice(0,120)};
   if (equipment_other) row.equipment_other = equipment_other;
   await DB.put('outbox',{id:row.client_id, owner:F.me.id, type:'checkin', row, created:Date.now()});
   if(kind!=='position') await cacheSet('presence',{kind, at:row.at, assignment_id:row.assignment_id});
-  toast(`${kind==='check_in'?'Check-in':kind==='check_out'?'Check-out':'Posisi'} tercatat${g?` (±${g.acc} m)`:' tanpa GPS'}`);
+  toast(`${kind==='check_in'?'Check-in':kind==='check_out'?'Check-out':'Posisi'} tercatat${g?` (±${g.acc} m)`:' TANPA LOKASI — nyalakan GPS & izinkan lokasi'}`, !g);
   sync(); show('home');
 }
 window.checkIn = () => presence('check_in', val('ci_as'), picked('ci_eq'), otherOf('ci_eq'));
@@ -612,13 +633,18 @@ window.olahForm = async id => {
   $('#app').innerHTML = `<div class="card"><h2>Laporan hasil olah → Section Head</h2><div class="muted">${esc(h.project_code)} · ${esc(h.assignment_title)} · dari ${esc(h.from_name)}</div>
     <label>Ringkasan hasil olah *</label><textarea id="o_s" rows="3">Olah data ${esc(h.assignment_title)}</textarea>
     <div class="row"><div><label>Titik diolah</label><input type="number" id="o_p" value="${h.points_count||0}"></div><div><label>Luas (ha)</label><input type="number" id="o_a" step="0.01"></div></div>
-    <label>Kendala / catatan</label><textarea id="o_i" rows="2"></textarea>
-    <div class="muted" style="margin-top:6px">Berkas hasil olah & hasil QA/QC dilampirkan dari Portal (laptop) agar hasil QA/QC otomatis ikut.</div>
+    <label>Berkas hasil</label><input type="file" id="o_f" multiple>
+    <label>Kendala (wajib bila belum ada berkas hasil)</label><textarea id="o_i" rows="2"></textarea>
+    <div class="muted" style="margin-top:6px">Data titik CSV/TXT lebih mudah diolah di Portal › Papan Job › Olah & periksa otomatis.</div>
     <div style="margin-top:12px"><button class="y" id="o_go">KIRIM KE SECTION HEAD</button></div><div style="margin-top:8px"><button class="ghost" onclick="show('inbox')">Batal</button></div></div>`;
   $('#o_go').onclick = async () => { if (!navigator.onLine) return toast('Butuh internet', true);
-    const {error} = await sb.from('processing_reports').insert({id:uuid(), project_id:h.project_id, handover_ids:[h.id], summary:$('#o_s').value.trim(), points_processed:+$('#o_p').value||0,
+    const fs = [...$('#o_f').files], ids = [], B = $('#o_go'); if (!fs.length && !$('#o_i').value.trim()) return toast('Lampirkan berkas hasil, atau jelaskan kendalanya', true);
+    B.disabled = true; try { for (const f of fs) { const path = `${h.project_id}/hasil/${h.assignment_id}/${uuid()}_${safeName(f.name)}`; toast('Mengunggah '+f.name+'…'); await up('processed', path, f); const fid = uuid();
+      const {error:e1} = await sb.from('survey_files').insert({id:fid, project_id:h.project_id, assignment_id:h.assignment_id, file_name:f.name, format:fmtOf(f.name), bucket:'processed', storage_path:path, size_bytes:f.size, stage:'processed', survey_date:today(), metadata:{source:'hasil_olah', handover_id:h.id}}); if (e1) throw e1; ids.push(fid); } }
+    catch(e) { B.disabled = false; return toast(e.message, true); }
+    const {error} = await sb.from('processing_reports').insert({id:uuid(), project_id:h.project_id, file_ids:ids, handover_ids:[h.id], summary:$('#o_s').value.trim(), points_processed:+$('#o_p').value||0,
       area_ha:$('#o_a').value?+$('#o_a').value:null, issues:$('#o_i').value.trim()||null, submitted_by:F.me.id});
-    if (error) return toast(error.message, true); toast('Laporan olah dikirim ke Section Head'); show('inbox'); };
+    B.disabled = false; if (error) return toast(error.message, true); toast('Laporan olah dikirim ke Section Head'); show('inbox'); };
 };
 VIEWS.dpreport = async () => {
   const all = (await cacheGet('assignments')||[]), mineS = a => a.category === 'studio' && mineA(a);
@@ -697,12 +723,13 @@ const catRoles = cat => cat === 'studio' ? ['data_processor'] : ['surveyor','asi
 const fieldOpts = (sel, cat = 'lapangan') => F.userList.filter(u=>catRoles(cat).includes(u.role)).map(u=>`<option value="${u.id}" ${u.id===sel?'selected':''}>${esc(u.full_name)} · ${esc(F.regions.find(r=>r.id===u.region_id)?.code||'')}</option>`).join('');
 const teamChecks = (name, sel=[], cat = 'lapangan') => F.userList.filter(u=>catRoles(cat).includes(u.role)).map(u=>`<label class="eq"><input type="checkbox" name="${name}" value="${u.id}" ${sel.includes(u.id)?'checked':''}><span>${esc(u.full_name)} · ${ROLE_L[u.role]} · ${esc(F.regions.find(r=>r.id===u.region_id)?.code||'')}</span></label>`).join('');
 window.woForm = async () => {
-  if (needNet()) return; await loadUsers();
+  if (needNet()) return; await loadUsers(); await loadRef();
   $('#app').innerHTML = `<div class="card"><h2>Work Order baru</h2><form id="wf">
     <label>Sumber</label><select id="w_s"><option value="masterplanning">Divisi Masterplanning</option><option value="divisi_lain">Divisi lain</option><option value="internal">Internal tim survey</option></select>
     <div class="row"><div><label>Divisi peminta</label><input id="w_dv"></div><div><label>Nama peminta</label><input id="w_rq"></div></div>
     <label>No. memo / email</label><input id="w_ref">
     <label>Judul pekerjaan *</label><input id="w_t" required>
+    <label>Lokasi</label><input id="w_lk" list="w_lk_l" placeholder="pilih dari daftar, atau ketik bila baru"><datalist id="w_lk_l">${(F.loc||[]).map(l=>`<option value="${esc(l.name)}">${esc(l.code)}</option>`).join('')}</datalist>
     <label>Uraian</label><textarea id="w_d" rows="2"></textarea>
     <div class="row"><div><label>Jenis</label><select id="w_k">${JOB_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
       <div><label>Tim</label><select id="w_r">${F.regions.map(r=>`<option value="${r.id}" ${r.id===F.me.region_id?'selected':''}>${r.code}</option>`).join('')}</select></div></div>${sowSel('w_sow')}
@@ -710,11 +737,11 @@ window.woForm = async () => {
     <div style="margin-top:14px"><button type="submit" class="y">SIMPAN WORK ORDER</button></div><div style="margin-top:8px"><button type="button" class="ghost" onclick="show('wo')">Batal</button></div></form></div>`;
   $('#wf').onsubmit = async e => { e.preventDefault();
     const {error} = await sb.from('work_orders').insert({source:$('#w_s').value, requesting_division:$('#w_dv').value||null, requester_name:$('#w_rq').value||null, reference_no:$('#w_ref').value||null,
-      title:$('#w_t').value.trim(), description:$('#w_d').value||null, job_type:$('#w_k').value, region_id:+$('#w_r').value, priority:+$('#w_p').value, sow_code:$('#w_sow').value||null, due_date:$('#w_due').value||null});
+      title:$('#w_t').value.trim(), location_text:$('#w_lk').value.trim()||null, description:$('#w_d').value||null, job_type:$('#w_k').value, region_id:+$('#w_r').value, priority:+$('#w_p').value, sow_code:$('#w_sow').value||null, due_date:$('#w_due').value||null});
     if (error) return toast(error.message, true); toast('Work Order tersimpan'); show('wo'); };
 };
 window.jobForm = async (woId, catIn) => {
-  if (needNet()) return; await loadUsers();
+  if (needNet()) return; await loadUsers(); await loadRef();
   const w = (F.shWos||[]).find(x=>x.id===woId) || {};
   const cat = catIn || (studioType(w.job_type) ? 'studio' : 'lapangan');
   const reg = w.region_id || F.me.region_id, rutin = F.projects.find(p=>p.code===`${F.regions.find(r=>r.id===reg)?.code}-RUTIN`);
@@ -722,15 +749,17 @@ window.jobForm = async (woId, catIn) => {
     <label>Proyek *</label>${pickNew('b_p', F.projects.map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]), 'Proyek baru', {selected:w.project_id||rutin?.id,
       box:`<div class="row"><div><label>Kode proyek *</label><input id="b_pc" placeholder="${esc(F.regions.find(r=>r.id===reg)?.code||'KWC')}-2026-0xx"></div><div><label>Tim</label><select id="b_pr">${F.regions.map(r=>`<option value="${r.id}" ${r.id===reg?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
         <label>Nama proyek *</label><input id="b_pn" value="${esc(w.title||'')}">`})}
-    <label>Judul job *</label><input id="b_t" required value="${esc(w.title||'')}">
-    <label>Jenis</label><select id="b_k">${(cat==='studio'?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}" ${k===w.job_type?'selected':''}>${l}</option>`).join('')}</select>${sowSel('b_sow', w.sow_code)}
+    <label>Klasifikasi job *</label><select id="b_k">${(cat==='studio'?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}" ${k===w.job_type?'selected':''}>${l}</option>`).join('')}</select>${locInput('b_lk', reg, w.location_text)}
+    <label>Objek / bagian *</label><input id="b_t" required value="${esc(w.title||'')}" placeholder="mis. Blok A sisi barat">
+    <div class="card soft" id="b_pv" style="margin:10px 0 0"></div>${sowSel('b_sow', w.sow_code)}
     <label>${cat==='studio'?'PIC Data Processing':'PIC Surveyor'} *</label><select id="b_pic" required>${fieldOpts(null, cat)}</select>
     <label>${cat==='studio'?'Data Processing lain (opsional)':'Asisten / anggota tim'}</label>${teamChecks('b_team', [], cat)}
-    <div class="row"><div><label>Mulai</label><input type="date" id="b_wd" value="${today()}"></div><div><label>Tenggat *</label><input type="date" id="b_dd" required value="${w.due_date||today()}"></div></div>
+    <div class="row"><div><label>Mulai</label><input type="date" id="b_wd" value="${today()}"></div><div><label>Tenggat *</label><input type="date" id="b_dd" required value="${w.due_date||''}"></div></div>
     ${cat==='studio'?'':'<label>Target titik</label><input type="number" id="b_tp" min="0">'}
     <label>Instruksi</label><textarea id="b_d" rows="2">${esc(w.description||'')}</textarea>
     <div style="margin-top:14px"><button type="submit" class="y">TERBITKAN JOB</button></div><div style="margin-top:8px"><button type="button" class="ghost" onclick="show('wo')">Batal</button></div></form></div>`;
-  $('#jbf').onsubmit = async e => { e.preventDefault(); const pic = $('#b_pic').value;
+  wireJob('b_k','b_lk','b_t','b_wd','b_dd','b_pv');
+  $('#jbf').onsubmit = async e => { e.preventDefault(); if (cat !== 'studio' && !$('#b_lk').value.trim()) return toast('Isi lokasi', true); const pic = $('#b_pic').value;
     let pid = val('b_p');
     if (isNewPick('b_p')) {
       const code = ($('#b_pc').value||'').trim().toUpperCase(), name = ($('#b_pn').value||'').trim(), rid = +$('#b_pr').value;
@@ -740,7 +769,7 @@ window.jobForm = async (woId, catIn) => {
       const {error:pe} = await sb.from('projects').insert({id:pid, code, name, region_id:rid, status:'active', utm_epsg:epsg, crs_horizontal:`SRGI2013 / UTM ${epsg-32700}S`, start_date:today()});
       if (pe) return toast(pe.message, true); F.projects = null; F.userList = null;
     }
-    const {error} = await sb.from('assignments').insert({id:uuid(), project_id:pid, title:$('#b_t').value.trim(), job_type:$('#b_k').value, sow_code:$('#b_sow').value||null, assigned_to:pic,
+    const {error} = await sb.from('assignments').insert({id:uuid(), project_id:pid, title:$('#b_t').value.trim(), object_name:$('#b_t').value.trim(), location_text:$('#b_lk').value.trim()||null, job_type:$('#b_k').value, sow_code:$('#b_sow').value||null, assigned_to:pic,
       team_member_ids:picked('b_team').filter(x=>x!==pic), work_date:$('#b_wd').value, due_date:$('#b_dd').value, target_points:+($('#b_tp')?.value||0)||null, category:cat,
       description:$('#b_d').value||null, work_order_id:w.id||null, priority:w.priority||2});
     if (error) return toast(error.message, true); toast('Job diterbitkan — muncul di HP PIC & tim'); show('wo'); };
@@ -758,19 +787,19 @@ window.rotForm = async id => {
 VIEWS.approve = async () => {
   if (needNet()) return; await loadUsers();
   const [jp, fr, pr, dd, cr, other] = await Promise.all([
-    q(sb.from('assignments').select('id,title,proposal_note,assigned_to,created_at,job_type,projects(code)').eq('job_approval','pending')),
+    q(sb.from('assignments').select('id,job_code,title,proposal_note,assigned_to,created_at,due_date,job_type,projects(code)').eq('job_approval','pending')),
     q(sb.from('field_reports').select('id,report_date,activities,points_collected,user_id,obstacles,equipment_issues,assignments(title),field_photos(id)').eq('status','submitted').order('created_at')),
     q(sb.from('processing_reports').select('*').eq('status','submitted').order('submitted_at')),
     q(sb.from('dp_daily_reports').select('*').eq('status','submitted').order('report_date')),
     q(sb.from('change_requests').select('*').eq('status','pending').order('requested_at')),
     q(sb.from('v_review_queue').select('entity_type').in('entity_type',['survey_file']))]);
-  const done = await q(sb.from('assignments').select('id,title,assigned_to,submitted_at,submit_note,projects(code)').eq('status','submitted').order('submitted_at'));
+  const done = await q(sb.from('assignments').select('id,job_code,title,assigned_to,submitted_at,submit_note,projects(code)').eq('status','submitted').order('submitted_at'));
   const btn = (e, id) => `<div class="row" style="margin-top:8px"><button class="g" onclick="dec('${e}','${id}','approved')">SETUJUI</button><button class="r" onclick="dec('${e}','${id}','returned')">${e==='job_proposal'||e==='change_request'?'TOLAK':'KEMBALIKAN'}</button></div>`;
   const sec = (t, n) => `<div class="card soft"><h2>${t} (${n})</h2></div>`;
   $('#app').innerHTML =
-    sec(ENT.job_proposal, jp.length) + jp.map(a=>`<div class="card"><span class="tag code">${esc(a.projects?.code)}</span><div style="font-weight:600">${esc(a.title)}</div>
-      <div class="muted">${esc(F.users[a.assigned_to]||'')} · ${esc(jt(a.job_type))} · ${fmtDT(a.created_at)}</div><div>Dasar: ${esc(a.proposal_note||'')}</div>${btn('job_proposal',a.id)}</div>`).join('')
-  + sec('Job diajukan selesai', done.length) + done.map(a=>`<div class="card"><span class="tag code">${esc(a.projects?.code)}</span><div style="font-weight:600">${esc(a.title)}</div>
+    sec(ENT.job_proposal, jp.length) + jp.map(a=>`<div class="card">${codeT(a)}<div style="font-weight:600">${esc(a.title)}</div>
+      <div class="muted">${esc(F.users[a.assigned_to]||'')} · ${esc(jt(a.job_type))} · tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div><div>Dasar: ${esc(a.proposal_note||'')}</div>${btn('job_proposal',a.id)}</div>`).join('')
+  + sec('Job diajukan selesai', done.length) + done.map(a=>`<div class="card">${codeT(a)}<div style="font-weight:600">${esc(a.title)}</div>
       <div class="muted">${esc(F.users[a.assigned_to]||'')} · ${a.submitted_at?fmtDT(a.submitted_at):''}</div>${a.submit_note?`<div>${esc(a.submit_note)}</div>`:''}${btn('assignment',a.id)}</div>`).join('')
   + sec(ENT.field_report, fr.length) + fr.map(r=>`<div class="card"><div style="font-weight:600">${esc(F.users[r.user_id]||'')} — ${esc(r.assignments?.title)}</div>
       <div class="muted">${new Date(r.report_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · ${r.points_collected} titik · ${(r.field_photos||[]).length} foto</div><div>${esc(r.activities)}</div>
@@ -835,7 +864,7 @@ async function sync(){
           const {error} = await sb.from('field_checkins').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
         } else if(it.type==='job'){
           const j = it.job; const {error} = await sb.rpc('propose_job', {p_id:j.id, p_project:j.project_id, p_title:j.title, p_description:j.description, p_job_type:j.job_type,
-            p_work_date:j.work_date, p_due_date:j.due_date, p_team:j.team, p_target_points:j.target_points, p_work_order:j.work_order_id, p_reason:j.reason, p_location:j.location||null}); if(error) throw error;
+            p_work_date:j.work_date, p_due_date:j.due_date, p_team:j.team, p_target_points:j.target_points, p_work_order:j.work_order_id, p_reason:j.reason, p_location:j.location||null, p_object:j.object||null}); if(error) throw error;
         } else if(it.type==='submitjob'){
           const {error} = await sb.rpc('submit_job', {p_assignment:it.assignment_id, p_note:it.note}); if(error) throw error;
         } else if(it.type==='hold'){

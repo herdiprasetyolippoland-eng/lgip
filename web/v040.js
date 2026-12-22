@@ -154,7 +154,7 @@ PAGES.home = async m => {
         ${todo(cr.filter(c => c.status === 'pending').length, 'Perubahan data menunggu Section Head', 'changes', 'info')}
         ${todo(cr.filter(c => c.status === 'rejected').length, 'Perubahan data ditolak (14 hari)', 'changes', 'serious')}</div></div>
       <div class="card"><h2 style="margin-top:0">Catatan</h2><div class="muted" style="font-size:13px">Laporan harian & laporan olah Anda ditinjau Section Head. Penilaian kinerja dikelola Section Head dan Head of Masterplanning.</div></div></div>
-      <div class="toolbar"><button onclick="dpDailyForm()">+ Laporan harian</button><button class="ghost" onclick="preportForm()">+ Laporan olah data</button><button class="ghost" onclick="proposeForm('studio')">+ Job studio baru (usulan)</button></div>`;
+      <div class="toolbar"><button onclick="dpDailyForm()">+ Laporan harian</button><button class="ghost" onclick="go('board')">Papan Job</button><button class="ghost" onclick="proposeForm('studio')">+ Job studio baru (usulan)</button></div>`;
   } else if (isField()) {
     const [as, ho, rp, k] = await Promise.all([run(sb.from('assignments').select('id,accepted_at,status,job_approval,assigned_to').in('status', ['planned','in_progress','returned'])),
       run(sb.from('data_handovers').select('status').eq('from_user', S.me.id).eq('status', 'dikembalikan')),
@@ -223,7 +223,7 @@ window.woClose = (id, status) => form(status === 'selesai' ? 'Tutup Work Order (
 window.woJob = async id => {
   const w = await run(sb.from('work_orders').select('*').eq('id', id).single());
   const rutin = S.projects.find(p => p.code === `${regCode(w.region_id)}-RUTIN`);
-  assignForm(null, {work_order_id:w.id, project_id:w.project_id || rutin?.id, title:w.title, description:w.description, job_type:w.job_type, sow_code:w.sow_code, priority:w.priority, due_date:w.due_date,
+  assignForm(null, {work_order_id:w.id, project_id:w.project_id || rutin?.id, title:w.title, location_text:w.location_text, description:w.description, job_type:w.job_type, sow_code:w.sow_code, priority:w.priority, due_date:w.due_date,
     category:isStudioType(w.job_type) ? 'studio' : 'lapangan'});
 };
 window.woJobs = async (id, code) => {
@@ -259,9 +259,9 @@ PAGES.assignments = async (m, fixedCat) => {
      <select onchange="S._asFilter=this.value;go('${page}')"><option value="aktif" ${fs === 'aktif' ? 'selected' : ''}>Aktif</option><option value="semua" ${fs === 'semua' ? 'selected' : ''}>Semua</option></select></div>
    <div class="card" style="overflow-x:auto">${table(rows, [
      {l:'Proyek', f:r => `<span class="mono">${esc(projCode(r.project_id))}</span>`},
-     {l:'Job', f:r => `${fixedCat ? '' : tag(CAT[r.category]?.[0] || '—', CAT[r.category]?.[1])}<b>${esc(r.title)}</b><div class="muted" style="font-size:12px">${esc(jobType(r.job_type))}${r.description ? ' · ' + esc(r.description) : ''}</div>
+     {l:'Job', f:r => `<a href="#" class="mono" style="font-size:12px" onclick="jobCardOpen('${r.id}');return false">${esc(r.job_code || '')}</a> ${fixedCat ? '' : tag(CAT[r.category]?.[0] || '—', CAT[r.category]?.[1])}<div><b>${esc(r.title)}</b></div><div class="muted" style="font-size:12px">${esc(jobType(r.job_type))}${r.description ? ' · ' + esc(r.description) : ''}</div>
         <div>${r.work_order_id ? tag(woc(r.work_order_id) || 'WO', 'info') : ''}${sowTag(r.sow_code)}${r.origin === 'surveyor' ? tag(r.category === 'studio' ? 'Usulan Data Processing' : 'Usulan surveyor', r.job_approval === 'pending' ? 'warn' : r.job_approval === 'rejected' ? 'crit' : 'good') : ''}
-        ${r.job_approval === 'pending' ? tag('Menunggu persetujuan', 'warn') : ''}${r.location_text ? tag('Lokasi baru: ' + r.location_text, 'serious') : ''}</div>${r.proposal_note ? `<div class="muted" style="font-size:11.5px">Dasar: ${esc(r.proposal_note)}</div>` : ''}
+        ${r.job_approval === 'pending' ? tag('Menunggu persetujuan', 'warn') : ''}</div>${r.proposal_note ? `<div class="muted" style="font-size:11.5px">Dasar: ${esc(r.proposal_note)}</div>` : ''}
         ${r.status === 'submitted' ? `<div style="font-size:11.5px;color:var(--good)">Diajukan selesai ${fmtDT(r.submitted_at)}${r.submit_note ? ' — ' + esc(r.submit_note) : ''}</div>` : ''}`},
      {l:'PIC · tim', f:r => esc(userName(r.assigned_to)) + (r.team_member_ids?.length ? `<div class="muted" style="font-size:11px">+ ${r.team_member_ids.map(userName).join(', ')}</div>` : '')},
      {l:'Diterima', f:r => r.accepted_at ? `<span class="muted" style="font-size:12px">${fmtDT(r.accepted_at)}</span>` : tag('Belum', 'warn')},
@@ -360,7 +360,7 @@ PAGES.handovers = async m => {
   if (fs === 'aktif') q = q.in('status', ['dikirim','diterima','dikembalikan']);
   const rows = await run(q);
   m.innerHTML = `<h1>Serah Terima Data</h1><div class="sub">PIC Surveyor & asisten menyerahkan data lapangan dan dokumentasi ke Data Processing regional. Data Processing menerima (atau mengembalikan bila kurang), mengolah, lalu melaporkan ke Section Head. Waktu kirim → terima → laporan menjadi KPI.</div>
-   <div class="toolbar">${isField() || isSH() ? '<button onclick="hoForm()">+ Kirim data</button>' : ''}${isDP() ? '<button onclick="preportForm()">+ Laporan olah data</button>' : ''}
+   <div class="toolbar">${isField() || isSH() ? '<button onclick="hoForm()">+ Kirim data</button>' : ''}
      <select onchange="S._hoF=this.value;go('handovers')"><option value="aktif" ${fs === 'aktif' ? 'selected' : ''}>Aktif</option><option value="semua" ${fs === 'semua' ? 'selected' : ''}>Semua</option></select></div>
    <div class="card" style="overflow-x:auto">${table(rows, [
      {l:'Dikirim', f:r => `${fmtDT(r.sent_at)}<div class="muted" style="font-size:11.5px">ukur ${fmtD(r.survey_date)}</div>`},
@@ -373,7 +373,7 @@ PAGES.handovers = async m => {
         + (r.returned_note ? `<div style="color:var(--serious);font-size:12px">${esc(r.returned_note)}</div>` : '')},
      {l:'', f:r => `<div style="display:flex;gap:4px;flex-wrap:wrap">${(isDP() || isSH()) && r.status === 'dikirim' ? `<button class="sm ok" onclick="hoReceive('${r.id}')">Terima</button>` : ''}${
         (isDP() || isSH()) && ['dikirim','diterima'].includes(r.status) ? `<button class="sm bad" onclick="hoReturn('${r.id}')">Kembalikan</button>` : ''}${
-        isDP() && r.status === 'diterima' ? `<button class="sm" onclick="preportForm('${r.id}')">Laporkan hasil olah</button>` : ''}</div>`}
+        isDP() && r.status === 'diterima' ? `<button class="sm" onclick="olahHandover('${r.id}')">Olah otomatis</button><button class="sm" onclick="preportForm('${r.id}')">Laporkan hasil olah</button>` : ''}</div>`}
    ], 'Belum ada serah terima data')}</div>`;
 };
 window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima — silakan diolah'); go('handovers'); };
@@ -415,7 +415,7 @@ window.hoForm = async (aid, kind = 'data_lapangan') => {
 PAGES.preports = async m => {
   const rows = await run(sb.from('processing_reports').select('*').order('submitted_at', {ascending:false}).limit(200));
   m.innerHTML = `<h1>Laporan Olah Data</h1><div class="sub">Data Processing melaporkan hasil pengolahan (berkas hasil olah / produk, jumlah titik, hasil QA/QC otomatis) ke Section Head untuk ditinjau & disetujui. Disetujui → serah terima data selesai; data lanjut divalidasi.</div>
-   <div class="toolbar">${isDP() ? '<button onclick="preportForm()">+ Laporan olah data</button>' : ''}</div>
+   <div class="toolbar">${isDP() ? `<button onclick="go('board')">Buka Papan Job</button>` : ''}</div>
    <div class="card" style="overflow-x:auto">${table(rows, [
      {l:'Dikirim', f:r => fmtDT(r.submitted_at)}, {l:'Proyek', f:r => `<span class="mono">${esc(projCode(r.project_id))}</span>`},
      {l:'Oleh', f:r => esc(userName(r.submitted_by))},
@@ -671,7 +671,7 @@ roleMatrix = function () {
 // =====================================================================
 window.submitJob = (id, cat) => form('Ajukan job selesai ke Section Head', [
   {type:'html', html:cat === 'studio' ? '<div class="muted" style="font-size:12.5px">Syarat job studio: job sudah disebut di laporan harian Data Processing Anda.</div>'
-    : '<div class="muted" style="font-size:12.5px">Syarat: sudah ada laporan harian dan serah terima data ke Data Processing. Job tanpa data (mis. hanya peninjauan) wajib diberi alasan.</div>'},
+    : '<div class="muted" style="font-size:12.5px">Syarat: sudah ada laporan harian dan berkas data ukur (bukan hanya foto) sudah dikirim. Job tanpa data wajib diberi alasan.</div>'},
   {n:'note', l:cat === 'studio' ? 'Ringkasan keluaran (berkas, gambar, laporan)' : 'Ringkasan hasil / alasan bila tanpa serah terima data', type:'textarea', rows:3}],
   async d => { await run(sb.rpc('submit_job', {p_assignment:id, p_note:d.note})); toast('Job diajukan selesai — menunggu Section Head'); go(S.page); }, 'Ajukan selesai');
 
