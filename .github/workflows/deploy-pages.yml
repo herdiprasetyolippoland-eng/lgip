@@ -13,7 +13,7 @@ concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.d1.outputs.page_url || steps.d.outputs.page_url }}' }
     steps:
       - uses: actions/checkout@v4
       - name: Susun situs
@@ -26,5 +26,13 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
+      - name: Tunggu paket tercatat di GitHub
+        run: sleep 20
+      - id: d1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.d1.outcome == 'failure'
+        run: sleep 60
       - id: d
+        if: steps.d1.outcome == 'failure'
         uses: actions/deploy-pages@v4
