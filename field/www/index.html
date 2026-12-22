@@ -128,6 +128,10 @@ const JOB_TYPES_L = [['topografi','Topografi'],['batas','Batas / patok'],['stake
 const JOB_TYPES_S = [['olah_data','Pengolahan data'],['drafting','Gambar / drafting CAD'],['laporan','Laporan / berita acara'],['update_database','Update database / register'],['peta_layout','Peta & layout'],['analisis','Analisis spasial / volume'],['studio_lainnya','Lainnya (studio)']];
 const JOB_TYPES = [...JOB_TYPES_L, ...JOB_TYPES_S];
 const studioType = k => JOB_TYPES_S.some(x => x[0] === k);
+const sowL = c => (F.sow||[]).find(s=>s.code===c), sowT = c => c ? `<span class="tag" title="${esc(sowL(c)?.name||'')}">SOW ${esc(c)}</span>` : '';
+const sowSel = (id, v) => `<label>Scope of work</label><select id="${id}"><option value="">Otomatis dari jenis</option>${(F.sow||[]).map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${s.code} — ${esc(s.name)}</option>`).join('')}</select>`;
+const stg = a => a.on_hold ? `<span class="tag bad">90 Hold</span>` : a.stage ? `<span class="tag">${esc(a.stage.stage_code)} ${esc(a.stage.stage_name)}</span>` : `<span class="tag">${({planned:'Direncanakan',in_progress:'Berjalan',returned:'Dikembalikan',submitted:'Diajukan'})[a.status]||a.status}</span>`;
+const holdB = a => a.assigned_to===F.me.id && ['planned','in_progress','returned'].includes(a.status) && a.job_approval!=='rejected' ? `<button class="ghost" style="margin:4px 0 12px" onclick="holdJob('${a.id}')">${a.on_hold?'Lanjutkan job':'Tahan job (Hold)'}</button>` : '';
 const jt = k => (JOB_TYPES.find(x => x[0] === k) || [k, ''])[1];
 const ST = {dikirim:['Menunggu diterima DP','warn'], diterima:['Diterima — diolah',''], dikembalikan:['Dikembalikan','bad'], dilaporkan:['Dilaporkan ke Section Head',''], selesai:['Selesai','ok'],
   submitted:['Menunggu review',''], approved:['Disetujui','ok'], returned:['Dikembalikan','bad'], pending:['Menunggu approval','warn'], rejected:['Ditolak','bad']};
@@ -215,7 +219,8 @@ async function refreshData(){
     if (me) { const changed = me.role !== F.me.role || me.active !== F.me.active; F.me = me; await cacheSet('me', me);
       if (changed) { if (!me.active) return location.reload(); buildTabs(); } }          // peran diubah Section Head → modul ikut berubah
     const g = group();
-    const jobs = sb.from('assignments').select('*, projects(code,name,region_id)').in('status',['planned','in_progress','returned','submitted']).order('due_date');
+    const jobs = Promise.all([sb.from('assignments').select('*, projects(code,name,region_id)').in('status',['planned','in_progress','returned','submitted']).order('due_date'), sb.from('v_job_stage').select('id,stage_code,stage_name,progress_pct').in('status',['planned','in_progress','returned','submitted'])])
+      .then(([a, s]) => { (a.data||[]).forEach(x => { x.stage = (s.data||[]).find(z=>z.id===x.id) || null; }); return a; });
     if (g === 'field') {
       const [as, eq, last, prj, us, wo, ho] = await Promise.all([jobs,
         sb.from('v_equipment_register').select('id,id_instrumen,jenis,merk,tipe,status_kalibrasi,berlaku_sd,boleh_dipakai,tim,region_id').order('id_instrumen'),
@@ -310,13 +315,13 @@ VIEWS.home = async () => {
    <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti password</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 function cardA(a){
-  const late = a.due_date < today() && a.status!=='submitted';
+  const late = a.due_date < today() && a.status!=='submitted' && !a.on_hold;
   return `<div class="card as p${a.priority}" onclick="openReport('${a.id}')" role="button" tabindex="0">
-    <div><span class="tag code">${esc(a.projects?.code||'')}</span><span class="tag">${({planned:'Direncanakan',in_progress:'Berjalan',returned:'Dikembalikan',submitted:'Diajukan'})[a.status]||a.status}</span>${late?'<span class="tag bad">Terlambat</span>':''}
+    <div><span class="tag code">${esc(a.projects?.code||'')}</span>${stg(a)}${a.status==='returned'?'<span class="tag warn">Dikembalikan</span>':''}${sowT(a.sow_code)}${late?'<span class="tag bad">Terlambat</span>':''}
       ${a.origin==='surveyor'?`<span class="tag ${a.job_approval==='pending'?'warn':a.job_approval==='rejected'?'bad':'ok'}">${a.job_approval==='pending'?'Usulan — menunggu approval':a.job_approval==='rejected'?'Usulan ditolak':'Usulan disetujui'}</span>`:''}
       ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}</div>
     <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(jt(a.job_type))}${a.location_text?' · <b>Lokasi baru: '+esc(a.location_text)+'</b>':''}${a.description?' · '+esc(a.description):''}</div>
-    <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · progres ${a.progress_pct}%${a.target_points?` · target ${a.target_points} titik`:''}</div></div>`;
+    <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} · progres ${a.stage?a.stage.progress_pct:a.progress_pct}%${a.target_points?` · target ${a.target_points} titik`:''}</div>${a.on_hold?`<div style="font-weight:600;color:var(--crit)">Ditahan: ${esc(a.hold_reason||'')}</div>`:''}</div>`;
 }
 VIEWS.tasks = async () => {
   const as = (await cacheGet('assignments')||[]).filter(a => mineA(a) && a.category !== 'studio');
@@ -325,13 +330,23 @@ VIEWS.tasks = async () => {
      <button class="y" style="margin-top:10px" onclick="newJob()">+ JOB BARU (usulan)</button></div>
    ${as.map(a=>cardA(a) + `<div class="row" style="margin:-6px 0 12px">${a.accepted_at?'':`<button class="g" onclick="acceptJob('${a.id}')">Terima job</button>`}<button class="ghost" onclick="sendFor('${a.id}')">Kirim data</button></div>`
      + (a.assigned_to===F.me.id && ['planned','in_progress','returned'].includes(a.status) && a.job_approval!=='rejected' ? `<button class="ghost" style="margin:-4px 0 12px" onclick="finishJob('${a.id}')">Ajukan job selesai</button>` : '')
-     + qfBlock(a, pk.filter(p=>p.assignment_id===a.id))).join('')||'<div class="muted">Belum ada job. Buat job baru di atas, atau sambungkan internet untuk mengunduh job.</div>'}
+     + holdB(a) + qfBlock(a, pk.filter(p=>p.assignment_id===a.id))).join('')||'<div class="muted">Belum ada job. Buat job baru di atas, atau sambungkan internet untuk mengunduh job.</div>'}
    <button class="ghost" onclick="refreshData().then(()=>show('tasks'))">Perbarui dari server</button>`;
 };
 window.acceptJob = async id => {
   await DB.put('outbox',{id:uuid(), owner:F.me.id, type:'accept', assignment_id:id, created:Date.now(), title:'Terima job'});
   const as = await cacheGet('assignments')||[]; const x = as.find(a=>a.id===id); if(x){ x.accepted_at = new Date().toISOString(); await cacheSet('assignments', as); }
   toast('Job diterima'); sync(); show(F.tab);
+};
+window.holdJob = async id => {
+  const as = await cacheGet('assignments')||[], a = as.find(x=>x.id===id), back = a.category==='studio'?'studio':'tasks';
+  const go = async (hold, reason) => { await DB.put('outbox',{id:uuid(), owner:F.me.id, type:'hold', assignment_id:id, hold, reason, created:Date.now(), title:a.title});
+    a.on_hold = hold; a.hold_reason = reason; await cacheSet('assignments', as); toast((hold?'Job ditahan':'Job dilanjutkan')+(navigator.onLine?'':' — terkirim saat ada sinyal')); sync(); show(back); };
+  if (a.on_hold) return go(false, null);
+  $('#app').innerHTML = `<div class="card"><h2>Tahan job (Hold)</h2><div style="font-weight:600">${esc(a.title)}</div><div class="muted">Progres tidak berubah; alert keterlambatan berhenti sampai job dilanjutkan.</div>
+    <label>Alasan *</label><textarea id="hd_r" rows="3" placeholder="mis. izin akses belum keluar, cuaca, alat servis"></textarea>
+    <div style="margin-top:12px"><button class="y" id="hd_go">TAHAN JOB</button></div><div style="margin-top:8px"><button class="ghost" onclick="show('${back}')">Batal</button></div></div>`;
+  $('#hd_go').onclick = () => { const r = $('#hd_r').value.trim(); if (!r) return toast('Alasan wajib diisi', true); go(true, r); };
 };
 window.finishJob = async id => {
   const a = (await cacheGet('assignments')||[]).find(x => x.id === id);
@@ -368,13 +383,13 @@ VIEWS.studio = async () => {
   const as = (await cacheGet('assignments')||[]).filter(a => a.category === 'studio' && mineA(a));
   $('#app').innerHTML = `<div class="card soft"><h2>Job Studio</h2><div class="muted">Work Order pengolahan data dari Section Head: olah data, gambar, laporan, update database. Terima job, laporkan progres lewat laporan harian, lalu ajukan selesai.</div>
      <button class="y" style="margin-top:10px" onclick="newJob('studio')">＋ JOB STUDIO BARU (usulan)</button></div>
-   ${as.map(a => `<div class="card as p${a.priority}"><span class="tag code">${esc(a.projects?.code||'')}</span><span class="tag">${esc(jt(a.job_type)||'Studio')}</span>
+   ${as.map(a => `<div class="card as p${a.priority}"><span class="tag code">${esc(a.projects?.code||'')}</span><span class="tag">${esc(jt(a.job_type)||'Studio')}</span>${stg(a)}${sowT(a.sow_code)}
        ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}${a.status==='submitted'?'<span class="tag ok">Diajukan selesai</span>':''}${a.job_approval==='pending'?'<span class="tag warn">Usulan — menunggu approval</span>':''}
-       ${a.due_date < today() && a.status!=='submitted'?'<span class="tag bad">Terlambat</span>':''}
-     <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(a.description||'')}</div>
+       ${a.due_date < today() && a.status!=='submitted' && !a.on_hold?'<span class="tag bad">Terlambat</span>':''}
+     <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(a.description||'')}</div>${a.on_hold?`<div style="font-weight:600;color:var(--crit)">Ditahan: ${esc(a.hold_reason||'')}</div>`:''}
      <div class="muted" style="margin-top:4px">Tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
      <div class="row" style="margin-top:10px">${a.accepted_at?'':`<button class="g" onclick="acceptJob('${a.id}')">Terima job</button>`}
-       <button class="ghost" onclick="F.dpFor='${a.id}';show('dpreport')">Lapor progres</button></div>
+       <button class="ghost" onclick="F.dpFor='${a.id}';show('dpreport')">Lapor progres</button></div>${holdB(a)}
      ${['planned','in_progress','returned'].includes(a.status) && a.assigned_to===F.me.id && a.job_approval!=='rejected' ? `<button class="ghost" style="margin-top:8px" onclick="finishJob('${a.id}')">Ajukan job selesai</button>` : ''}</div>`).join('')
      || '<div class="card muted">Belum ada job studio. Buat usulan di atas bila Section Head belum memberikan.</div>'}
    <button class="ghost" onclick="refreshData().then(()=>show('studio'))">Perbarui dari server</button>`;
@@ -656,21 +671,22 @@ VIEWS.shhome = async () => {
 };
 VIEWS.wo = async () => {
   if (needNet()) return; await loadUsers();
-  const [wos, as] = await Promise.all([q(sb.from('v_work_orders').select('*').in('status',['baru','diproses']).order('created_at',{ascending:false})),
+  const [wos, stgs, as] = await Promise.all([q(sb.from('v_work_orders').select('*').in('status',['baru','diproses']).order('created_at',{ascending:false})), q(sb.from('v_job_stage').select('id,stage_code,stage_name').in('status',['planned','in_progress','returned','submitted'])),
     q(sb.from('assignments').select('*, projects(code)').in('status',['planned','in_progress','returned','submitted']).order('due_date'))]);
-  F.shWos = wos; F.shJobs = as;
+  as.forEach(a => { a.stage = stgs.find(s=>s.id===a.id); }); F.shWos = wos; F.shJobs = as;
   $('#app').innerHTML = `<div class="row" style="margin-bottom:12px"><button class="y" onclick="woForm()">+ WORK ORDER</button></div>
    <div class="row" style="margin-bottom:12px"><button class="ghost" onclick="jobForm(null,'lapangan')">+ Job lapangan</button><button class="ghost" onclick="jobForm(null,'studio')">+ Job studio</button></div>
    <div class="card soft"><h2>Work Order aktif (${wos.length})</h2></div>
-   ${wos.map(w=>`<div class="card as p${w.priority}"><span class="tag code">${esc(w.code)}</span><span class="tag ${w.status==='baru'?'warn':''}">${w.status==='baru'?'Baru':'Diproses'}</span><span class="tag">${esc(w.region_code)}</span>
+   ${wos.map(w=>`<div class="card as p${w.priority}"><span class="tag code">${esc(w.code)}</span><span class="tag ${w.status==='baru'?'warn':''}">${w.status==='baru'?'Baru':'Diproses'}</span><span class="tag">${esc(w.region_code)}</span>${sowT(w.sow_code)}
      <div style="font-weight:600;margin-top:6px">${esc(w.title)}</div><div class="muted">${esc([w.requesting_division,w.requester_name].filter(Boolean).join(' · ')||w.source)} · ${w.jobs} job${w.pic_names?' · '+esc(w.pic_names):''}</div>
      <button style="margin-top:8px" onclick="jobForm('${w.id}')">Buat job ${studioType(w.job_type)?'studio':'lapangan'} dari WO</button></div>`).join('')||'<div class="muted card">Tidak ada WO aktif.</div>'}
    <div class="card soft"><h2>Job aktif (${as.length})</h2></div>
-   ${as.map(a=>`<div class="card"><span class="tag code">${esc(a.projects?.code)}</span><span class="tag ${a.category==='studio'?'warn':''}">${a.category==='studio'?'Studio':'Lapangan'}</span>${a.accepted_at?'<span class="tag ok">Diterima</span>':'<span class="tag warn">Belum diterima</span>'}${a.job_approval==='pending'?'<span class="tag warn">Usulan</span>':''}
+   ${as.map(a=>`<div class="card"><span class="tag code">${esc(a.projects?.code)}</span><span class="tag ${a.category==='studio'?'warn':''}">${a.category==='studio'?'Studio':'Lapangan'}</span>${stg(a)}${sowT(a.sow_code)}${a.accepted_at?'<span class="tag ok">Diterima</span>':'<span class="tag warn">Belum diterima</span>'}${a.job_approval==='pending'?'<span class="tag warn">Usulan</span>':''}
      <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">PIC ${esc(F.users?.[a.assigned_to]||'')}${(a.team_member_ids||[]).length?' + '+a.team_member_ids.map(x=>esc(F.users?.[x]||'')).join(', '):''} · tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
      <button class="ghost" style="margin-top:8px" onclick="rotForm('${a.id}')">Rotasi tim</button></div>`).join('')}`;
 };
 async function loadUsers(){ if (F.userList && F.projects) return F.userList;
+  F.sow = await q(sb.from('ref_sow').select('code,name,active').eq('active',true).order('code'));
   F.userList = await q(sb.from('profiles').select('id,full_name,role,region_id,active').eq('active',true).order('full_name'));
   F.users = Object.fromEntries(F.userList.map(u=>[u.id,u.full_name])); F.regions = await q(sb.from('regions').select('id,code,name').order('id'));
   F.projects = await q(sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code')); return F.userList; }
@@ -686,12 +702,12 @@ window.woForm = async () => {
     <label>Judul pekerjaan *</label><input id="w_t" required>
     <label>Uraian</label><textarea id="w_d" rows="2"></textarea>
     <div class="row"><div><label>Jenis</label><select id="w_k">${JOB_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
-      <div><label>Tim</label><select id="w_r">${F.regions.map(r=>`<option value="${r.id}" ${r.id===F.me.region_id?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
+      <div><label>Tim</label><select id="w_r">${F.regions.map(r=>`<option value="${r.id}" ${r.id===F.me.region_id?'selected':''}>${r.code}</option>`).join('')}</select></div></div>${sowSel('w_sow')}
     <div class="row"><div><label>Prioritas</label><select id="w_p"><option value="1">Tinggi</option><option value="2" selected>Sedang</option><option value="3">Rendah</option></select></div><div><label>Tenggat</label><input type="date" id="w_due"></div></div>
     <div style="margin-top:14px"><button type="submit" class="y">SIMPAN WORK ORDER</button></div><div style="margin-top:8px"><button type="button" class="ghost" onclick="show('wo')">Batal</button></div></form></div>`;
   $('#wf').onsubmit = async e => { e.preventDefault();
     const {error} = await sb.from('work_orders').insert({source:$('#w_s').value, requesting_division:$('#w_dv').value||null, requester_name:$('#w_rq').value||null, reference_no:$('#w_ref').value||null,
-      title:$('#w_t').value.trim(), description:$('#w_d').value||null, job_type:$('#w_k').value, region_id:+$('#w_r').value, priority:+$('#w_p').value, due_date:$('#w_due').value||null});
+      title:$('#w_t').value.trim(), description:$('#w_d').value||null, job_type:$('#w_k').value, region_id:+$('#w_r').value, priority:+$('#w_p').value, sow_code:$('#w_sow').value||null, due_date:$('#w_due').value||null});
     if (error) return toast(error.message, true); toast('Work Order tersimpan'); show('wo'); };
 };
 window.jobForm = async (woId, catIn) => {
@@ -704,7 +720,7 @@ window.jobForm = async (woId, catIn) => {
       box:`<div class="row"><div><label>Kode proyek *</label><input id="b_pc" placeholder="${esc(F.regions.find(r=>r.id===reg)?.code||'KWC')}-2026-0xx"></div><div><label>Tim</label><select id="b_pr">${F.regions.map(r=>`<option value="${r.id}" ${r.id===reg?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
         <label>Nama proyek *</label><input id="b_pn" value="${esc(w.title||'')}">`})}
     <label>Judul job *</label><input id="b_t" required value="${esc(w.title||'')}">
-    <label>Jenis</label><select id="b_k">${(cat==='studio'?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}" ${k===w.job_type?'selected':''}>${l}</option>`).join('')}</select>
+    <label>Jenis</label><select id="b_k">${(cat==='studio'?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}" ${k===w.job_type?'selected':''}>${l}</option>`).join('')}</select>${sowSel('b_sow', w.sow_code)}
     <label>${cat==='studio'?'PIC Data Processing':'PIC Surveyor'} *</label><select id="b_pic" required>${fieldOpts(null, cat)}</select>
     <label>${cat==='studio'?'Data Processing lain (opsional)':'Asisten / anggota tim'}</label>${teamChecks('b_team', [], cat)}
     <div class="row"><div><label>Mulai</label><input type="date" id="b_wd" value="${today()}"></div><div><label>Tenggat *</label><input type="date" id="b_dd" required value="${w.due_date||today()}"></div></div>
@@ -721,7 +737,7 @@ window.jobForm = async (woId, catIn) => {
       const {error:pe} = await sb.from('projects').insert({id:pid, code, name, region_id:rid, status:'active', utm_epsg:epsg, crs_horizontal:`SRGI2013 / UTM ${epsg-32700}S`, start_date:today()});
       if (pe) return toast(pe.message, true); F.projects = null; F.userList = null;
     }
-    const {error} = await sb.from('assignments').insert({id:uuid(), project_id:pid, title:$('#b_t').value.trim(), job_type:$('#b_k').value, assigned_to:pic,
+    const {error} = await sb.from('assignments').insert({id:uuid(), project_id:pid, title:$('#b_t').value.trim(), job_type:$('#b_k').value, sow_code:$('#b_sow').value||null, assigned_to:pic,
       team_member_ids:picked('b_team').filter(x=>x!==pic), work_date:$('#b_wd').value, due_date:$('#b_dd').value, target_points:+($('#b_tp')?.value||0)||null, category:cat,
       description:$('#b_d').value||null, work_order_id:w.id||null, priority:w.priority||2});
     if (error) return toast(error.message, true); toast('Job diterbitkan — muncul di HP PIC & tim'); show('wo'); };
@@ -819,6 +835,8 @@ async function sync(){
             p_work_date:j.work_date, p_due_date:j.due_date, p_team:j.team, p_target_points:j.target_points, p_work_order:j.work_order_id, p_reason:j.reason, p_location:j.location||null}); if(error) throw error;
         } else if(it.type==='submitjob'){
           const {error} = await sb.rpc('submit_job', {p_assignment:it.assignment_id, p_note:it.note}); if(error) throw error;
+        } else if(it.type==='hold'){
+          const {error} = await sb.rpc('hold_job', {p_assignment:it.assignment_id, p_hold:it.hold, p_reason:it.reason}); if(error) throw error;
         } else if(it.type==='accept'){
           const {error} = await sb.rpc('accept_job', {p_assignment:it.assignment_id}); if(error) throw error;
         } else if(it.type==='report'){
@@ -860,7 +878,7 @@ async function sync(){
   if(fail) toast(`${fail} data gagal dikirim — dicoba lagi otomatis`, true);
   if(F.tab==='outbox') VIEWS.outbox();
 }
-const OUTL = {submitjob:'Ajukan job selesai', report:'Laporan harian', qfield:'Hasil QField', handover:'Serah terima data', job:'Job baru (usulan)', accept:'Terima job', dpdaily:'Laporan harian DP'};
+const OUTL = {hold:'Hold / lanjut job', submitjob:'Ajukan job selesai', report:'Laporan harian', qfield:'Hasil QField', handover:'Serah terima data', job:'Job baru (usulan)', accept:'Terima job', dpdaily:'Laporan harian DP'};
 VIEWS.outbox = async () => {
   const q = (await myOutbox()).sort((a,b)=>a.created-b.created);
   $('#app').innerHTML = `<div class="card"><h2>Antrean sinkron</h2><div class="muted">${q.length?`${q.length} data tersimpan di HP menunggu dikirim.`:'Semua data sudah terkirim.'}</div>

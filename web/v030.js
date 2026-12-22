@@ -59,10 +59,14 @@ PAGES.equipment = async m => {
        {l:'', f:r => canAdm ? `<button class="sm ghost" onclick="swEdit('${r.id}')">Ubah</button>` : ''}])}</div>
      <div class="muted" style="font-size:12px">Lisensi dipisah dari alat ukur karena tidak dikalibrasi. Kunci lisensi TIDAK disimpan; isi hanya rujukan kontrak/PO.</div>`;
   } else if (tab === 'personel') {
-    const rows = await run(sb.from('personnel').select('*').order('code'));
+    const seeHr = is('team_leader','head_geodetic','admin');
+    const [rows, hr] = await Promise.all([run(sb.from('personnel').select('*').order('code')), seeHr ? run(sb.from('personnel_hr').select('*')) : []]);
     b.innerHTML = `<div class="toolbar">${canAdm ? '<button onclick="psEdit()">+ Personel</button>' : ''}</div>
-     <div class="card" style="overflow-x:auto">${table(rows, [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Nama', k:'full_name'},
+     <div class="card" style="overflow-x:auto">${table(rows, [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Nama', f:r => `${esc(r.full_name)}<div class="muted" style="font-size:11.5px">${esc(r.specialization || '')}</div>`},
        {l:'Tim', f:r => esc(S.regions.find(x => x.id === r.region_id)?.code || '—')}, {l:'Jabatan', f:r => esc(ROLE[r.position] || r.position || '—')},
+       {l:'Wilayah kerja', f:r => esc(r.work_area || '—')}, {l:'Entitas', f:r => r.entity === 'OS' ? tag('Outsource', 'warn') : esc(r.entity || '—')},
+       ...(seeHr ? [{l:'NIK', f:r => `<span class="mono">${esc(hr.find(h => h.personnel_id === r.id)?.employee_no || '—')}</span>`}] : []),
+       {l:'Atasan', f:r => esc(rows.find(x => x.id === r.supervisor_id)?.code || '—')},
        {l:'Email', f:r => esc(r.email || '—')}, {l:'Akun LGIP', f:r => r.profile_id ? tag('Terhubung', 'good') : tag('Belum', 'warn')},
        {l:'', f:r => canAdm ? `<button class="sm ghost" onclick="psEdit('${r.id}')">Ubah</button>` : ''}])}</div>
      <div class="muted" style="font-size:12px">Personel bisa dicatat sebelum punya akun. Saat akun dengan email yang sama dibuat, keduanya terhubung otomatis.</div>`;
@@ -107,20 +111,20 @@ window.eqEdit = async id => {
 };
 window.calForm = (id, code) => form(`Catat kalibrasi — ${code}`, [
   {type:'row', items:[{n:'calibrated_on', l:'Tanggal kalibrasi', type:'date', req:1}, {n:'valid_until', l:'Berlaku s/d (kosong = otomatis +interval)', type:'date'}]},
-  {type:'row', items:[{n:'institution', l:'Lembaga / laboratorium'}, {n:'certificate_no', l:'No. sertifikat'}]},
+  {type:'row', items:[{n:'institution', l:'Lembaga / laboratorium'}, {n:'certificate_no', l:'No. sertifikat'}]}, {n:'standard_ref', l:'Standar acuan', hint:'mis. ISO 17123-8 (GNSS), ISO 17123-3 & -4 (total station), ISO 17123-2 (waterpass)'},
   {n:'file', l:'Sertifikat (PDF / foto, opsional)', type:'file', accept:'.pdf,image/*'}, {n:'notes', l:'Catatan', type:'textarea', rows:2}, ...crField()
 ], async d => {
   let certificate_path = null;
   if (d.file?.length) { const f = d.file[0]; certificate_path = `kalibrasi/${code}/${Date.now()}_${f.name.replace(/[^\w.\-]+/g, '_')}`;
     const up = await sb.storage.from('reference').upload(certificate_path, f); if (up.error) throw up.error; }
   const res = await saveData('equipment_calibrations', null, {equipment_id:id, calibrated_on:d.calibrated_on, valid_until:d.valid_until, institution:d.institution,
-    certificate_no:d.certificate_no, certificate_path, notes:d.notes, _reason:d._reason});
+    certificate_no:d.certificate_no, standard_ref:d.standard_ref, data_source:'Input portal', certificate_path, notes:d.notes, _reason:d._reason});
   if (res === 'saved') toast('Kalibrasi tercatat — status & alert diperbarui otomatis'); go('equipment');
 }, 'Simpan kalibrasi');
 window.calHist = async id => {
   const rows = await run(sb.from('equipment_calibrations').select('*').eq('equipment_id', id).order('calibrated_on', {ascending:false}));
   $('#modalBox').innerHTML = `<h1>Riwayat kalibrasi</h1>${table(rows, [{l:'Tanggal', f:r => fmtDate(r.calibrated_on)}, {l:'Berlaku s/d', f:r => fmtDate(r.valid_until)},
-    {l:'Lembaga', k:'institution'}, {l:'No. sertifikat', k:'certificate_no'},
+    {l:'Lembaga', k:'institution'}, {l:'No. sertifikat', f:r => esc(r.certificate_no || '—') + (/sintetis/i.test(r.data_source || '') ? ' ' + tag('belum aktual', 'warn') : '')}, {l:'Standar', f:r => esc(r.standard_ref || '—')},
     {l:'Sertifikat', f:r => r.certificate_path ? `<button class="sm ghost" onclick="dl('reference','${esc(r.certificate_path)}')">Unduh</button>` : '—'}, {l:'Catatan', k:'notes'}], 'Belum ada riwayat kalibrasi')}
     <div style="text-align:right;margin-top:12px"><button onclick="closeModal()">Tutup</button></div>`;
   $('#modal').style.display = 'flex';
@@ -140,14 +144,22 @@ window.swEdit = async id => {
 window.psEdit = async id => {
   let p = {active:true};
   if (id) p = await run(sb.from('personnel').select('*').eq('id', id).single());
+  const canHr = is('team_leader','admin'), nik = canHr && id ? (await run(sb.from('personnel_hr').select('*').eq('personnel_id', id)))[0]?.employee_no : null;
   form(id ? `Ubah ${p.code}` : 'Personel baru', [
     {type:'row', items:[{n:'code', l:'Kode', v:p.code, req:1, hint:'P01, P02, …'}, {n:'full_name', l:'Nama lengkap', v:p.full_name, req:1}]},
     {type:'row', items:[{n:'region_id', l:'Tim', type:'select', v:p.region_id, opts:S.regions.map(r => [r.id, r.code])}, {n:'position', l:'Jabatan', type:'select', v:p.position, opts:Object.entries(ROLE)}]},
+    {type:'row', items:[{n:'specialization', l:'Spesialisasi', v:p.specialization}, {n:'work_area', l:'Wilayah kerja', v:p.work_area}]},
+    {type:'row', items:[{n:'entity', l:'Entitas', type:'select', v:p.entity, opts:[['LK','LK'],['LC','LC'],['GMTD','GMTD'],['OS','OS — Outsource']]}, {n:'supervisor_id', l:'Atasan', type:'select', v:p.supervisor_id, opts:(await personnelOpts()).filter(x => x[0] !== id)}]},
+    ...(canHr ? [{n:'employee_no', l:'NIK (hanya terlihat Section Head / Head)', v:nik}] : []),
     {type:'row', items:[{n:'email', l:'Email kantor', type:'email', v:p.email}, {n:'profile_id', l:'Akun LGIP', type:'select', v:p.profile_id, opts:S.profiles.map(u => [u.id, u.full_name])}]},
     {n:'active', l:'Aktif', type:'checkbox', v:p.active}, ...crField()
   ], async d => { d.region_id = d.region_id ? +d.region_id : null; d.code = d.code.toUpperCase();
     if (is('data_processor')) delete d.profile_id;
-    await saveData('personnel', id, d); S._regTab = 'personel'; go('equipment'); });
+    const no = d.employee_no; delete d.employee_no;
+    const res = await saveData('personnel', id, d);
+    if (canHr && res === 'saved' && (no || '') !== (nik || '')) { const pid = id || (await run(sb.from('personnel').select('id').eq('code', d.code).single())).id;
+      await run(sb.from('personnel_hr').upsert({personnel_id:pid, employee_no:no || null})); }
+    S._regTab = 'personel'; go('equipment'); });
 };
 
 // =====================================================================

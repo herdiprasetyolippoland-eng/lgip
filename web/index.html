@@ -163,8 +163,8 @@ const SHAPE = {raw:'<rect x="1.5" y="1.5" width="9" height="9" fill="none" strok
   approved:'<circle cx="6" cy="6" r="5" fill="currentColor"/>'};
 function stage(s){ return `<span class="stage s-${s}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">${SHAPE[s]}</svg>${String(s).toUpperCase()}</span>`; }
 function meter(pct, kind){ const p=Math.max(0,Math.min(100,Number(pct)||0));
-  const col = kind ? `var(--${kind})` : 'var(--accent)';
-  return `<div class="meter"><div class="bar"><i style="width:${p}%;background:${col}"></i></div><span>${num(p,1)}%</span></div>`; }
+  const col = kind ? `;background:var(--${kind})` : '';
+  return `<div class="meter"><div class="bar"><i style="width:${p}%${col}"></i></div><span>${num(p,1)}%</span></div>`; }
 const STAT = {
   planned:['Direncanakan','info'], in_progress:['Berjalan','info'], submitted:['Diajukan','warn'], returned:['Dikembalikan','serious'],
   approved:['Disetujui','good'], cancelled:['Batal','info'], draft:['Draft','info'], active:['Aktif','good'], on_hold:['Ditunda','warn'],
@@ -263,12 +263,14 @@ async function claimAdmin(){ const r = await run(sb.rpc('claim_first_admin')); t
 sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.me) boot(); if(ev==='SIGNED_OUT') showLogin(); });
 
 async function loadMaster(){
-  const [r,p,u,d] = await Promise.all([
+  const [r,p,u,d,sw,js,rl] = await Promise.all([
     sb.from('regions').select('*').order('id'),
     sb.from('projects').select('id,code,name,region_id,status,utm_epsg').order('code'),
     sb.from('profiles').select('id,full_name,role,region_id,active').order('full_name'),
-    sb.from('survey_code_dictionary').select('*').order('code')]);
+    sb.from('survey_code_dictionary').select('*').order('code'),
+    sb.from('ref_sow').select('*').order('code'), sb.from('ref_job_status').select('*').order('code'), sb.from('ref_role').select('*')]);
   S.regions=r.data||[]; S.projects=p.data||[]; S.profiles=u.data||[]; S.dict=d.data||[];
+  S.sow=sw.data||[]; S.jstat=js.data||[]; S.refRole=rl.data||[];
 }
 const regName = id => S.regions.find(r=>r.id===id)?.name || '—';
 const userName = id => S.profiles.find(p=>p.id===id)?.full_name || '—';

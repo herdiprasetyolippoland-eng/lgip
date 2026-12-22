@@ -1,4 +1,4 @@
-# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.4
+# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.5
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v0.4.5 (penyesuaian register SGP 22 Des 2026):** 14 scope of work + RACI, status job 00–99 dengan progres kumulatif, Hold beralasan, atribut personel (spesialisasi, wilayah, entitas, atasan; NIK hanya untuk Section Head / Head), standar & sumber sertifikat kalibrasi, halaman **Referensi Kerja**. Skrip: `10_v045.sql` (struktur) lalu `11_data_register.sql` (data personel & instrumen — internal, tidak ada di repo publik). `06_seed_register.sql` tidak boleh dijalankan lagi setelahnya.
 
 **Baru di v0.4.4:** akun baru & reset password langsung dari Portal › Pengguna & Peran (fungsi server `supabase/functions/lgip-akun`, dipasang di Supabase › Edge Functions); password awal wajib diganti; APK ditandatangani dengan kunci tetap yang dibuat otomatis dan disimpan di `lgip_private.settings` — **cadangkan database**, karena tanpa kunci itu pembaruan APK tidak bisa dipasang menimpa versi lama.
 
@@ -119,8 +121,8 @@ Database → Extensions → **Enable**:
 - **pg_cron**: pemindaian alert tiap 15 menit.
 - **pg_net**: memicu worker seketika saat pekerjaan dibuat.
 
-### Langkah 3 — Jalankan 9 skrip SQL (urut, `09_v043.sql` terakhir)
-SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`.
+### Langkah 3 — Jalankan 11 skrip SQL (urut, `11_data_register.sql` terakhir)
+SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
 Pesan berawalan `NOTICE` itu normal.
 
 ### Langkah 4 — Pengaturan login
