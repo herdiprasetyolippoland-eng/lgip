@@ -10,6 +10,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
+**Baru di v0.5.1:** Portal dan Command Center hanya untuk Section Head dan Data Processing; Data Processing hanya melihat proyek, job, data dan peringatan di wilayah kerjanya (dijaga RLS); PIC Surveyor dan asisten hanya memakai Android; dasbor realtime Beranda dan Ruang Kendali. Skrip: `17_v051.sql`.
+
 **Baru di v0.5.0:** kode titik mengikuti **MPD-SVY-STD-01** (121 kode + awalan `ab-`, kontrol garis, atribut) di QA/QC, surface, dan kamus Portal/Android; kode proyek dibuat dari blok wilayah kerja (`KWC-CRESTWD`, lintas blok `KWC-LINTAS`); Work Order oleh Head of Masterplanning; job diterbitkan Section Head dengan target sesuai klasifikasi; notifikasi ke Surveyor, asisten dan Data Processing. Skrip: `16_v050.sql`.
 
 **Baru di v0.4.9:** identitas baru *Lippoland Geo-Survey Intelligence Platform*; **Wilayah Kerja** (75 blok, pembagian PIC/Data Processing/asisten & SOW per personel, impor–ekspor Excel); akses Portal & Command Center dan tampilan Android berbeda per peran; pemakaian instrumen; alur terintegrasi & status realtime. Skrip: `15_v049.sql`.
@@ -131,8 +133,8 @@ Database → Extensions → **Enable**:
 - **pg_cron**: pemindaian alert tiap 15 menit.
 - **pg_net**: memicu worker seketika saat pekerjaan dibuat.
 
-### Langkah 3 — Jalankan 16 skrip SQL (urut, `16_v050.sql` terakhir)
-SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql`, `16_v050.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
+### Langkah 3 — Jalankan 17 skrip SQL (urut, `17_v051.sql` terakhir)
+SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql`, `16_v050.sql`, `17_v051.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
 Pesan berawalan `NOTICE` itu normal.
 
 ### Langkah 4 — Pengaturan login
