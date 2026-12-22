@@ -412,7 +412,7 @@ VIEWS.studio = async () => {
      <div class="row" style="margin-top:10px">${a.accepted_at?'':`<button class="g" onclick="acceptJob('${a.id}')">Terima job</button>`}
        <button class="ghost" onclick="F.dpFor='${a.id}';show('dpreport')">Lapor progres</button></div>${holdB(a)}
      ${['planned','in_progress','returned'].includes(a.status) && a.assigned_to===F.me.id && a.job_approval!=='rejected' ? `<button class="ghost" style="margin-top:8px" onclick="finishJob('${a.id}')">Ajukan job selesai</button>` : ''}</div>`).join('')
-     || '<div class="card muted">Belum ada job studio. Buat usulan di atas bila Section Head belum memberikan.</div>'}
+     || '<div class="card muted">Belum ada job studio dari Section Head.</div>'}
    <button class="ghost" onclick="refreshData().then(()=>show('studio'))">Perbarui dari server</button>`;
 };
 window.newJob = async (back = 'home') => {
@@ -420,10 +420,10 @@ window.newJob = async (back = 'home') => {
   const prj = (await cacheGet('projects')||[]).filter(p => p.region_id === F.me.region_id);
   const us = (await cacheGet('fieldusers')||[]).filter(u => u.region_id === F.me.region_id && u.id !== F.me.id);
   const wos = await cacheGet('wos')||[];
-  const rutin = prj.find(p => p.code.endsWith('-RUTIN'));
+  const rutin = prj.find(p => p.code.endsWith('-LINTAS'));
   $('#app').innerHTML = `<div class="card"><h2>${studio?'Job studio baru (usulan)':'Job lapangan baru (usulan)'}</h2><div class="muted">Untuk pekerjaan yang belum diberikan Section Head. Disimpan di HP bila belum ada sinyal.</div>
    <form id="jf">
-    <label>Proyek *</label>${pickNew('j_p', prj.filter(p=>!p.code.endsWith('-RUTIN')).map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]).concat(rutin?[[rutin.id, `${esc(rutin.code)} — pekerjaan rutin / tanpa proyek`]]:[]), 'Proyek belum terdaftar',
+    <label>Proyek *</label>${pickNew('j_p', prj.filter(p=>!p.code.endsWith('-LINTAS')).map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]).concat(rutin?[[rutin.id, `${esc(rutin.code)} — pekerjaan rutin / tanpa proyek`]]:[]), 'Proyek belum terdaftar',
        {selected:rutin?.id, box:`<label>Nama proyek baru *</label><input id="j_loc" placeholder="mis. Cluster Crestwood"><div class="muted">Job dicatat di ${esc(rutin?.code||'proyek rutin')}; Section Head dapat membuatkan proyeknya.</div>`})}
     <label>Klasifikasi job *</label><select id="j_k">${(studio?JOB_TYPES_S:JOB_TYPES_L).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
     ${locInput('j_lk', F.me.region_id)}
@@ -746,7 +746,7 @@ window.jobForm = async (woId, catIn) => {
   if (needNet()) return; await loadUsers(); await loadRef();
   const w = (F.shWos||[]).find(x=>x.id===woId) || {};
   const cat = catIn || (studioType(w.job_type) ? 'studio' : 'lapangan');
-  const reg = w.region_id || F.me.region_id, rutin = F.projects.find(p=>p.code===`${F.regions.find(r=>r.id===reg)?.code}-RUTIN`);
+  const reg = w.region_id || F.me.region_id, rutin = F.projects.find(p=>p.code===`${F.regions.find(r=>r.id===reg)?.code}-LINTAS`);
   $('#app').innerHTML = `<div class="card"><h2>${w.code?'Job '+cat+' dari '+esc(w.code):'Job '+cat+' baru'}</h2><form id="jbf">
     <label>Proyek *</label>${pickNew('b_p', F.projects.map(p=>[p.id, `${esc(p.code)} — ${esc(p.name)}`]), 'Proyek baru', {selected:w.project_id||rutin?.id,
       box:`<div class="row"><div><label>Kode proyek *</label><input id="b_pc" placeholder="${esc(F.regions.find(r=>r.id===reg)?.code||'KWC')}-2026-0xx"></div><div><label>Tim</label><select id="b_pr">${F.regions.map(r=>`<option value="${r.id}" ${r.id===reg?'selected':''}>${r.code}</option>`).join('')}</select></div></div>
@@ -930,5 +930,6 @@ net();
 if('serviceWorker' in navigator && location.protocol==='https:' && location.hostname!=='localhost') navigator.serviceWorker.register('sw.js');
 </script>
 <script src="v049.js"></script>
+<script src="v050.js"></script>
 </body>
 </html>

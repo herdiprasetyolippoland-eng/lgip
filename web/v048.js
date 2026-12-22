@@ -40,7 +40,7 @@ window.assignForm = async (id, pre = {}) => {
   const away = u => lv.filter(l => l.profile_id === u).map(l => ` · ${l.kind} ${fmtD(l.start_date)}–${fmtD(l.end_date)}`).join('');
   const ppl = S.profiles.filter(u => u.active && (studio ? u.role === 'data_processor' : FIELD.includes(u.role))).map(u => [u.id, `${u.full_name} — ${regCode(u.region_id)} · ${ROLE[u.role]}${away(u.id)}`]);
   form(id ? `Ubah ${a.job_code || 'job'}` : studio ? 'Job studio baru (Data Processing)' : 'Job lapangan baru (Surveyor)', [
-    {type:'row', items:[{n:'work_order_id', l:'Work Order', type:'select', v:a.work_order_id, opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])}, {n:'project_id', l:'Proyek', type:'select', req:1, v:a.project_id, opts:projOpts(), hint:'Belum ada proyek: pilih <TIM>-RUTIN'}]},
+    {type:'row', items:[{n:'work_order_id', l:'Work Order', type:'select', v:a.work_order_id, opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])}, {n:'project_id', l:'Proyek', type:'select', req:1, v:a.project_id, opts:projOpts(), hint:'Belum ada proyek: pilih <TIM>-LINTAS'}]},
     {type:'row', items:[{n:'job_type', l:'Klasifikasi job', type:'select', req:1, v:a.job_type, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}, {n:'location', l:'Lokasi (pilih dari daftar, atau ketik bila baru)', v:a.location_text, req:!studio && !id}]},
     {n:'object', l:'Objek / bagian yang dikerjakan', v:a.object_name || (id ? null : a.title), req:!id, hint:id && !a.object_name ? `Nama sekarang: ${a.title}. Isi bila ingin memakai nama baku.` : 'mis. Blok A sisi barat, Kavling K6-11'}, PREV,
     {n:'description', l:studio ? 'Instruksi pengolahan / keluaran yang diminta' : 'Instruksi lapangan', type:'textarea', rows:2, v:a.description}, sowField(a.sow_code),
@@ -59,7 +59,7 @@ window.assignForm = async (id, pre = {}) => {
 };
 window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
   const studio = cat === 'studio', wos = await run(sb.from('work_orders').select('id,code,title').in('status', ['baru','diproses']).order('code'));
-  const projs = S.projects.filter(p => p.region_id === S.me.region_id && ['active','draft'].includes(p.status)), rutin = projs.find(p => p.code.endsWith('-RUTIN'));
+  const projs = S.projects.filter(p => p.region_id === S.me.region_id && ['active','draft'].includes(p.status)), rutin = projs.find(p => p.code.endsWith('-LINTAS'));
   form(studio ? 'Job studio baru (usulan)' : 'Job lapangan baru (usulan)', [
     {type:'row', items:[{n:'job_type', l:'Klasifikasi job', type:'select', req:1, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}, {n:'location', l:'Lokasi (pilih dari daftar, atau ketik bila baru)', req:!studio}]},
     {n:'object', l:'Objek / bagian yang dikerjakan', req:1, hint:'mis. Blok A sisi barat, Kavling K6-11'}, PREV,

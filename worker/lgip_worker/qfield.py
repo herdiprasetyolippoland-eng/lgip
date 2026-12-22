@@ -130,12 +130,12 @@ def handle_qfield_package(job: Job):
     from shapely.geometry import Point
     ctl = job.q("""select distinct on (point_no) point_no, code, description, easting, northing, elevation, stage
                    from survey_points where project_id = %s and stage in ('validated','approved')
-                     and upper(code) in ('BM','CP') and easting is not null
+                     and code_base(code) in ('bm','tbm','cp','gcp','pbk') and easting is not null
                    order by point_no, stage desc""", (proj["id"],))
     data["titik_kontrol"] = [{"geometry": Point(r["easting"], r["northing"], r["elevation"] or 0), "no_titik": r["point_no"],
                               "kode": r["code"], "deskripsi": r["description"], "e": r["easting"], "n": r["northing"],
                               "z": r["elevation"], "sumber": r["stage"]} for r in ctl]
-    codes = job.q("select code, description, feature_class, geom_type from survey_code_dictionary where active order by code")
+    codes = job.q("select code, description, feature_class, geom_type from survey_code_dictionary where active order by sort, code")
     eq = job.q("""select e.code, e.brand_model, e.kind, equipment_cal_status(e.id) st, k.valid_until
                   from equipment e left join lateral (select max(valid_until) valid_until from equipment_calibrations c
                                                       where c.equipment_id = e.id) k on true
@@ -284,7 +284,7 @@ def handle_qfield_import(job: Job):
             with c.copy("copy survey_points (project_id, file_id, stage, point_no, easting, northing, elevation, code, description, ext_id) from stdin") as cp:
                 for no, e, n, z, code, desc, ext in rows:
                     cp.write_row((job.project["id"], fid, "raw", None if no in (None, "nan") else str(no), e, n, z,
-                                  (str(code).upper() if code and str(code) != "nan" else None), desc, ext))
+                                  (str(code).lower() if code and str(code) != "nan" else None), desc, ext))
         new = len(rows)
     # garis & area → layer spasial
     from pyproj import Transformer

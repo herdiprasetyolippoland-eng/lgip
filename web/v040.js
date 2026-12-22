@@ -222,7 +222,7 @@ window.woClose = (id, status) => form(status === 'selesai' ? 'Tutup Work Order (
   async d => { await run(sb.from('work_orders').update({status, status_note:d.status_note}).eq('id', id)); toast('Status Work Order diperbarui'); go('workorders'); });
 window.woJob = async id => {
   const w = await run(sb.from('work_orders').select('*').eq('id', id).single());
-  const rutin = S.projects.find(p => p.code === `${regCode(w.region_id)}-RUTIN`);
+  const rutin = S.projects.find(p => p.code === `${regCode(w.region_id)}-LINTAS`);
   assignForm(null, {work_order_id:w.id, project_id:w.project_id || rutin?.id, title:w.title, location_text:w.location_text, description:w.description, job_type:w.job_type, sow_code:w.sow_code, priority:w.priority, due_date:w.due_date,
     category:isStudioType(w.job_type) ? 'studio' : 'lapangan'});
 };
@@ -292,7 +292,7 @@ window.assignForm = async (id, pre = {}) => {
     .map(u => [u.id, `${u.full_name} — ${regCode(u.region_id)} · ${ROLE[u.role]}${away(u.id)}`]);
   form(id ? `Ubah job ${studio ? 'studio' : 'lapangan'}` : (studio ? 'Job studio baru (Data Processing)' : 'Job lapangan baru (PIC Surveyor)'), [
     {type:'row', items:[{n:'work_order_id', l:'Work Order', type:'select', v:a.work_order_id, opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])},
-                        {n:'project_id', l:'Proyek', type:'select', req:1, v:a.project_id, opts:projOpts(), hint:'Tanpa proyek khusus: pilih <TIM>-RUTIN'}]},
+                        {n:'project_id', l:'Proyek', type:'select', req:1, v:a.project_id, opts:projOpts(), hint:'Tanpa proyek khusus: pilih <TIM>-LINTAS'}]},
     {type:'row', items:[{n:'title', l:'Judul job', v:a.title, req:1}, {n:'job_type', l:'Jenis', type:'select', req:1, v:a.job_type, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}]}, sowField(a.sow_code),
     {n:'description', l:studio ? 'Instruksi pengolahan / keluaran yang diminta' : 'Uraian / instruksi lapangan', type:'textarea', v:a.description},
     {type:'row', items:[{n:'assigned_to', l:studio ? 'PIC Data Processing' : 'PIC Surveyor', type:'select', req:1, v:a.assigned_to, opts:field}, {n:'priority', l:'Prioritas', type:'select', req:1, v:a.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}]},
@@ -312,12 +312,12 @@ window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
   const studio = cat === 'studio';
   const [wos] = await Promise.all([run(sb.from('work_orders').select('id,code,title').in('status', ['baru','diproses']).order('code'))]);
   const projs = S.projects.filter(p => p.region_id === S.me.region_id && ['active','draft'].includes(p.status));
-  const rutin = projs.find(p => p.code.endsWith('-RUTIN'));
+  const rutin = projs.find(p => p.code.endsWith('-LINTAS'));
   form(studio ? 'Job studio baru (usulan Data Processing)' : 'Job lapangan baru (usulan surveyor)', [
     {type:'html', html:'<div class="muted" style="font-size:12.5px">Dipakai bila job harian belum diberikan Section Head. Job langsung bisa dikerjakan & dilaporkan; Section Head menyetujui atau menolak.</div>'},
     {type:'row', items:[{n:'project_id', l:'Proyek', type:'select', req:1, v:rutin?.id, opts:projs.map(p => [p.id, `${p.code} — ${p.name}`])}, {n:'job_type', l:'Jenis', type:'select', req:1, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}]},
     {n:'title', l:'Judul job', req:1}, {n:'description', l:'Uraian pekerjaan', type:'textarea'},
-    {n:'location', l:'Lokasi baru (isi bila proyek/lokasi belum ada di daftar)', hint:'Job dicatat di proyek RUTIN regional; Section Head dapat membuatkan proyeknya'},
+    {n:'location', l:'Lokasi baru (isi bila proyek/lokasi belum ada di daftar)', hint:'Job dicatat di proyek lintas blok tim sampai Section Head memeriksa bloknya'},
     {n:'reason', l:'Dasar pekerjaan (siapa yang meminta, kapan)', req:1, hint:'mis. Permintaan lisan Pak Andi (Project Engineering) 08.00'},
     {n:'work_order_id', l:'Work Order terkait (bila ada)', type:'select', opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])},
     ...(studio ? [] : [{n:'team', l:'Anggota tim', type:'multi', opts:fieldUsers(true).filter(u => u.id !== S.me.id).map(u => [u.id, `${u.full_name} · ${ROLE[u.role]}`])}]),

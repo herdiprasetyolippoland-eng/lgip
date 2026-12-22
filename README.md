@@ -10,6 +10,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
+**Baru di v0.5.0:** kode titik mengikuti **MPD-SVY-STD-01** (121 kode + awalan `ab-`, kontrol garis, atribut) di QA/QC, surface, dan kamus Portal/Android; kode proyek dibuat dari blok wilayah kerja (`KWC-CRESTWD`, lintas blok `KWC-LINTAS`); Work Order oleh Head of Masterplanning; job diterbitkan Section Head dengan target sesuai klasifikasi; notifikasi ke Surveyor, asisten dan Data Processing. Skrip: `16_v050.sql`.
+
 **Baru di v0.4.9:** identitas baru *Lippoland Geo-Survey Intelligence Platform*; **Wilayah Kerja** (75 blok, pembagian PIC/Data Processing/asisten & SOW per personel, impor–ekspor Excel); akses Portal & Command Center dan tampilan Android berbeda per peran; pemakaian instrumen; alur terintegrasi & status realtime. Skrip: `15_v049.sql`.
 
 **Baru di v0.4.8:** satu alur Section Head – Surveyor – Data Processing: **Papan Job** (giliran siapa & langkah berikutnya), klasifikasi job, kode job & nama berkas otomatis, lokasi baku, olah otomatis CSV/TXT, syarat kelengkapan data, dan lima perbaikan hasil uji coba 22 Des 2026. Skrip: `13_v048.sql`, `14_v048_cepat.sql` (papan cepat).
@@ -129,8 +131,8 @@ Database → Extensions → **Enable**:
 - **pg_cron**: pemindaian alert tiap 15 menit.
 - **pg_net**: memicu worker seketika saat pekerjaan dibuat.
 
-### Langkah 3 — Jalankan 15 skrip SQL (urut, `15_v049.sql` terakhir)
-SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
+### Langkah 3 — Jalankan 16 skrip SQL (urut, `16_v050.sql` terakhir)
+SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql`, `16_v050.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
 Pesan berawalan `NOTICE` itu normal.
 
 ### Langkah 4 — Pengaturan login
@@ -291,7 +293,7 @@ Catatan penting:
 - **Job usulan** bisa langsung dikerjakan & dilaporkan (offline juga); Section Head menyetujui atau menolak (ditolak → batal).
 - **Serah terima** otomatis ditujukan ke Data Processing regional proyek. Berkas ZIP/GPKG berjenis QField langsung diimpor worker.
 - **Perubahan data oleh Data Processing** (instrumen, kalibrasi, lisensi, personel, kamus kode) disimpan sebagai pengajuan sebelum→sesudah dan baru berlaku setelah disetujui Section Head; pengaju tidak dapat menyetujui sendiri. Penulisan langsung ke tabel-tabel ini kini hanya untuk Section Head/admin.
-- **Proyek `<TIM>-RUTIN`** dibuat otomatis per regional sebagai wadah job tanpa proyek/WO khusus.
+- **Proyek `<TIM>-LINTAS`** dibuat otomatis per regional sebagai wadah job tanpa proyek/WO khusus.
 - **KPI** (menu KPI Kegiatan & Personel, ekspor CSV untuk laporan ke HRBP): dihitung dari data, bukan diisi. Lapangan: laporan harian di hari lapangan, disetujui tanpa revisi, serah terima ≤ H+1, job tepat waktu, waktu terima WO. Data Processing: laporan harian per hari kerja (sejak akun dibuat), respon terima data, waktu olah s.d. laporan, laporan olah tanpa revisi, lulus QA/QC. Section Head: waktu respon approval. Target dapat diubah Section Head.
 - **Alert baru**: A13 job usulan > 24 jam, A14 data belum diterima DP > 4 jam, A15 diterima > 2 hari belum dilaporkan, A16 DP tanpa laporan harian kemarin, A17 perubahan data > 24 jam, A18 WO > 1 hari tanpa job, A19 job belum diterima PIC > 8 jam. Semua tertutup otomatis saat kondisi selesai.
 

@@ -814,7 +814,7 @@ PAGES.audit = async m => {
 // COMMAND CENTER
 // =====================================================================
 PAGES.cc_overview = async m => {
-  const [o, h] = await Promise.all([run(sb.from('v_cc_overview').select('*').single()), run(sb.from('v_project_health').select('*').eq('status','active').not('code','like','%-RUTIN').order('code'))]);
+  const [o, h] = await Promise.all([run(sb.from('v_cc_overview').select('*').single()), run(sb.from('v_project_health').select('*').eq('status','active').not('code','like','%-LINTAS').order('code'))]);
   const k = (l,v,s,kind) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v??'—'}</div><div class="s">${s||''}</div></div>`;
   m.innerHTML = `<h1>Ringkasan Eksekutif</h1><div class="sub">Semua angka dihitung langsung dari database · diperbarui ${fmtDT(o.generated_at)}</div>
    <div class="grid kpis">
@@ -949,5 +949,6 @@ window.addEventListener('DOMContentLoaded', boot);
 <script src="v040.js"></script>
 <script src="v048.js"></script>
 <script src="v049.js"></script>
+<script src="v050.js"></script>
 </body>
 </html>

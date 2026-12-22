@@ -9,6 +9,8 @@ import tempfile
 import uuid
 import zipfile
 
+import re
+
 import numpy as np
 from pyproj import Transformer
 from shapely import wkt as swkt
@@ -28,7 +30,7 @@ def _tf(src: int, dst: int):
 def load_points(job: Job, file_ids: list) -> tuple[np.ndarray, list[str], list[str], dict]:
     rows = job.q("""select id, point_no, easting, northing, elevation, code, stage, file_id from survey_points
                     where file_id = any(%s::uuid[]) and easting is not null and northing is not null
-                      and elevation is not null and elevation <> 0 order by id""", (list(map(str, file_ids)),))
+                      and elevation is not null and elevation <> 0 and coalesce(code,'') not in ('xx','ab-xx') order by id""", (list(map(str, file_ids)),))
     if not rows:
         raise JobError("Tidak ada titik berkoordinat & berelevasi pada berkas yang dipilih")
     stages = {}
@@ -36,6 +38,41 @@ def load_points(job: Job, file_ids: list) -> tuple[np.ndarray, list[str], list[s
         stages[r["stage"]] = stages.get(r["stage"], 0) + 1
     xyz = np.array([(r["easting"], r["northing"], r["elevation"]) for r in rows], float)
     return xyz, [r["point_no"] or "" for r in rows], [r["code"] or "" for r in rows], stages
+
+
+def sop_surface(job: Job, file_ids: list):
+    """Standar MPD-SVY-STD-01: kode 'spot' & 'breakline' masuk surface, 'none' hanya digambar, kode di luar standar ditolak.
+    Garis dibentuk menurut kode + nomor garis: b mulai, e akhir, c tutup, n tidak disambung (busur a/ae didekati garis lurus).
+    Hasil: (kode → status surface, daftar breakline, catatan, nama titik → deskripsi asli)."""
+    dic = {r["code"]: r["surface"] for r in job.q("select code, surface from survey_code_dictionary where active")}
+    rows = job.q("""select easting, northing, elevation, code, line_no, ctrl from survey_points where file_id = any(%s::uuid[]) and easting is not null
+                    and northing is not null and elevation is not null and elevation <> 0 order by id""", (list(map(str, file_ids)),))
+    base = lambda c: re.sub(r"^ab-", "", (c or "").lower())
+    out, cur, arcs = [], {}, 0
+    for r in rows:
+        if dic.get(base(r["code"])) != "breakline":
+            continue
+        k, ct = (r["code"], r["line_no"]), (r["ctrl"] or "").split()
+        if "n" in ct:
+            continue
+        if "b" in ct:
+            if len(cur.get(k, [])) > 1:
+                out.append(cur[k])
+            cur[k] = []
+        elif k not in cur:
+            if "c" not in ct:
+                continue                                  # belum dimulai dengan b: tetap titik, tidak disambung
+            cur[k] = []
+        arcs += "a" in ct
+        cur[k].append((r["easting"], r["northing"], r["elevation"]))
+        if "c" in ct and len(cur[k]) > 2:
+            cur[k].append(cur[k][0])
+        if "e" in ct or "c" in ct:
+            if len(cur[k]) > 1:
+                out.append(cur[k])
+            del cur[k]
+    out += [v for v in cur.values() if len(v) > 1]
+    return dic, base, [np.array(v, float) for v in out], arcs
 
 
 def project_boundary_utm(job: Job):
@@ -100,7 +137,7 @@ def _copy_points(job: Job, file_id, project_id, rows, stage="raw", run_id=None, 
         with c.copy("copy survey_points (project_id, file_id, stage, point_no, easting, northing, elevation, code, description, "
                     "source_point_id, run_id) from stdin") as cp:
             for i, (no, e, n, z, d) in enumerate(rows):
-                code = (str(d).split(" ")[0].rstrip("0123456789").upper() or None) if d else None
+                code = (str(d).split(" ")[0].rstrip("0123456789").lower() or None) if d else None
                 cp.write_row((project_id, file_id, stage, str(no) if no is not None else None, e, n,
                               None if z is None or (isinstance(z, float) and math.isnan(z)) else z, code, d or None,
                               source_ids[i] if source_ids else None, run_id))
@@ -468,8 +505,21 @@ def handle_terrain(job: Job):
     if exclude:
         m = np.array([c.upper() not in exclude for c in codes])
         xyz, names = xyz[m], [n for n, k in zip(names, m) if k]
+        codes = [c for c, k in zip(codes, m) if k]
         job.log(f"Kode dikecualikan {sorted(exclude)} → {int((~m).sum())} titik dibuang")
     bls = load_breaklines(job)
+    if p.get("sop", True):
+        dic, base, sop_bl, arcs = sop_surface(job, files)
+        st_ = [dic.get(base(c)) for c in codes]
+        if any(st_):                                      # berkas tanpa kode sama sekali tetap dipakai utuh
+            m = np.array([x in ("spot", "breakline") for x in st_])
+            nn, unk = sum(x == "none" for x in st_), sum(x is None for x in st_)
+            if m.sum() < 3:
+                raise JobError(f"Hanya {int(m.sum())} titik yang masuk surface menurut MPD-SVY-STD-01 ({nn} titik hanya digambar, {unk} kode di luar standar). Perbaiki kode titik tanah (x, xv, bl, tba …) dulu.")
+            xyz, names, codes = xyz[m], [n for n, k in zip(names, m) if k], [c for c, k in zip(codes, m) if k]
+            bls = list(bls) + sop_bl
+            job.log(f"MPD-SVY-STD-01: {int(m.sum())} titik masuk surface, {len(sop_bl)} breakline dari kode garis, {nn} titik hanya digambar, {unk} kode di luar standar tidak dipakai"
+                    + (f"; {arcs} busur didekati garis lurus" if arcs else ""))
     bnd, bnd_txt = resolve_boundary(job, p.get("boundary", "project"))
     if bnd is not None:
         bnd = bnd.buffer(float(p.get("boundary_buffer", 0)))
