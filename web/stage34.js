@@ -68,9 +68,10 @@ window.jobForm = async (kind, pre = {}) => {
   const pid = pre.project || projSel();
   if (!pid) return toast('Buat proyek dulu', true);
   const P = S.projects.find(p => p.id === pid);
-  const inputs = pre.inputs || [];
+  const inputs = pre.inputs || [], perJob = ['terrain','surface_compare','civil3d_export','civil3d_import'].includes(kind), inRoom = S.page === 'room' && S.R?.proyek.id === pid ? S.room : '';
+  const jobs60 = perJob ? await run(sb.from('assignments').select('id,job_code,title').eq('project_id', pid).not('status', 'in', '(cancelled)').order('created_at', {ascending:false})) : [];
   const head = {type:'html', html:`<p class="muted" style="font-size:12.5px">Proyek <b>${esc(P.code)}</b> · EPSG ${P.utm_epsg}. Pekerjaan dijalankan worker di server; hasil masuk Repositori sebagai versi <b>hasil olah</b> dengan jejak asal-usul.</p>`};
-  let fields = [head], build;
+  let fields = [head, ...(perJob ? [{n:'_job', l:'Job', type:'select', req:1, v:inRoom || pre.job || (jobs60.length === 1 ? jobs60[0].id : ''), opts:jobs60.map(j => [j.id, `${j.job_code} — ${j.title}`]), hint:'Hasilnya tersimpan di job ini'}] : [])], build;
   if (kind === 'ingest') {
     fields.push({n:'inputs', l:'Berkas mentah', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => f.stage === 'raw' && POINT_FMT.includes(f.format))},
       {type:'row', items:[{n:'source_epsg', l:'EPSG sumber', type:'number', v:P.utm_epsg, hint:'4326 bila lat/lon (N=lat, E=lon)'},
@@ -92,7 +93,7 @@ window.jobForm = async (kind, pre = {}) => {
     build = d => [[d.inputs], Object.assign({source_epsg:+d.source_epsg}, d.geoid ? {geoid:{bucket:'reference', path:d.geoid, mode:d.mode}} : {})];
   } else if (kind === 'terrain') {
     const bl = await projectLayers(pid, 'breakline');
-    fields.push({n:'inputs', l:'Berkas titik (sebaiknya hasil olah / tervalidasi)', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => POINT_FMT.includes(f.format) && !f.metadata?.product)},
+    fields.push({n:'inputs', l:'Berkas titik yang sudah lolos QA/QC', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => f.stage !== 'raw' && POINT_FMT.includes(f.format) && !f.metadata?.product)},
       {type:'row', items:[{n:'name', l:'Nama surface', v:`EG ${P.code}`, req:1}, {n:'kind', l:'Jenis', type:'select', req:1, v:'EG', opts:[['EG','EG — existing ground'],['DSM','DSM — permukaan atas'],['LIDAR','LiDAR']]}]},
       {type:'row', items:[{n:'cell', l:'Ukuran sel DTM (m, kosong = otomatis)', type:'number', step:'0.05'}, {n:'max_edge', l:'Sisi segitiga maks (m, pangkas tepi)', type:'number', step:'1'}]},
       {type:'row', items:[{n:'contour_minor', l:'Interval kontur minor (m)', type:'number', step:'0.05', v:0.5}, {n:'contour_major', l:'Interval kontur mayor (m)', type:'number', step:'0.05', v:2.5}]},
@@ -134,7 +135,7 @@ window.jobForm = async (kind, pre = {}) => {
     build = d => [[d.inputs], {kind:d.kind, surface_name:d.surface_name, base_surface_id:d.base, deliverable_id:d.deliverable, cell:+d.cell}];
   }
   form(JOBK[kind], fields, async d => {
-    const [inp, params] = build(d);
+    const [inp, params] = build(d); if (d._job) params.assignment_id = d._job;
     Object.keys(params).forEach(k => (params[k] === null || params[k] === undefined || params[k] === '') && delete params[k]);
     await run(sb.rpc('enqueue_job', {p_project:pid, p_kind:kind, p_inputs:inp || [], p_params:params}));
     toast('Pekerjaan masuk antrean — worker akan memprosesnya'); go('jobs');

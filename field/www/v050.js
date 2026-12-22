@@ -107,10 +107,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && F.
 // Database hanya mengirim data wilayah kerja akun ini; HP menampilkan wilayahnya dan membuang data lama bila tim dipindah Section Head
 const SCOPED = () => ['surveyor','asisten_surveyor','data_processor'].includes(F.me?.role);
 const wilHead = async () => { if (!SCOPED()) return; if (navigator.onLine && F.me.region_id) { const {data} = await sb.from('regions').select('id,code,name').eq('id', F.me.region_id).maybeSingle(); if (data) await cacheSet('tim', data); }
-  const t = await cacheGet('tim'); $('#hsub').textContent = `${F.me.full_name} · ${ROLE_L[F.me.role] || F.me.role}${t && t.id === F.me.region_id ? ` · ${t.name}` : ''}`; };
+  const t = await cacheGet('tim'); $('#hsub').textContent = `${F.me.full_name} · ${({surveyor:'PIC Surveyor', asisten_surveyor:'Asisten', data_processor:'Data Processing'})[F.me.role]}${t && t.id === F.me.region_id ? ` · ${t.code}` : ''}`; };
 const _bt52 = buildTabs; buildTabs = function () { _bt52(); wilHead(); };
 const _rd52 = refreshData; refreshData = async function () {
   if (navigator.onLine && F.me) { const {data} = await sb.from('profiles').select('region_id').eq('id', F.me.id).maybeSingle(), w = await cacheGet('wil');
     if (data) { if (w !== undefined && w !== data.region_id) { await clearCache(); F.scope = null; F.loc = []; F.me.region_id = data.region_id; await cacheSet('me', F.me); toast('Wilayah kerja Anda berubah. Data diperbarui.'); } await cacheSet('wil', data.region_id); } }
   await _rd52(); await wilHead(); };
-start();

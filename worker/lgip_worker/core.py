@@ -18,7 +18,7 @@ import psycopg
 import requests
 from psycopg.rows import dict_row
 
-VERSION = "0.5.2"
+VERSION = "0.6.0"
 # Log GitHub Actions pada repo publik bisa dibaca siapa saja: rincian (nama berkas, jumlah titik) hanya ditulis ke database.
 PUBLIC_LOG = os.environ.get("GITHUB_ACTIONS") == "true"
 

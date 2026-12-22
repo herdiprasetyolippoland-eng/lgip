@@ -490,7 +490,7 @@ VIEWS.send = async () => {
 async function queueHandover(a, meta, files, photos){
   const id = uuid();
   await DB.put('outbox',{id, owner:F.me.id, type:'handover', assignment_id:a.id, project_id:a.project_id, meta,
-    files:files.map(f=>({blob:f, name:f.name, size:f.size})), photos, created:Date.now(), title:a.title});
+    files:files.map(f=>({blob:f, name:f.name, size:f.size, peran:f._peran||'ukur'})), photos, created:Date.now(), title:a.title});
   toast(navigator.onLine?'Data dikirim ke Data Processing…':'Disimpan di HP — dikirim otomatis saat ada sinyal'); sync();
 }
 function qfBlock(a, pks){
@@ -895,7 +895,7 @@ async function sync(){
             const {data:ex} = await sb.from('survey_files').select('id').eq('storage_path', path).maybeSingle();
             if(ex) continue;
             const fmt = fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
-            const {error:e4} = await sb.from('survey_files').insert({project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
+            const {error:e4} = await sb.from('survey_files').insert({peran:f.peran||'ukur', project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
               storage_path:path, size_bytes:f.size, stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':null, column_order:qf?'QField GPKG':null,
               metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id}});
             if(e4) throw e4;
@@ -931,5 +931,7 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 </script>
 <script src="v049.js"></script>
 <script src="v050.js"></script>
+<script src="laporan.js"></script>
+<script src="v060.js"></script>
 </body>
 </html>

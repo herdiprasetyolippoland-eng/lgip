@@ -710,13 +710,14 @@ PAGES.deliverables = async m => {
 window.delivForm = async id => {
   let d = {kind:'DTM',civil3d_status:'not_started'}; if(id) d = await run(sb.from('deliverables').select('*').eq('id',id).single());
   const files = await run(sb.from('survey_files').select('id,file_name,stage').in('stage',['processed','validated','approved']).limit(300));
+  const jbs = await run(sb.from('assignments').select('id,job_code,title,project_id').not('status','in','(cancelled)').order('created_at',{ascending:false}).limit(500));
   form(id?'Ubah produk serahan':'Produk serahan baru',[
-    {n:'project_id',l:'Proyek',type:'select',req:1,v:d.project_id,opts:projOpts()},
+    {n:'assignment_id',l:'Job',type:'select',req:1,v:d.assignment_id||(S.page==='room'?S.room:''),opts:jbs.map(a=>[a.id,`${a.job_code} — ${a.title}`])},
     {type:'row',items:[{n:'kind',l:'Jenis',type:'select',req:1,v:d.kind,opts:['DTM','DSM','KONTUR','LANDXML','DWG','DXF','POINT_ENGINEERING','LAPORAN_TEKNIS','PETA','LAINNYA']},{n:'due_date',l:'Tenggat',type:'date',v:d.due_date}]},
     {n:'title',l:'Judul',v:d.title,req:1},
     {n:'file_id',l:'Dataset sumber',type:'select',v:d.file_id,opts:files.map(f=>[f.id,`${f.file_name} (${f.stage})`])},
     {n:'civil3d_status',l:'Status Civil 3D',type:'select',req:1,v:d.civil3d_status,opts:Object.entries(window._C3||{not_started:'Belum'})}
-  ], async x=>{ if(id) await run(sb.from('deliverables').update(x).eq('id',id)); else await run(sb.from('deliverables').insert(x)); go('deliverables'); });
+  ], async x=>{ x.project_id = jbs.find(a=>a.id===x.assignment_id)?.project_id; if(id) await run(sb.from('deliverables').update(x).eq('id',id)); else await run(sb.from('deliverables').insert(x)); go('deliverables'); });
 };
 window.delivSubmit = async id => { await run(sb.from('deliverables').update({status:'submitted',submitted_at:new Date().toISOString()}).eq('id',id)); toast('Diajukan ke Head of Geodetic'); go('deliverables'); };
 
@@ -951,5 +952,8 @@ window.addEventListener('DOMContentLoaded', () => boot());
 <script src="v049.js"></script>
 <script src="v050.js"></script>
 <script src="v051.js"></script>
+<script src="geo.js"></script>
+<script src="laporan.js"></script>
+<script src="v060.js"></script>
 </body>
 </html>
