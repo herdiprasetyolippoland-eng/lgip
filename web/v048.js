@@ -136,7 +136,7 @@ window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})
 const colOrder = text => { const v = text.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(parseFloat)).filter(c => c.length >= 4 && !isNaN(c[1]) && !isNaN(c[2])).slice(0, 50); if (!v.length) return null;
   const med = i => v.map(c => Math.abs(c[i])).sort((a, b) => a - b)[v.length >> 1], a = med(1), b = med(2); return a > 1e6 && b < 1e6 ? 'PNEZD' : b > 1e6 && a < 1e6 ? 'PENZD' : null; };
 window.olahHandover = async hid => {
-  const files = await run(sb.from('survey_files').select('*').eq('handover_id', hid).eq('stage', 'raw')), pts = files.filter(f => ['CSV','TXT'].includes(f.format));
+  const files = await run(sb.from('survey_files').select('*').eq('handover_id', hid).eq('stage', 'raw')), pts = files.filter(f => ['CSV','TXT','PNT'].includes(f.format));
   if (!pts.length) { toast('Tidak ada berkas titik CSV/TXT. Olah di Civil 3D, lalu lampirkan hasilnya.', true); return preportForm(hid); }
   const done = [], notes = [];
   for (const f of pts) {

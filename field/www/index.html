@@ -164,7 +164,7 @@ const mineA = a => a.assigned_to === F.me.id || (a.team_member_ids || []).includ
 const needNet = () => { if (navigator.onLine) return false; $('#app').innerHTML = '<div class="card"><h2>Butuh internet</h2><div class="muted">Modul ini menampilkan data terbaru dari server. Sambungkan internet lalu buka lagi.</div></div>'; return true; };
 const q = async p => { const {data, error} = await p; if (error) throw error; return idnRows(data); };
 const safeName = n => n.replace(/[^\w.\-]+/g, '_');
-const FMT_OK = ['CSV','XLS','XLSX','TXT','SHP','GEOJSON','GEOTIFF','LAS','LAZ','DXF','DWG','LANDXML','KML','PDF','GPKG','ZIP'];
+const FMT_OK = ['CSV','XLS','XLSX','TXT','PNT','KMZ','DOC','DOCX','SHP','GEOJSON','GEOTIFF','LAS','LAZ','DXF','DWG','LANDXML','KML','PDF','GPKG','ZIP'];
 const fmtOf = name => { let e = (name.split('.').pop() || '').toUpperCase(); if (e === 'XML') e = 'LANDXML'; if (e === 'TIF' || e === 'TIFF') e = 'GEOTIFF'; return FMT_OK.includes(e) ? e : 'LAINNYA'; };
 // Setiap daftar pilihan punya pilihan terakhir "＋ … baru". Bila daftar kosong, pilihan itu langsung terpilih.
 const NEW = '__new';
@@ -241,7 +241,7 @@ async function refreshData(){
     if (me) { const changed = me.role !== F.me.role || me.active !== F.me.active; F.me = me; await cacheSet('me', me);
       if (changed) { if (!me.active) return location.reload(); buildTabs(); } }          // peran diubah Section Head → modul ikut berubah
     const g = group();
-    const jobs = Promise.all([sb.from('assignments').select('*, projects(code,name,region_id)').in('status',['planned','in_progress','returned','submitted']).order('due_date'), sb.from('v_job_board').select('id,stage_code,stage_name,stage_pct,step,giliran,giliran_nama,langkah').in('status',['planned','in_progress','returned','submitted'])])
+    const jobs = Promise.all([sb.from('assignments').select('*, projects(code,name,region_id)').in('status',['planned','in_progress','returned','submitted']).order('due_date'), sb.from('v_job_board').select('id,stage_code,stage_name,stage_pct,step,giliran,giliran_nama,langkah,facts').in('status',['planned','in_progress','returned','submitted'])])
       .then(([a, s]) => { (a.data||[]).forEach(x => { const b = (s.data||[]).find(z=>z.id===x.id); x.board = b || null; x.stage = b ? {stage_code:b.stage_code, stage_name:b.stage_name, progress_pct:b.stage_pct||0} : null; }); return a; });
     await loadRef();
     if (g === 'field') {
@@ -899,7 +899,7 @@ async function sync(){
             const fmt = fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
             const {error:e4} = await sb.from('survey_files').insert({peran:f.peran||'ukur', project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
               storage_path:path, size_bytes:f.size, stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':null, column_order:qf?'QField GPKG':null,
-              metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id}});
+              metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id, ...(f.meta||{})}});
             if(e4) throw e4;
           }
         } else if(it.type==='dpdaily'){
@@ -936,5 +936,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="laporan.js"></script>
 <script src="v060.js"></script>
 <script src="v070.js"></script>
+<script src="v080.js"></script>
 </body>
 </html>

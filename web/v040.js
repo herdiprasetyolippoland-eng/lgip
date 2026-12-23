@@ -33,7 +33,7 @@ const ENT = {field_report:['Laporan harian lapangan','reports'], assignment:['Pe
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const todayW = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const safeName = n => n.replace(/[^\w.\-]+/g, '_');
-const FMT_OK = ['CSV','XLS','XLSX','TXT','SHP','GEOJSON','GEOTIFF','LAS','LAZ','DXF','DWG','LANDXML','KML','PDF','GPKG','ZIP'];
+const FMT_OK = ['CSV','XLS','XLSX','TXT','PNT','KMZ','DOC','DOCX','SHP','GEOJSON','GEOTIFF','LAS','LAZ','DXF','DWG','LANDXML','KML','PDF','GPKG','ZIP'];
 const fmtOf = name => { let e = (name.split('.').pop() || '').toUpperCase(); if (e === 'XML') e = 'LANDXML'; if (e === 'TIF' || e === 'TIFF') e = 'GEOTIFF'; return FMT_OK.includes(e) ? e : 'LAINNYA'; };
 const fieldUsers = (regionOnly) => S.profiles.filter(u => u.active && FIELD.includes(u.role) && (!regionOnly || u.region_id === S.me.region_id));
 const regCode = id => S.regions.find(r => r.id === id)?.code || '—';

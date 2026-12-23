@@ -616,7 +616,7 @@ window.uploadForm = async () => {
       storage_path:path, size_bytes:f.size, sha256:sha, stage:'raw', crs_horizontal:d.crs_horizontal, crs_vertical:d.crs_vertical,
       instrument:d.instrument, column_order:d.column_order, equipment_id:d.equipment_id, survey_date:d.survey_date,
       metadata:{note:d.note, original_name:f.name}}).select().single());
-    if(['CSV','TXT'].includes(fmt) && d.column_order){
+    if(['CSV','TXT','PNT'].includes(fmt) && d.column_order){
       const pts = parsePoints(new TextDecoder().decode(buf), d.column_order);
       for(let i=0;i<pts.length;i+=500){
         await run(sb.from('survey_points').insert(pts.slice(i,i+500).map(x=>({...x, project_id:p.id, file_id:file.id, stage:'raw'}))));
@@ -956,5 +956,6 @@ window.addEventListener('DOMContentLoaded', () => boot());
 <script src="laporan.js"></script>
 <script src="v060.js"></script>
 <script src="v070.js"></script>
+<script src="v080.js"></script>
 </body>
 </html>
