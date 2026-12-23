@@ -359,21 +359,21 @@ PAGES.handovers = async m => {
   let q = sb.from('v_handovers').select('*').order('sent_at', {ascending:false}).limit(300);
   if (fs === 'aktif') q = q.in('status', ['dikirim','diterima','dikembalikan']);
   const rows = await run(q);
-  m.innerHTML = `<h1>Serah Terima Data</h1><div class="sub">PIC Surveyor & asisten menyerahkan data lapangan dan dokumentasi ke Data Processing regional. Data Processing menerima (atau mengembalikan bila kurang), mengolah, lalu melaporkan ke Section Head. Waktu kirim → terima → laporan menjadi KPI.</div>
+  m.innerHTML = `<h1>Serah Terima Data</h1><div class="sub">PIC Surveyor & asisten menyerahkan data lapangan dan dokumentasi ke Data Processing regional. Data Processing menerima (atau mengembalikan bila kurang), mengolah, lalu melaporkan ke Section Head. Waktu kirim, terima dan laporan tercatat otomatis.</div>
    <div class="toolbar">${isField() || isSH() ? '<button onclick="hoForm()">+ Kirim data</button>' : ''}
      <select onchange="S._hoF=this.value;go('handovers')"><option value="aktif" ${fs === 'aktif' ? 'selected' : ''}>Aktif</option><option value="semua" ${fs === 'semua' ? 'selected' : ''}>Semua</option></select></div>
    <div class="card" style="overflow-x:auto">${table(rows, [
      {l:'Dikirim', f:r => `${fmtDT(r.sent_at)}<div class="muted" style="font-size:11.5px">ukur ${fmtD(r.survey_date)}</div>`},
      {l:'Proyek · job', f:r => `<span class="mono">${esc(r.project_code)}</span> ${esc(r.assignment_title)}`},
      {l:'Dari → ke', f:r => `${esc(r.from_name)}<div class="muted" style="font-size:11.5px">→ ${esc(r.to_name || 'Data Processing regional')}</div>`},
-     {l:'Isi', f:r => `${tag(r.kind.replace('_', ' '), 'info')}${r.points_count != null ? `<span class="muted"> ${num(r.points_count)} titik</span>` : ''}<div style="font-size:12px">${esc(r.note || '')}</div>`},
+     {l:'Isi', f:r => `${tag((r.kind || '').replace('_', ' '), 'info')}${r.points_count != null ? `<span class="muted"> ${num(r.points_count)} titik</span>` : ''}<div style="font-size:12px">${esc(r.note || '')}</div>`},
      {l:'Berkas', f:r => (r.file_list || []).map(f => `<div><a href="#" onclick="dl('${f.bucket}','${esc(f.storage_path)}');return false" class="mono" style="font-size:12px">${esc(f.file_name)}</a> ${st(f.stage)}</div>`).join('') || '—'},
      {l:'Foto', f:r => r.photo_paths?.length ? `<button class="sm ghost" onclick='showPhotos(${JSON.stringify(r.photo_paths)})'>${r.photo_paths.length} foto</button>` : '—'},
      {l:'Status', f:r => st(r.status) + (r.status === 'dikirim' ? `<div class="muted" style="font-size:11.5px">menunggu ${hrs(r.wait_hours)}</div>` : '')
         + (r.returned_note ? `<div style="color:var(--serious);font-size:12px">${esc(r.returned_note)}</div>` : '')},
      {l:'', f:r => `<div style="display:flex;gap:4px;flex-wrap:wrap">${(isDP() || isSH()) && r.status === 'dikirim' ? `<button class="sm ok" onclick="hoReceive('${r.id}')">Terima</button>` : ''}${
         (isDP() || isSH()) && ['dikirim','diterima'].includes(r.status) ? `<button class="sm bad" onclick="hoReturn('${r.id}')">Kembalikan</button>` : ''}${
-        isDP() && r.status === 'diterima' ? `<button class="sm" onclick="olahHandover('${r.id}')">Olah otomatis</button><button class="sm" onclick="preportForm('${r.id}')">Laporkan hasil olah</button>` : ''}</div>`}
+        isDP() && r.status === 'diterima' ? `<button class="sm" onclick="roomGo('${r.assignment_id}')">Buka Ruang Olah</button>` : ''}</div>`}
    ], 'Belum ada serah terima data')}</div>`;
 };
 window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima — silakan diolah'); go('handovers'); };
