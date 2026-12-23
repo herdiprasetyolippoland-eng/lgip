@@ -1,6 +1,6 @@
 {
   "name": "lgip-field",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Lippoland Geospatial Intelligence Platform — Field Application (Android, open source)",
   "license": "MIT",
@@ -9,6 +9,7 @@
     "android:sync": "cap sync android"
   },
   "dependencies": {
+    "@capacitor/app": "^6.0.0",
     "@capacitor/android": "^6.2.0",
     "@capacitor/core": "^6.2.0",
     "@capacitor/local-notifications": "^6.1.0"

@@ -52,7 +52,7 @@ window.assignForm = async (id, pre = {}) => {
     if (d.due_date < d.work_date) throw new Error('Tenggat tidak boleh sebelum tanggal mulai.');
     const {location, object, ...row} = d, loc = (location || '').trim(), hit = locList().find(l => l.name.toLowerCase() === loc.toLowerCase() && l.region_id === S.projects.find(p => p.id === d.project_id)?.region_id);
     Object.assign(row, {category:a.category, priority:+d.priority, target_points:d.target_points ? +d.target_points : null, team_member_ids:(d.team_member_ids || []).filter(x => x !== d.assigned_to), location_text:loc || null, location_id:hit?.id || null, object_name:(object || '').trim() || null});
-    const r = await run((id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:uid(), title:row.object_name || 'Job', ...row})).select('job_code').single());
+    const jid = id || uid(); await run(id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:jid, title:row.object_name || 'Job', ...row})); const r = await run(sb.from('assignments').select('job_code').eq('id', jid).single());
     toast(id ? `${r.job_code} diperbarui` : `${r.job_code} diterbitkan — muncul di aplikasi PIC`); await loadMaster(); go(['workorders','home','board'].includes(S.page) ? S.page : 'assignments');
   }, id ? 'Simpan' : 'Terbitkan job');
   wireJob(() => S.projects.find(p => p.id === $('#f_project_id')?.value)?.region_id);

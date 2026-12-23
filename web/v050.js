@@ -89,7 +89,7 @@ window.assignForm = async (id, pre = {}) => {
     if (!studio && u && !id && !(+tv > 0)) throw new Error(`Isi ${UNIT[u].toLowerCase()}.`);
     Object.assign(row, {category:a.category, priority:+d.priority, location_id:l, location_text:null, object_name:nm, assigned_to:pic, team_member_ids:[...$('#jb_t').selectedOptions].map(o => o.value).filter(x => x !== pic), target_area_ha:u === 'ha' && +tv ? +tv : null, target_points:u === 'titik' && +tv ? Math.round(+tv) : null});
     if (!l) { delete row.location_id; row.location_text = a.location_text; }
-    const r = await run((id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:uid(), title:nm || 'Job', ...row})).select('job_code').single());
+    const jid = id || uid(); await run(id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:jid, title:nm || 'Job', ...row})); const r = await run(sb.from('assignments').select('job_code').eq('id', jid).single());
     toast(id ? `${r.job_code} diperbarui` : `${r.job_code} terbit — ${studio ? 'Data Processing' : 'Surveyor dan asisten'} diberi tahu`); await loadMaster(); go(['workorders','home','board'].includes(S.page) ? S.page : 'assignments');
   }, id ? 'Simpan' : 'Terbitkan job');
   const reg = () => +$('#jb_r').value, L = $('#jb_l'), K = $('#f_job_type'), D = $('#f_due_date'), W = $('#f_work_date'), O = $('#f_object'), P = $('#jb_p'), T = $('#jb_t'), WO = $('#f_work_order_id'); let due = !!D.value, tv = a.target_area_ha ?? a.target_points ?? '';
