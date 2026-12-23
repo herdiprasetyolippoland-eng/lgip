@@ -1,6 +1,6 @@
 // LGIP Field service worker — cache aplikasi agar bisa dibuka tanpa sinyal
-const CACHE = 'lgip-field-v0.8.0';
-const SHELL = ['./', './index.html', './v049.js', './v050.js', './laporan.js', './v060.js', './v070.js', './v080.js', './config.js', './vendor/supabase.js', './vendor/leaflet.js', './vendor/leaflet.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'lgip-field-v0.8.1';
+const SHELL = ['./', './index.html', './v049.js', './v050.js', './laporan.js', './v060.js', './v070.js', './v080.js', './bersama.js', './v081.js', './config.js', './vendor/supabase.js', './vendor/leaflet.js', './vendor/leaflet.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

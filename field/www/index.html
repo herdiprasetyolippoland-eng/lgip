@@ -863,6 +863,7 @@ async function sync(){
     const {data:{session}} = await sb.auth.getSession(); if(!session){ F.syncing=false; return; }
     const items = (await myOutbox()).sort((a,b)=>a.created-b.created);
     for(const it of items){
+      if(it.type==='chat') continue;   // dikirim antar81()
       try{
         if(it.type==='checkin'){
           const {error} = await sb.from('field_checkins').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
@@ -937,5 +938,7 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v060.js"></script>
 <script src="v070.js"></script>
 <script src="v080.js"></script>
+<script src="bersama.js"></script>
+<script src="v081.js"></script>
 </body>
 </html>

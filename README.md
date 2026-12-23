@@ -10,6 +10,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
+**Baru di v0.8.1:** logo LippoLand di atas judul; menu Akun berisi panduan per peran dan undangan dengan APK terbaru; chat tim dan chat per job (`supabase/23_v081.sql`). Berkas: `field/www/bersama.js`, `field/www/v081.js`, `web/v081.js`.
+
 **Baru di v0.8.0:** tema per peran di Android; kirim data empat bagian (RAW, gambar, berita acara, foto) bertahap dengan draf di HP; syarat bagian per klasifikasi (`ref_job_bagian`); pemeriksaan tiap bagian oleh Data Processing; notifikasi data diterima, hasil QA/QC dan hasil disetujui untuk PIC; satu rumus progres. Jalankan `supabase/22_v080.sql`. Berkas: `field/www/v080.js`, `web/v080.js`.
 
 **Baru di v0.7.0 (Android):** Section Head bisa menerbitkan job lagi (`21_v062.sql` + perbaikan aplikasi); layar dibuka satu per satu sehingga tidak saling menimpa saat sinyal lambat; tombol kembali di semua layar dan tombol kembali HP; beranda berisi peta posisi tim dan alur kerja yang bisa diketuk; job aktif terpisah Lapangan, Studio dan Work Order; ukuran huruf dan tombol untuk HP. Berkas: `field/www/v070.js`, `field/www/vendor/leaflet.*`.
