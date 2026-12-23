@@ -92,9 +92,9 @@ drop function ganti_fungsi(text, text[], text[]);
 create or replace function job_pct(step text, cat text, f jsonb) returns numeric language sql immutable set search_path = public as $$
   select case when step = 'selesai' then 100 when step = 'sh_selesai' then 95 when step in ('batal','sh_usulan') then 0 when step in ('pic_terima','dp_terima_job') then 5
     when cat = 'studio' then case step when 'dp_kerja' then 30 when 'dp_ajukan' then 80 else 20 end
-    when step = 'pic_ajukan' then 90 when f->>'olah_status' = 'approved' then 85 when step = 'sh_olah' then 80 when step = 'dp_perbaiki' then 70
+    when step = 'pic_ajukan' then 90 when step = 'sh_olah' then 80 when step = 'dp_perbaiki' then 70
     when step = 'dp_olah' then case when exists (select 1 from jsonb_array_elements(coalesce(f->'bagian', '[]')) x where x->>'k' = 'raw' and x->>'st' in ('lolos','bersyarat')) then 70 else 55 end
-    when step = 'dp_terima' then 45 when step = 'pic_ulang' then 35
+    when step = 'dp_terima' then 45 when f->>'olah_status' = 'approved' and step <> 'pic_ulang' then 85 when step = 'pic_ulang' then 35
     when (f->>'laporan')::int > 0 then 25 + coalesce((select round(15.0 * count(*) filter (where x->>'st' not in ('belum','perbaiki')) / nullif(count(*), 0)) from jsonb_array_elements(coalesce(f->'bagian', '[]')) x where (x->>'wajib')::boolean), 0)
     when f->>'checkin' is not null then 15 else 10 end::numeric $$;
 do $$ declare d text := pg_get_viewdef('v_job_board'::regclass); begin if position('job_pct(' in d) = 0 then
