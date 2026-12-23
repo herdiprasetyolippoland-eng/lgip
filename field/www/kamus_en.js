@@ -1,0 +1,1081 @@
+// LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
+window.KAMUS_EN = Object.fromEntries(`
+Akun|Account
+Akun baru|New account
+Akun aktif|Active accounts
+Akun LGIP|LGIP account
+Akun belum aktif|Account not active yet
+Akun menunggu aktivasi|Accounts awaiting activation
+Akun dan bantuan|Account and help
+Administrator Portal, dasbor dan Command Center|Administrator of the Portal, dashboards and Command Center
+Ajukan|Submit
+Ajukan & tutup job|Submit & close job
+Ajukan job selesai|Submit job as finished
+Ajukan job selesai ke Section Head|Submit finished job to Section Head
+Ajukan job studio selesai|Submit studio job as finished
+Ajukan ke Section Head|Submit to Section Head
+Ajukan selesai|Submit as finished
+Akses lokasi|Location access
+Aksi|Action
+Aktif|Active
+Aktivitas tim|Team activity
+Aktivitas terbaru|Latest activity
+Aktivitas dan laporan tim|Team activity and reports
+Akuisisi|Acquisition
+Akuisisi lapangan|Field acquisition
+Alasan|Reason
+Alasan penolakan|Reason for rejection
+Alasan pengembalian|Reason for return
+Alasan rotasi|Reason for rotation
+Alasan wajib diisi|A reason is required
+Alasan mengajukan tanpa bagian itu|Reason for submitting without that part
+Alat|Instrument
+Alat baru|New instrument
+Alat keluar|Instrument check-out
+Alat tim|Team instruments
+Alat tim dan kalibrasi|Team instruments and calibration
+Alat ukur|Survey instruments
+Alat yang dibawa|Instruments carried
+Alat yang dipakai|Instruments used
+Alur|Flow
+Alur kerja|Workflow
+Alur kerja job saya|My job workflow
+Alur kerja tim|Team workflow
+Alur kerja per regional|Workflow by region
+Alur Terintegrasi|Integrated Workflow
+Alur Kerja & KPI|Workflow & KPI
+Ambil foto|Take photo
+Analisis|Analysis
+Analisis Geospasial|Geospatial Analysis
+Analisis Kinerja|Performance Analysis
+Analisis kinerja # hari|#-day performance analysis
+Analisis Terrain|Terrain Analysis
+Analisis spasial|Spatial analysis
+Anda hanya menerima job dalam lingkup ini.|You only receive jobs within this scope.
+Anda tidak berwenang untuk tindakan ini.|You are not authorised for this action.
+Anggota|Member
+Anggota tim|Team members
+Anggota tim (# aktif)|Team members (# active)
+Anggota dan alat|Members and instruments
+Angka = jam kerja yang dilaporkan.|Numbers = reported working hours.
+Angka = titik ukur.|Numbers = survey points.
+Angka = titik ukur per orang per hari. Kotak kosong = tidak ada laporan.|Numbers = survey points per person per day. Empty box = no report.
+Antre|Queued
+Antrean Pemrosesan Data|Data Processing Queue
+Antrean server|Server queue
+Antrean sinkron|Sync queue
+Antrean kirim (#)|Send queue (#)
+Aplikasi|Application
+Arti|Meaning
+Asisten|Assistant
+Asisten Surveyor|Assistant Surveyor
+Asisten / anggota tim|Assistants / team members
+Atribut|Attribute
+Atur|Set up
+Atur pengguna & peran|Manage users & roles
+Atur target KPI|Set KPI targets
+Atur tim|Manage team
+Atur wilayah kerja|Set work areas
+Atur ulang kata sandi|Reset password
+Aturan|Rules
+Aturan QA/QC|QA/QC rules
+As-built|As-built
+Baca hasil QA/QC|Read QA/QC results
+Baca titik|Read points
+Bagi wilayah|Assign area
+Bagian|Part
+Bagian yang dikirim PIC|Parts sent by the PIC
+Bagikan|Share
+Baik|Good
+Baik, siap dipakai|Good, ready to use
+Baku|Standard
+Bangun surface|Build surface
+Baru|New
+Batal|Cancel
+Batas|Boundary
+Batas lahan|Land boundary
+Batas lahan / patok|Land boundary / markers
+Batas lahan / handover|Land boundary / handover
+Batas proyek|Project boundary
+Batas proyek belum ada|No project boundary yet
+Batas proyek tersimpan|Project boundary saved
+Batas proyek diunggah di Portal (KML, DXF, SHP).|Project boundaries are uploaded in the Portal (KML, DXF, SHP).
+Batas paket gratis Supabase. Naikkan paket sebelum penuh.|Supabase free plan limits. Upgrade before they fill up.
+Beban job per orang|Job load per person
+Beban kerja per lingkup kerja|Workload per scope of work
+Beban terbuka|Open workload
+Bekerja bersama PIC|Working with the PIC
+Bekerja tanpa sinyal|Working without signal
+Belajar memakai LGIP|Learn to use LGIP
+Belum|Not yet
+Belum ada|None yet
+Belum ada data bulan ini|No data this month yet
+Belum ada job berjalan|No jobs in progress
+Belum ada pesan. Mulai percakapan di bawah|No messages yet. Start the conversation below
+Belum ada ¤ dalam ¤ hari terakhir|No records in this period
+Belum ada laporan dalam # hari terakhir|No reports in the last # days
+Belum ada yang check-in dengan GPS|Nobody has checked in with GPS yet
+Belum ada kegiatan. Log terisi saat tim menerima job, check-in dan mengirim data|No activity yet. The log fills up as the team accepts jobs, checks in and sends data
+Belum check-in|Not checked in
+Belum lapor|No report yet
+Belum dibagi Section Head|Not assigned by the Section Head yet
+Belum diisi|Not filled in
+Belum dikirim|Not sent yet
+Belum diperiksa|Not checked yet
+Belum diterima|Not received yet
+Belum diverifikasi|Not verified
+Belum laik pakai|Not fit for use
+Belum lengkap|Incomplete
+Belum lolos QA/QC|QA/QC not passed yet
+Belum pernah|Never
+Belum tersedia|Not available yet
+Belum tercatat|not recorded yet
+Belum aktual|Not up to date
+Belum punya akun|No account yet
+Berakhir|Expired
+Beranda|Home
+Beranda peran|Role home
+Berawan|Cloudy
+Berisiko|At risk
+Berita acara|Official record
+Berita acara lapangan|Field official record
+Jenis berita acara|Type of official record
+Berjalan|In progress
+# berjalan|# in progress
+Berjalan tiap # menit di database.|Runs every # minutes in the database.
+Berkas|File
+Berkas hasil|Result files
+Berkas hasil olah|Processed files
+Berkas mentah|Raw files
+Berkas terbaru|Latest files
+Berkas tersimpan|File saved
+Berkas tidak ditemukan|File not found
+Berkas ini hasil QField|This file comes from QField
+Berkas titik|Point file
+Berlaku|Valid
+Berlaku s/d|Valid until
+Bermasalah|Problem
+Bersyarat|Conditional
+Blok|Block
+Blok / proyek|Block / project
+Blok baru|New block
+# blok|# blocks
+# blok tanpa PIC|# blocks without a PIC
+# blok tanpa Data Processing|# blocks without Data Processing
+Blok terdaftar|Registered blocks
+Bobot|Weight
+Boleh dipakai|Fit for use
+Boleh bertahap. Pilihan yang belum dikirim tersimpan di HP ini.|You can send in stages. Unsent selections are kept on this phone.
+Bouwplank / leveling bangunan|Bouwplank / building levelling
+Buat akun|Create account
+Buat job dari WO|Create job from WO
+Buat laporan harian|Write daily report
+Buat paket QField|Create QField package
+Buat surface|Create surface
+Buka|Open
+Buka job|Open job
+Butuh internet|Needs internet
+Cadangan data|Data backup
+Cari ID, merk, seri, pemegang|Search ID, brand, serial, holder
+Cari kode atau nama|Search code or name
+Cari kode, lokasi, PIC|Search code, location, PIC
+Cari, mis. saluran|Search, e.g. saluran
+Catat keluar|Check out
+Catat kembali|Check in
+Catat keluar dan kembali|Check-out and return log
+Catat cuti / sakit / izin|Record leave / sick / permission
+Catat ketidakhadiran|Record absence
+Catatan|Notes
+Catatan (opsional)|Notes (optional)
+Catatan (wajib)|Notes (required)
+Catatan untuk Data Processing|Notes for Data Processing
+Cetak / simpan PDF|Print / save PDF
+Chat dengan anggota tim|Chat with team members
+Chat PIC job ini|Chat with this job's PIC
+Chat Data Processing dan Section Head|Chat Data Processing and Section Head
+Check-in di lokasi|Check in on site
+Check-in + rekam GPS|Check in + record GPS
+Check-in, ukur, isi laporan harian|Check in, survey, fill in the daily report
+Citra satelit|Satellite imagery
+Peta gelap|Dark map
+Satelit|Satellite
+Coba lagi|Try again
+Contoh|Example
+Cuaca|Weather
+Cerah|Clear
+Hujan|Rain
+Gerimis|Drizzle
+Cuti|Leave
+Cuti & Ketidakhadiran|Leave & Absence
+Daftar job dan tindakan|Job list and actions
+Daftar peringatan|Alert list
+Dahulukan|Prioritise
+Dalam pengadaan|In procurement
+Dari|From
+Dari galeri|From gallery
+Data lapangan|Field data
+Data masuk|Incoming data
+Data mentah|Raw data
+Data menunggu|Data waiting
+Data menunggu diterima|Data waiting to be received
+# data menunggu diterima|# data deliveries waiting to be received
+Data Proyek|Project Data
+Data rinci|Detailed data
+Data sedang diolah|Data being processed
+Data dikembalikan|Data returned
+Data dikirim|Data sent
+Data diterima|Data received
+Data disetujui|Approved data
+Data hasil olah|Processed data
+Data terkirim|Data sent
+Data ukur|Survey data
+Data ukur (RAW)|Survey data (RAW)
+Data yang dikirim|Data sent
+Data yang diminta|Requested data
+Data yang harus dikirim|Data to be sent
+Data Processing dan Section Head|Data Processing and Section Head
+Data Processing menerima|Data Processing receives
+Diolah dan dilaporkan|Processed and reported
+Database final|Final database
+Denah titik ukur|Survey point sketch
+Deskripsi|Description
+Detail job|Job details
+Detail dan hasil QA/QC|Details and QA/QC results
+Detail job ini perlu internet untuk pertama kali dibuka|This job needs internet the first time it is opened
+Di lapangan|In the field
+Di lapangan (#)|In the field (#)
+#/# di lapangan|#/# in the field
+Di lapangan sekarang|In the field now
+Di tahap mana pekerjaan berada|Which stage the work is in
+Diajukan selesai|Submitted as finished
+Dibatalkan|Cancelled
+Dibuat|Created
+Dikembalikan|Returned
+Dikerjakan sekarang|Being worked on now
+Dikirim|Sent
+Diminta|Requested
+Diolah|Processed
+Dipakai|In use
+Dipakai hari ini|Used today
+Dipakai oleh|Used by
+Diproses|Processing
+Direncanakan|Planned
+Disalin|Copied
+Disetujui|Approved
+Ditahan|On hold
+# ditahan|# on hold
+Ditangani|Acknowledged
+Diterima|Received
+Diterima, sedang diperiksa|Received, being checked
+Ditinjau Section Head|Reviewed by Section Head
+Ditolak|Rejected
+Ditunda|Postponed
+Diubah oleh|Changed by
+Diunggah|Uploaded
+Divisi peminta|Requesting division
+Nama divisi|Division name
+Dokumentasi|Documentation
+Dokumentasi lapangan|Field documentation
+Durasi|Duration
+Elevasi|Elevation
+Email atau kata sandi salah.|Wrong email or password.
+Email kantor|Office email
+Eskalasi|Escalate
+Foto|Photo
+Foto dokumentasi|Documentation photos
+Foto lapangan|Field photos
+Foto udara drone|Drone aerial photo
+Foto laporan harian|Daily report photos
+Gabungkan|Merge
+Gagal|Failed
+Gagal memuat|Failed to load
+Galian (m³)|Cut (m³)
+Timbunan (m³)|Fill (m³)
+Gambar|Drawing
+Gambar / drafting CAD|CAD drawing / drafting
+Ganti|Change
+Ganti kata sandi|Change password
+Garis|Line
+Geometri|Geometry
+Giliran|Turn
+Giliran saya|My turn
+Giliran saya (#)|My turn (#)
+Giliran Surveyor|Surveyor's turn
+Giliran Data Processing|Data Processing's turn
+Giliran Section Head|Section Head's turn
+Hak akses|Access rights
+Hapus|Delete
+Hari|Days
+# hari|# days
+# hari terakhir|Last # days
+Hari ini|Today
+Hari kerja|Working days
+Hari lapangan|Field days
+Harian Data Processing|Data Processing daily
+Hasil|Result
+Hasil akhir|Final result
+Hasil hitung|Calculated results
+Hasil olah|Processed result
+Hasil QA/QC|QA/QC results
+Hasil QA/QC terakhir per berkas|Latest QA/QC result per file
+Hasil dan laporan|Results and report
+Hasil perlu diperbaiki|Results needing correction
+Head of Masterplanning / Geodetic|Head of Masterplanning / Geodetic
+Hijau sedang di lapangan, abu-abu posisi terakhir.|Green is in the field now, grey is the last position.
+Hijau siap, kuning belum lengkap.|Green is ready, yellow is incomplete.
+Hijau memenuhi target, kuning mendekati, merah di bawah target.|Green meets the target, yellow is close, red is below target.
+Hitung|Calculate
+Hitung volume|Calculate volume
+ID instrumen|Instrument ID
+Impor|Import
+Indeks mutu data|Data quality index
+Individu|Individual
+Informasi|Information
+Instruksi|Instructions
+Instrumen|Instruments
+Instrumen laik pakai|Instruments fit for use
+Instrumen laik pakai #/#|Instruments fit for use #/#
+Isi|Fill in
+Isi laporan harian|Fill in daily report
+Isi laporan harian dulu|Fill in the daily report first
+Isi kekurangannya|State what is missing
+Isian belum disimpan. Tinggalkan halaman ini?|Your entries are not saved. Leave this page?
+Izin|Permission
+Jabatan|Position
+Jadikan surface|Turn into surface
+Jadwal|Schedule
+Jadwal job per PIC|Job schedule per PIC
+Jalankan|Run
+Jalankan pemindaian sekarang|Run scan now
+Jalur pekerjaan|Work pipeline
+Klik tahap untuk daftar jobnya|click a stage for its job list
+Jam|Hours
+# jam|# hours
+Jam kerja|Working hours
+Jangan dipakai|Do not use
+Jangan tutup aplikasi.|Do not close the app.
+Jatuh tempo|Due
+Jatuh tempo # hari|Due in # days
+Jejak audit|Audit trail
+Jejak Audit Digital|Digital Audit Trail
+Jelaskan kendalanya|Describe the issue
+Jenis|Type
+Jenis job|Job type
+Job aktif|Active jobs
+# job aktif|# active jobs
+Job baru|New job
+Job baru (usulan)|New job (proposal)
+Job berjalan|Jobs in progress
+Pekerjaan berjalan|Work in progress
+Job berjalan per orang|Jobs in progress per person
+Job di wilayah Anda|Jobs in your area
+Job diajukan selesai|Jobs submitted as finished
+Job dilanjutkan|Job resumed
+Job ditahan|Job on hold
+Job diterbitkan|Job issued
+Job diterima|Job accepted
+Job ditutup|Job closed
+Job diusulkan ke Section Head|Job proposed to the Section Head
+Job hari ini|Today's jobs
+Job ini belum punya PIC Surveyor|This job has no PIC Surveyor yet
+Job ini sedang ditahan.|This job is on hold.
+Job lapangan|Field job
+Job lapangan (#)|Field jobs (#)
+Job studio|Studio job
+Job studio (#)|Studio jobs (#)
+Job studio aktif|Active studio jobs
+Job saya|My jobs
+Job selesai|Finished jobs
+Job selesai dan hasilnya|Finished jobs and results
+Job tepat waktu|Jobs on time
+Job terlambat|Late jobs
+# job terlambat|# late jobs
+Job terlambat per tim|Late jobs per team
+Judul|Title
+Judul pekerjaan|Work title
+Jumlah|Quantity
+Jumlah titik|Number of points
+Kalibrasi|Calibration
+Riwayat kalibrasi|Calibration history
+Tidak wajib|Not required
+Kamus kode titik|Point code dictionary
+Kode titik|Point codes
+Kapasitas|Capacity
+Kata sandi|Password
+Kata sandi baru|New password
+Ulangi kata sandi baru|Repeat new password
+Kedua kata sandi tidak sama|The two passwords do not match
+Kategori|Category
+Kawasan|Estate
+Keadaan|Condition
+Keamanan|Security
+Kecepatan membuka data|Data loading speed
+Kedaluwarsa|Expired
+Kegiatan|Activity
+Kegiatan hari ini|Today's activity
+Kegiatan yang dikerjakan|Work done
+Kelas lereng|Slope class
+Kelengkapan kiriman|Delivery completeness
+Keluar|Sign out
+Kemajuan rekayasa|Engineering progress
+Kembali|Back
+Kembalikan|Return
+Kembalikan data|Return data
+Kendala|Issues
+Uraian kendala (bila ada)|Describe the issue (if any)
+Kendali|Control
+Kendali Mutu Data|Data Quality Control
+Kendali Operasi Lapangan|Field Operations Control
+Keputusan|Decisions
+Kerja|Work
+Kerjakan|Do the work
+Kerjakan & isi laporan harian|Do the work & fill in the daily report
+Kesehatan sistem|System health
+Kesiapan tim|Team readiness
+Kesiapan rekayasa per proyek|Engineering readiness per project
+Kesiapan masterplan|Masterplan readiness
+Keterangan|Remarks
+Ketuk tahap untuk melihat daftar jobnya.|Tap a stage to see its jobs.
+Ketuk tiap bab. Panduan ini bisa dibaca tanpa sinyal.|Tap each chapter. This guide can be read without signal.
+Kinerja|Performance
+Kirim|Send
+Kirim data|Send data
+Kirim data ukur|Send survey data
+Kirim laporan harian|Send daily report
+Kirim laporan ke Section Head|Send report to Section Head
+Kirim ke PIC|Send to PIC
+Kirim posisi|Send position
+Kirim sekarang|Send now
+Kirim ulang data|Resend data
+Kiriman data|Data delivery
+Kiriman PIC|PIC delivery
+Riwayat kiriman job ini|Delivery history of this job
+Klasifikasi|Classification
+Klasifikasi job|Job classification
+Klik untuk membuka.|Click to open.
+# hal. Klik untuk membuka.|# items. Click to open.
+Kode|Code
+Kode job|Job code
+Kode proyek|Project code
+Kondisi|Condition
+Kondisi alat|Instrument condition
+Kondisi normal|Condition normal
+Kondisi waspada|Condition: watch
+Kondisi siaga|Condition: alert
+Koneksi lambat, server belum menjawab. Coba lagi.|Slow connection, the server has not answered. Try again.
+Kontur|Contours
+Koordinat pusat|Centre coordinates
+Kritis|Critical
+# kritis|# critical
+Laik|Fit
+Laik pakai|Fit for use
+Tidak laik pakai|Unfit for use
+Tidak laik|Unfit
+Lainnya|Other
+Lama|Duration
+Langkah berikutnya|Next step
+Berikutnya|Next
+Langsung|Live
+Lanjut|Continue
+Lanjutkan job|Resume job
+Lapangan|Field
+Lapangan hari ini|Field today
+Lapor|Report
+Lapor Harian|Daily Report
+Lapor progres|Report progress
+Laporan|Reports
+# laporan|# reports
+Laporan harian|Daily report
+Laporan harian # hari|Daily reports, # days
+Laporan harian lapangan|Field daily report
+Laporan harian Data Processing|Data Processing daily report
+Laporan hari ini|Reports today
+# laporan masuk hari ini|# reports received today
+# laporan hari ini|# reports today
+Laporan lapangan|Field reports
+Laporan lapangan # hari|Field reports, last # days
+Laporan olah data|Processing reports
+Laporan per tim|Reports per team
+Laporan hasil olah|Processing result report
+Laporan dikirim ke Section Head|Report sent to the Section Head
+Laporan disimpan, mengirim|Report saved, sending
+Layar penuh|Full screen
+Keluar layar penuh|Exit full screen
+Layer acuan|Reference layers
+Lengkapi kiriman|Complete the delivery
+Lihat|View
+Lihat semua|View all
+Lihat temuan|View findings
+Lihat foto|View photos
+Lingkup kerja|Scope of work
+Lingkup kerja saya (SOW)|My scope of work (SOW)
+Lisensi software|Software licences
+Log kegiatan|Activity log
+Lokasi|Location
+Lokasi baru|New location
+Lokasi kerja saya|My work locations
+Lokasi tim|Team location
+Lolos|Passed
+Lolos QA/QC|QA/QC passed
+Lolos QA/QC bersyarat|QA/QC passed conditionally
+Lolos bersyarat|Conditionally passed
+Luas|Area
+Luas (ha)|Area (ha)
+Lupa kata sandi? Hubungi Section Head.|Forgot your password? Contact the Section Head.
+Gunakan email kantor yang didaftarkan Section Head.|Use the office email registered by the Section Head.
+Gunakan email kantor yang didaftarkan Section Head. Modul yang tampil mengikuti peran akun Anda.|Use the office email registered by the Section Head. The modules shown follow your account role.
+Manajemen Eksekutif|Executive Management
+Masuk|Sign in
+Membaca GPS|Reading GPS
+Membaca berkas|Reading files
+Memuat|Loading
+Mengunduh data kerja Anda|Downloading your work data
+Menyiapkan foto|Preparing photos
+Menunggu|Waiting
+Menunggu diterima|Waiting to be received
+Menunggu diterima PIC|Waiting for PIC to accept
+Menunggu keputusan|Awaiting decision
+Menunggu keputusan Anda|Awaiting your decision
+Menunggu persetujuan|Awaiting approval
+Menunggu ditinjau|Awaiting review
+Menunggu sinyal|waiting for signal
+Tidak ada yang menunggu keputusan|Nothing is awaiting a decision
+Menu utama|Main menu
+Merk|Brand
+Tipe|Type
+Minta perbaikan|Request correction
+Yang harus diperbaiki|What must be corrected
+Mode Gelap|Dark mode
+Mode Terang|Light mode
+Mode gelap|Dark mode
+Mode terang|Light mode
+Modul|Modules
+Mulai|Start
+Mutu data|Data quality
+Nama|Name
+Nama otomatis|Automatic name
+Nama baku|Standard name
+Nama job|Job name
+Nama lengkap|Full name
+Nama proyek|Project name
+No. seri|Serial no.
+Nonaktif|Inactive
+Notifikasi|Notifications
+Objek|Object
+Objek / bagian|Object / part
+Olah|Process
+Olah & QA/QC|Process & QA/QC
+Olah data|Process data
+Olah data dan QA/QC|Process data and QA/QC
+Olah dan QA/QC|Process and QA/QC
+Olah dan periksa|Process and check
+Olah data, QA/QC, kirim laporan hasil|Process data, QA/QC, send result report
+Oleh|By
+Opsional|Optional
+Wajib|Required
+Paket QField|QField packages
+Panduan penggunaan|User guide
+Untuk PIC Surveyor|For the PIC Surveyor
+Untuk Asisten Surveyor|For the Assistant Surveyor
+Untuk Data Processing|For Data Processing
+Untuk Section Head|For the Section Head
+Undangan dan unduh APK terbaru|Invitation and latest APK
+Undangan dan APK terbaru|Invitation and latest APK
+Undangan tim|Team invitation
+Undangan untuk tim|Invitation for the team
+Panjang batang = job berjalan.|Bar length = jobs in progress.
+Batang = rencana mulai sampai tenggat, isi pekat = tahap yang sudah selesai, arsir merah = lewat tenggat, garis tegak = hari ini.|Bar = planned start to due date, solid fill = completed stages, red hatching = overdue, vertical line = today.
+Tinggi batang = jumlah job di tahap itu. Klik batang untuk daftar jobnya.|Bar height = number of jobs in that stage. Click a bar for its job list.
+Papan|Board
+Papan Job|Job Board
+Pasang atau perbarui aplikasi|Install or update the app
+Pantau|Monitor
+Pekerjaan|Work
+Pekerjaan Anda|Your work
+Pelaksana|Executor
+Pemakai|User
+Pemakaian alat|Instrument usage
+Pemakaian Instrumen|Instrument Usage
+Pemantauan Spasial|Spatial Monitoring
+Pemegang|Holder
+Penanggung jawab|Person in charge
+Pendukung Keputusan Manajemen|Management Decision Support
+Pengadaan|Procurement
+Pengajuan|Requests
+Pengelolaan Peringatan & Penyimpangan|Alert & Deviation Management
+Pengguna|Users
+Pengguna & Peran|Users & Roles
+Pengolahan data|Data processing
+Pengolahan data survey|Survey data processing
+Pengukuran|Survey
+Pengukuran lapangan|Field survey
+Pengukuran di lapangan|Surveying in the field
+Penugasan|Assignment
+Penugasan aktif|Active assignments
+Penugasan selesai|Completed assignments
+Penutupan job|Job closing
+Peralatan|Equipment
+Peran|Role
+Perhatikan|Needs attention
+Peringatan|Alerts
+# peringatan|# alerts
+# peringatan kritis|# critical alerts
+Peringatan aktif|Active alerts
+Tidak ada peringatan aktif|No active alerts
+Peringatan terbuka|Open alerts
+Peringatan dan eskalasi otomatis|Automatic alerts and escalation
+Perlu diperbaiki|Needs correction
+Perlu perhatian|Needs attention
+Perlu servis|Needs service
+Persetujuan|Approvals
+Personel|Personnel
+Perubahan data|Data changes
+Pesan|Message
+Pesan umum|General message
+Tulis pesan|Write a message
+Tentang job|About job
+Peta|Map
+Peta proyek|Project map
+Proyek dan batas|Projects and boundaries
+Petugas|Personnel
+Pihak yang hadir|Parties present
+Pilih|Select
+Pilih berkas|Choose files
+Pilih berkas data ukur|Choose survey data files
+Pilih berkas atau foto lembar|Choose file or photo of the sheet
+Pilih gambar|Choose drawing
+Pilih titik rencana|Choose design points
+Pilih minimal satu bagian|Choose at least one part
+Poligon|Polygon
+Posisi terakhir|Last position
+Posisi tim|Team position
+Posisi check-in saya|My check-in position
+Posisi tampil setelah Anda check-in dengan GPS menyala.|Your position appears after you check in with GPS on.
+Posisi tampil setelah tim check-in dengan GPS menyala.|Positions appear after the team checks in with GPS on.
+Prioritas|Priority
+Produk|Products
+Produk serahan|Deliverables
+Produktivitas|Productivity
+Progres|Progress
+Proyek|Project
+Proyek baru|New project
+Proyek aktif|Active projects
+Putuskan|Decide
+Referensi|Reference
+Regional|Region
+Register Instrumen|Instrument Register
+Rekayasa|Engineering
+Rekomendasi|Recommendations
+Repositori data|Data repository
+Ringkasan|Summary
+Ringkasan hasil|Result summary
+Riwayat|History
+Rotasi|Rotation
+Rotasi tim|Team rotation
+Ruang kendali|Control room
+Ruang Olah|Processing Room
+Per job|Per job
+Rusak|Damaged
+Sakit|Sick
+Salin teks|Copy text
+Teks undangan disalin|Invitation text copied
+Sampai|Until
+Sedang di lapangan|In the field now
+Sedang diolah|Being processed
+Sejak|Since
+Selamat datang,|Welcome,
+Selesai|Finished
+Selesai 7 hari|Finished in 7 days
+Selesai # hari|Finished in # days
+# selesai seluruhnya|# finished in total
+Semua|All
+Semua tim|All teams
+Semua data sudah terkirim.|All data has been sent.
+Semua sudah diterima|all received
+Semua job berjalan sesuai tenggat|All jobs are on schedule
+Semua angka dihitung langsung dari database|All figures are calculated directly from the database
+Serah terima|Handover
+Serah terima data|Data handover
+Server pengolah (surface, volume, paket QField)|Processing server (surface, volume, QField packages)
+Servis|Service
+Sesuai|Compliant
+Setujui|Approve
+Setujui atau tolak usulan job|Approve or reject the job proposal
+Periksa & setujui penyelesaian job|Check & approve job completion
+Tinjau laporan hasil olah|Review the processing report
+Ditahan — lanjutkan bila kendala selesai|On hold — resume when the issue is solved
+Terima job|Accept job
+Terima job studio|Accept studio job
+Kirim atau lengkapi data|Send or complete the data
+Kirim ulang data yang dikembalikan|Resend the returned data
+Terima atau kembalikan data|Receive or return the data
+Perbaiki hasil olah|Correct the processed result
+Kerjakan, lalu ajukan selesai|Do the work, then submit as finished
+Siap|Ready
+Siap dipakai|Ready to use
+Simpan|Save
+Simpan & kirim laporan|Save & send report
+Sinkron|Sync
+Situasi job|Job situation
+Skor|Score
+Skor # sampai #.|Score from # to #.
+Skor KPI bulan ini|This month's KPI score
+Stake out|Stake out
+Status laporan|Report status
+Subjek|Subject
+Sumber|Source
+Tabel|Table
+Tahan job|Put job on hold
+Tahan|Hold
+Lanjutkan|Resume
+Tahap|Stage
+Tahap job|Job stage
+Tambah|Add
+Tambah berkas|Add file
+Tanggal|Date
+Tanggal ukur|Survey date
+Tanggung jawab|Responsibility
+Temuan|Findings
+Temuan terbanyak|Most frequent findings
+Tenggat|Due date
+Tenggat ≤ # hari|Due within # day
+Tenggat sampai besok|Due by tomorrow
+Tentang|About
+Tepat waktu|On time
+Terakhir|Last
+Terbitkan job|Issue job
+Terbuka|Open
+Terima|Receive
+Terima data|Receive data
+Terkirim|Sent
+# terkirim|# sent
+Terlambat|Late
+# terlambat|# late
+Tidak ada|None
+melewati tenggat|past due
+perlu dipantau|to be monitored
+baru saja|just now
+terlama baru saja|oldest just now
+Tersedia|Available
+Tersimpan|Saved
+Tersimpan di HP, terkirim saat ada sinyal|Saved on the phone, will be sent when there is signal
+Tervalidasi|Validated
+Tidak ada data pada pilihan ini.|No data for this selection.
+Tidak ada sinyal internet.|No internet signal.
+Tidak ada koneksi internet. Coba lagi.|No internet connection. Try again.
+Tidak tersambung ke server. Periksa internet lalu coba lagi.|Cannot reach the server. Check the internet and try again.
+Tidak aktif|Inactive
+Tim|Team
+Tim & Instrumen|Team & Instruments
+Tindakan lain|Other actions
+Tingkat|Level
+Tinjau|Review
+Tinjau hasil|Review results
+Tinjauan hasil|Result review
+Titik|Points
+# titik|# points
+# titik ukur|# survey points
+Titik rencana|Design points
+Titik rencana (CSV)|Design points (CSV)
+Titik ukur per orang|Survey points per person
+Titik ukur per tim|Survey points per team
+Titik diterima|Points received
+Selisih rencana dan terpasang dihitung otomatis.|The difference between design and as-installed is calculated automatically.
+Tolak|Reject
+Toleransi|Tolerance
+Topografi|Topography
+Topografi / detail situasi|Topography / site detail
+Verifikasi siteplan|Site plan verification
+Volume / opname|Volume / quantity survey
+Tunggu terlama|Longest wait
+Tutup|Close
+Tutup job|Close job
+Ubah|Edit
+Ubah kondisi|Change condition
+Ukur|Survey
+Unduh|Download
+Unduh aplikasi|Download the app
+Unduh aplikasi Android|Download the Android app
+Unduh APK terbaru|Download latest APK
+Unggah|Upload
+Uraian|Description
+Usulan job|Job proposal
+Usulan & penerimaan job|Job proposal & acceptance
+Usulan, berkas dan perubahan|Proposals, files and changes
+Usulkan job|Propose a job
+Validasi berkas dan usulan|File validation and proposals
+Versi|Version
+Waktu|Time
+Waktu olah|Processing time
+Waspada|Watch
+Wilayah kerja|Work area
+Wilayah kerja saya|My work area
+Wilayah & alat|Area & instruments
+Work Order aktif|Active Work Orders
+Work Order baru|New Work Order
+Work Order belum jadi job|Work Orders without a job
+WO belum ada job|WOs without a job
+# job|# jobs
+# foto|# photos
+# berkas|# files
+# aktif|# active
+# orang di lapangan|# people in the field
+# dari # orang di lapangan|# of # people in the field
+Satu papan untuk Section Head, Surveyor dan Data Processing. Kolom menunjukkan giliran siapa; tulisan bertanda → adalah langkah berikutnya. Klik kartu untuk isi lengkap job.|One board for the Section Head, Surveyors and Data Processing. The column shows whose turn it is; text marked → is the next step. Click a card for the full job.
+Jumlah job per tim dan tahap. Makin pekat makin banyak. Klik untuk daftar jobnya.|Jobs per team and stage. Darker means more. Click for the job list.
+Diukur dari perangkat ini, termasuk jaringan. Bila permintaan dasar ikut lambat, penyebabnya jaringan.|Measured from this device, network included. If the basic request is also slow, the network is the cause.
+Terenkripsi, dibuat tiap malam, dan diuji pulih sebelum disimpan.|Encrypted, made every night, and restore-tested before being stored.
+Memeriksa antrean tiap # menit; GitHub kadang menundanya.|Checks the queue every # minutes; GitHub sometimes delays it.
+Pembagian wilayah kerja|Work area assignment
+Jam WIB|WIB time
+Setiap hari kerja di lapangan|Every working day in the field
+Kirim data empat bagian|Send data in four parts
+Terima job dan check-in|Accept the job and check in
+Periksa tiap bagian|Check every part
+Job studio, laporan harian dan alat|Studio jobs, daily reports and instruments
+Pantau hasil|Monitor results
+Kategori fitur|feature category
+Suara|Sound
+Pekerjaan saya|My work
+Ganti titik rencana|Replace design points
+Tambah gambar|Add drawing
+Tambah lembar|Add sheet
+Hasil stake out dan titik rencana|Stake-out results and design points
+Patok terpasang|Installed markers
+Kamera atau galeri|Camera or gallery
+Denah titik|Point layout
+Lalu Section Head|then Section Head
+PIC, lalu Section Head|PIC, then Section Head
+Tidak perlu|Not needed
+Tidak di lapangan|Not in the field
+Kerusakan|Damage
+Laporkan perbaikan|Report correction
+Sisa|Remaining
+Tersambung|Connected
+Terhubung|Connected
+Job|Job
+Data|Data
+Surface|Surface
+Layer|Layer
+Work Order|Work Orders
+Analisis volume|Volume analysis
+Alur terintegrasi|Integrated workflow
+Ada job berjalan|Has jobs in progress
+Ada job terlambat|Has late jobs
+APK terbaru. Versi di HP ini: #.|Latest APK. Version on this phone: #.
+alur #%|workflow #%
+fisik #%|physical #%
+tahap #%|stage #%
+Atur di Tim, Wilayah kerja. Data dari blok tanpa Data Processing tidak punya penerima tetap.|Set under Team, Work area. Data from blocks without Data Processing has no fixed recipient.
+Batas proyek (warna = progres), distribusi titik survey, posisi terakhir petugas, cakupan survey (sel # m)|Project boundaries (colour = progress), survey point distribution, last personnel positions, survey coverage (# m cells)
+Belum ada berkas produk|No product files yet
+Belum ada paket QField untuk job ini.|No QField package for this job yet.
+Belum ada pemindahan|No transfers yet
+Berkas diolah|Files processed
+Bersyarat #|Conditional #
+Bila diukur bersama pihak lain|If surveyed together with another party
+Bisa dibuka setelah data lolos QA/QC.|Available after the data passes QA/QC.
+Validasi Landbank bersama LAC|Landbank validation with LAC
+Foto tiap patok|Photo of each marker
+Titik patok|Marker points
+Patok terpasang|Installed markers
+DWG atau KML batas|Boundary DWG or KML
+CSV patok, foto tiap patok|Marker CSV, photo of each marker
+Kalibrasi: Belum ada data|Calibration: No data yet
+Centang SOW yang boleh dikerjakan. Pilihan ini menentukan jenis job, menu dan tombol di Android, dan siapa yang bisa diberi job. Bertanda bawaan = mengikuti peran.|Tick the SOW items allowed. This determines job types, menus and buttons in Android, and who can be given jobs. Marked default = follows the role.
+bawaan|default
+Check-in GPS, laporan harian lapangan & foto|GPS check-in, field daily report & photos
+Check-in pertama|First check-in
+Check-out dulu dari job sebelumnya.|Check out from the previous job first.
+Buat akun, atur peran & regional, dan atur ulang kata sandi anggota tim di sini. Kata sandi awal tampil sekali; pemiliknya wajib menggantinya saat pertama masuk.|Create accounts, set roles & regions, and reset team members' passwords here. The initial password is shown once; its owner must change it at first sign-in.
+Data & hasil|Data & results
+Data dikirim oleh PIC job. Belum ada job aktif dengan Anda sebagai PIC.|Data is sent by the job's PIC. There is no active job with you as the PIC.
+Data diterima DP|Data received by DP
+Diterima Data Processing|Received by Data Processing
+Diterima PIC|Accepted by PIC
+Ditetapkan Section Head.|Set by the Section Head.
+Ditinjau SH|Reviewed by SH
+Duplikat terdeteksi|Duplicates detected
+Database # MB dari # MB|Database # MB of # MB
+berkas # MB dari # MB|files # MB of # MB
+Gambar, Peta & layout cetak|Drawing, map & print layout
+Gagal (invalid)|Failed (invalid)
+akurasi ±# m|accuracy ±# m
+Hanya yang belum lengkap|Incomplete only
+Hanya yang perlu tindakan|Only those needing action
+Hanya lama saat pertama kali masuk.|Only slow the first time you sign in.
+Hasil disetujui Section Head|Result approved by the Section Head
+Identitas|Identity
+Impor Excel|Import Excel
+Belum lengkap: data ukur, gambar, foto.|Incomplete: survey data, drawing, photos.
+Belum lengkap: data ukur, berita acara, foto.|Incomplete: survey data, official record, photos.
+Belum lengkap: gambar, foto|Incomplete: drawing, photos
+Instrumen tim (#/# laik pakai)|Team instruments (#/# fit for use)
+Terbitkan job, tetapkan PIC, rotasi tim|Issue jobs, assign PICs, rotate teams
+Job baru usulan surveyor|New jobs proposed by surveyors
+Job dibuat|Job created
+Job studio saya|My studio jobs
+Job terbit|Job issued
+Job yang dikerjakan|Jobs worked on
+Jumlah temuan menurut aturan QA/QC.|Number of findings per QA/QC rule.
+KPI (penilaian kinerja)|KPI (performance assessment)
+KPI bulan ini|This month's KPI
+Kamus kode|Code dictionary
+Kegiatan terakhir di LGIP: check-in, laporan, terima data, atau chat. # dari # orang belum pernah.|Latest activity in LGIP: check-in, report, data receipt or chat. # of # people never have.
+Ketuk blok untuk menetapkan PIC Surveyor dan Data Processing. Langsung berlaku di HP tim.|Tap a block to assign the PIC Surveyor and Data Processing. Takes effect on the team's phones immediately.
+Kirim hasil QField|Send QField results
+Kiriman surveyor di wilayah Anda selalu bisa diolah. Lingkup ini membatasi job studio.|Surveyor deliveries in your area can always be processed. This scope limits studio jobs.
+Laporan & progres|Reports & progress
+Laporan Lapangan|Field Reports
+Laporan dan berkas hasil bisa dibuka di job ini.|The report and result files can be opened in this job.
+Laporan harian dari aplikasi Android|Daily reports from the Android app
+lokasi GPS, foto, kendala. Ditinjau oleh Section Head.|GPS location, photos, issues. Reviewed by the Section Head.
+semua blok tim masih tampil.|all team blocks are still shown.
+Lihat daftar blok|View block list
+Lihat semua job|View all jobs
+Lingkup kerja (SOW) & beban per personel|Scope of work (SOW) & load per person
+Lokasi usulan tim|Locations proposed by the team
+Lupa kata sandi? Hubungi Section Head / admin LGIP.|Forgot your password? Contact the Section Head / LGIP admin.
+Masih check-in di job lain|Still checked in on another job
+Matriks peran|Role matrix
+Menunggu PIC menerima job|Waiting for the PIC to accept the job
+Menunggu diterima DP|Waiting for DP to receive
+Menunggu kiriman surveyor|Waiting for the surveyor's delivery
+Menunggu review|Awaiting review
+Menunggu validasi|Awaiting validation
+Milik sendiri|Owned
+Minta paket|Request package
+Mulai – tenggat|Start – due
+Muncul setelah Data Processing memeriksa kiriman Anda.|Appears after Data Processing checks your delivery.
+PIC menerima job|PIC accepts the job
+Papan job # detik|Job board # s
+ruang olah # detik|processing room # s
+permintaan dasar # detik|basic request # s
+Pegang alat|Holds instruments
+Pemegang tiap blok|Holder of each block
+Pemeriksaan langsung saat halaman ini dibuka. # job aktif.|Checked live when this page opens. # active jobs.
+Pemindaian otomatis tiap # menit (pg_cron). Peringatan tak ditangani dieskalasi otomatis sesuai jalur aturan. Peringatan selesai otomatis bila kondisinya hilang.|Automatic scan every # minutes (pg_cron). Unhandled alerts escalate automatically per rule. Alerts close automatically when the condition clears.
+Pemutakhiran database|Database update
+Pendukung keputusan|Decision support
+Penjelasan halaman|Page explanation
+Penyelesaian job|Job completion
+Per regional|Per region
+Perbarui dari server|Refresh from server
+Perlu perbaikan|Needs correction
+Persetujuan selesai|Completion approval
+Perubahan|Change
+Pindah|Move
+Pindahkan alat|Move instrument
+Pilih alat (# laik pakai)|Select instrument (# fit for use)
+Posisi petugas|Personnel positions
+Progres job|Job progress
+Progres job saya|My job progress
+Progres tidak berubah; peringatan keterlambatan berhenti sampai job dilanjutkan.|Progress stays the same; late alerts stop until the job is resumed.
+Proyek (# berbatas)|Projects (# with boundary)
+Proyek Luar Kota|Out-of-town projects
+Rekam GPS|Record GPS
+Ringkasan eksekutif|Executive summary
+Ringkasan per tim|Summary per team
+Riwayat & pengajuan|History & requests
+Riwayat laporan harian (# terakhir)|Daily report history (last #)
+Riwayat pemakaian|Usage history
+Riwayat pemindahan alat|Instrument transfer history
+Riwayat perubahan tim|Team change history
+Saat ini.|Right now.
+Sebagai asisten: check-in, ukur bersama PIC, dan laporan harian.|As an assistant: check in, survey with the PIC, and write daily reports.
+Section Head meninjau|Section Head reviews
+Section Head menutup|Section Head closes
+Sedang dikerjakan|Being worked on
+Selesai (# terakhir)|Finished (last #)
+Semua status kalibrasi|All calibration statuses
+Semua klasifikasi|All classifications
+Semua kawasan|All estates
+Serah terima data & dokumentasi ke Data Processing|Hand over data & documentation to Data Processing
+Setujui data rekayasa & produk serahan|Approve engineering data & deliverables
+Siap diajukan selesai|Ready to submit
+Siapkan proyek|Prepare project
+Sinkron data|Sync data
+Sinyal GNSS / fix|GNSS signal / fix
+Skor berkas terbaru|Latest file scores
+Status pakai|Usage status
+Surveyor mengirim data|Surveyor sends data
+Tahan job (Hold)|Put job on hold
+Tampilan ringkas. Pengaturan lengkap, peta besar, impor Excel dan pembuatan akun ada di Portal.|Compact view. Full settings, the large map, Excel import and account creation are in the Portal.
+Tanpa Data Processing|Without Data Processing
+Tanpa PIC Surveyor|Without PIC Surveyor
+Tata kelola|Governance
+Temuan data|Data findings
+Temuan utama|Main findings
+Tim & posisi hari ini|Team & positions today
+Terakhir berjalan belum tercatat|Last run not recorded yet
+Terakhir memeriksa antrean belum tercatat|Last queue check not recorded yet
+antre #|queued #
+berjalan #|running #
+gagal # hari #|failed in # days #
+Terima data masuk|Receive incoming data
+Terima job ini dulu sebelum mengirim data.|Accept this job first before sending data.
+Terjadwal|Scheduled
+Tetapkan pemegang tiap blok. Perubahan langsung tersimpan dan langsung mengubah pilihan di Android personel tersebut.|Assign the holder of each block. Changes are saved at once and immediately change that person's options in Android.
+Tetapkan sekaligus|Assign in bulk
+Tidak|No
+Ya|Yes
+Tidak ada job yang menunggu Anda.|No jobs are waiting for you.
+Tidak laik dipakai|Unfit for use
+Tinjau & tutup|Review & close
+Tinjauan & Persetujuan|Review & Approval
+Titik diolah|Points processed
+Titik survey|Survey points
+Titik terbaca|Points read
+Titik ukur PNEZD dan BM yang diikat|PNEZD survey points and tied BMs
+BM, alat berdiri, kondisi lahan|BM, instrument setup, site condition
+Civil #D terrain (DWG) atau LandXML, lengkap peta situasi|Civil #D terrain (DWG) or LandXML, complete with situation map
+Ukur & laporan|Survey & report
+Unduh Excel|Download Excel
+Unggah KML, DXF atau SHP di Peta, Proyek dan batas. Diperlukan untuk surface dan paket QField.|Upload KML, DXF or SHP under Map, Projects and boundaries. Needed for surfaces and QField packages.
+Unggah berkas bahan|Upload source files
+Warga / status lahan|Residents / land status
+Wilayah kerja & SOW|Work area & SOW
+Work Order & job|Work Orders & jobs
+Kendala lain (tulis di bawah)|Other issue (write below)
+Alat tidak ada di daftar|Instrument not in the list
+mis. LAC belum menandatangani, menyusul Senin|e.g. LAC has not signed yet, to follow on Monday
+mis. LAC, kontraktor, PE|e.g. LAC, contractor, PE
+mis. # BM diikat, patok P-# hilang|e.g. # BMs tied, marker P-# missing
+mis. izin akses belum keluar, cuaca, alat servis|e.g. access permit pending, weather, instrument in service
+sertifikat kalibrasi belum aktual|calibration certificate not up to date
+semua job|all jobs
+belum|not yet
+notifikasi, # baru|Notifications, # new
+Peta & Layer|Map & Layers
+Poligon batas, register patok, luas|Boundary polygon, marker register, area
+Ekspor CSV (format register)|Export CSV (register format)
+Data Masuk|Incoming Data
+Pengguna & Peran (RBAC)|Users & Roles (RBAC)
+Titik kontrol|Control points
+Foto udara|Aerial photo
+Inventarisasi utilitas|Utility inventory
+Reduksi|Reduction
+Lainnya (lapangan)|Other (field)
+Lainnya (studio)|Other (studio)
+Komersial|Commercial
+Kosongkan|Clear
+Menunggu diterima|Waiting to be received
+Belum diterima PIC|Not accepted by PIC yet
+Anggota tim baru|New team member
+Perhatian|Attention
+Kiriman: data mentah|Delivery: raw data
+Kiriman: gambar|Delivery: drawing
+Kiriman: berita acara|Delivery: official record
+Kiriman: dokumentasi lapangan|Delivery: field documentation
+Belum ada pesan|No messages yet
+Belum ada job|No jobs yet
+Tidak ada job|No jobs
+Belum ada berkas|No files yet
+Belum ada anggota tim.|No team members yet.
+Ruang olah|Processing room
+Section Head (administrator utama)|Section Head (primary administrator)
+`.trim().split('\n').map(l => l.split('|')));
+window.POLA_EN = [
+  [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
+  [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
+  [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];

@@ -731,7 +731,7 @@ window.accountForm = async () => {
   form('Akun baru', [
     {n:'pers', l:'Ambil dari Register personel', type:'select', opts:pers.map(p => [p.id, `${p.code} — ${p.full_name}`]), hint:'Kosongkan bila belum ada di Register'},
     {type:'row', items:[{n:'full_name', l:'Nama lengkap', req:1}, {n:'email', l:'Email kantor', type:'email', req:1}]},
-    {type:'row', items:[{n:'role', l:'Peran', type:'select', req:1, v:'surveyor', opts:Object.entries(ROLE).filter(([k]) => k !== 'admin' || is('admin'))},
+    {type:'row', items:[{n:'role', l:'Peran', type:'select', req:1, v:'surveyor', opts:Object.entries(ROLE).filter(([k]) => k !== 'admin' || S.me.role === 'admin')},
                         {n:'region_id', l:'Tim regional', type:'select', v:S._tmR, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`]), hint:'Wajib untuk surveyor, asisten dan Data Processing'}]}
   ], async d => { const r = await akunFn({action:'create', email:d.email, full_name:d.full_name, role:d.role, region_id:d.region_id ? +d.region_id : null, personnel_id:d.pers});
     try { await loadMaster(); go(S.page); } catch(e) {} showCred(r, 'Akun dibuat'); }, 'Buat akun');
@@ -795,7 +795,7 @@ window.memberForm2 = id => {
   const u = S.profiles.find(x => x.id === id) || {};
   const pers = S._pers || [], cur = pers.find(p => p.profile_id === id);
   form(`Ubah anggota — ${u.full_name || ''}`, [
-    {type:'row', items:[{n:'role', l:'Peran', type:'select', req:1, v:u.role, opts:Object.entries(ROLE).filter(([k]) => k !== 'admin' || is('admin'))},
+    {type:'row', items:[{n:'role', l:'Peran', type:'select', req:1, v:u.role, opts:Object.entries(ROLE).filter(([k]) => k !== 'admin' || S.me.role === 'admin')},
                         {n:'region_id', l:'Tim regional', type:'select', req:1, v:u.region_id, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`])}]},
     {n:'pers', l:'Data personel di Register', type:'select', v:cur?.id, opts:pers.filter(p => !p.profile_id || p.id === cur?.id).map(p => [p.id, `${p.code} — ${p.full_name}`]), hint:'Menghubungkan akun dengan pemegang alat, sehingga peringatan kalibrasi sampai ke orangnya'},
     {n:'active', l:'Akun aktif', type:'checkbox', v:u.active},

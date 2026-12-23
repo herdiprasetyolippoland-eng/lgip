@@ -9,6 +9,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
 <script>if (location.protocol === 'file:' && !window.MOCK_ROLE) location.replace('https://herdiprasetyolippoland-eng.github.io/lgip/web/');</script>
 <script src="../config.js"></script>
+<script>try{if(localStorage.getItem('lgip.bahasa')==='en')document.write('<script src="../field/kamus_en.js"><\/script>')}catch(e){}</script>
+<script src="../field/bahasa.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -152,7 +154,7 @@ const fmtDT = d => d ? new Date(d).toLocaleString('id-ID',{day:'2-digit',month:'
 const num = (v,d=0) => (v===null||v===undefined||v==='') ? '—' : Number(v).toLocaleString('id-ID',{maximumFractionDigits:d});
 const ROLE = {surveyor:'PIC Surveyor',asisten_surveyor:'Asisten Surveyor',data_processor:'Data Processing',
   team_leader:'Section Head',head_geodetic:'Head of Geodetic Engineering / Masterplanning',executive:'Manajemen Eksekutif',admin:'Administrator'};
-const is = (...r) => S.me && r.includes(S.me.role);
+const is = (...r) => S.me && (r.includes(S.me.role) || S.me.role === 'team_leader' && r.includes('admin'));   // Section Head juga administrator
 const MGR = ['team_leader','head_geodetic','admin'];
 const CC_ROLES = ['team_leader','head_geodetic','executive','admin','data_processor'];
 
@@ -771,14 +773,14 @@ PAGES.users = async m => {
   m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Buat akun, atur peran & regional, dan atur ulang kata sandi anggota tim di sini. Kata sandi awal tampil sekali; pemiliknya wajib menggantinya saat pertama masuk.</div>
    <div class="toolbar"><button onclick="accountForm()">+ Akun baru</button></div>
    <div class="card">${table(rows,[{l:'Nama',k:'full_name'},{l:'Email',k:'email'},{l:'Peran',f:r=>esc(ROLE[r.role])},{l:'Regional',f:r=>esc(regName(r.region_id))},
-     {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>${r.id!==S.me.id && (r.role!=='admin'||is('admin'))?` <button class="sm ghost" onclick="resetPw('${r.id}')">Atur ulang kata sandi</button>`:''}`}])}</div>
+     {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>${r.id!==S.me.id && (r.role !== 'admin' || S.me.role === 'admin')?` <button class="sm ghost" onclick="resetPw('${r.id}')">Atur ulang kata sandi</button>`:''}`}])}</div>
    <div class="card"><h2 style="margin-top:0">Matriks peran</h2>${roleMatrix()}</div>`;
   window._users = rows;
 };
 window.userForm = id => { const u = window._users.find(x=>x.id===id);
   form('Akses — '+(u.full_name||u.email),[
     {n:'full_name',l:'Nama lengkap',v:u.full_name,req:1},
-    {type:'row',items:[{n:'role',l:'Peran',type:'select',req:1,v:u.role,opts:Object.entries(ROLE).filter(([k])=>k!=='admin'||is('admin'))},
+    {type:'row',items:[{n:'role',l:'Peran',type:'select',req:1,v:u.role,opts:Object.entries(ROLE).filter(([k])=>k !== 'admin' || S.me.role === 'admin')},
       {n:'region_id',l:'Regional',type:'select',v:u.region_id,opts:S.regions.map(r=>[r.id,r.name]),hint:'Wajib untuk surveyor & data processing'}]},
     {n:'active',l:'Akun aktif',type:'checkbox',v:u.active}
   ], async d=>{ await run(sb.from('profiles').update({full_name:d.full_name}).eq('id',id));
@@ -959,5 +961,6 @@ window.addEventListener('DOMContentLoaded', () => boot());
 <script src="v080.js"></script>
 <script src="../field/bersama.js"></script>
 <script src="v081.js"></script>
+<script src="v083.js"></script>
 </body>
 </html>

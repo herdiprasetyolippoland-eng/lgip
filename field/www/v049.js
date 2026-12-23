@@ -154,7 +154,7 @@ window.eqIn = id => { const e = F.eqL.find(x => x.id === id); $('#app').innerHTM
 
 // ----------------------------- SECTION HEAD -----------------------------
 const _sh49 = VIEWS.shhome;
-VIEWS.shhome = async () => { await _sh49(); if (!navigator.onLine) return; const a = $('#app'); a.lastElementChild.remove(); a.querySelectorAll('.muted').forEach(e => { if (/Portal › Tim/.test(e.textContent)) e.remove(); }); const b = F.scope?.blok || [], k = b.filter(x => !x.pic || !x.dp).length; try { await boardAll().then(r => { F.bd = r; }); } catch (e) {}
+VIEWS.shhome = async () => { await _sh49(); if (!navigator.onLine) return; const a = $('#app'); a.lastElementChild.remove(); a.querySelectorAll('.muted').forEach(e => { if (/Portal › (Tim|Team)/.test(e.textContent)) e.remove(); }); const b = F.scope?.blok || [], k = b.filter(x => !x.pic || !x.dp).length; try { await boardAll().then(r => { F.bd = r; }); } catch (e) {}
   a.insertAdjacentHTML('beforeend', late() + (k ? `<div class="card warnc"><h2>Wilayah kerja</h2><div style="font-weight:600">${k} dari ${b.length} blok belum lengkap PIC atau Data Processing.</div><button class="sm" style="margin-top:8px" onclick="show('wilayah')">Bagi wilayah</button></div>` : '') + `<div class="mg" style="margin-bottom:12px"><button onclick="show('alur')">Alur terintegrasi</button><button onclick="show('modul')">Semua modul</button></div>` + FOOT()); };
 const wo49 = window.jobForm;
 window.jobForm = async (w, c) => { await wo49(w, c); const L = $('#b_lk'), P = $('#b_pic'); if (!L || !P) return; const T = await wkData(); $('#b_lk_l').innerHTML = F.scope.blok.map(b => `<option value="${esc(b.name)}">${esc(b.area)}</option>`).join('');
