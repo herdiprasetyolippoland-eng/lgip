@@ -620,7 +620,8 @@ VIEWS.inbox = async () => {
      ${s==='diterima'?`<div class="row" style="margin-top:8px"><button class="y" onclick="olahForm('${h.id}')">Laporkan hasil olah</button><button class="ghost" onclick="hoBack('${h.id}')">Kembalikan</button></div>`:''}
      </div>`).join('') : ''; }).join('') || '<div class="card muted">Belum ada data masuk.</div>';
 };
-window.dlFile = async (b, p) => { const {data,error} = await sb.storage.from(b).createSignedUrl(p, 600, {download:true}); if(error) return toast(error.message,true); window.open(data.signedUrl,'_blank'); };
+const namaUnduh = async p => { try { const {data} = await sb.from('survey_files').select('std_name').eq('storage_path', p).limit(1); return data?.[0]?.std_name || true; } catch (e) { return true; } };
+window.dlFile = async (b, p) => { const {data,error} = await sb.storage.from(b).createSignedUrl(p, 600, {download:await namaUnduh(p)}); if(error) return toast(error.message,true); window.open(data.signedUrl,'_blank'); };
 window.viewPhotos = async paths => { const urls = await Promise.all(paths.map(p=>sb.storage.from('field-photos').createSignedUrl(p,3600)));
   $('#app').innerHTML = `<div class="card"><h2>Foto dokumentasi</h2><div class="photos" style="grid-template-columns:repeat(2,1fr)">${urls.map(u=>u.data?`<a href="${u.data.signedUrl}" target="_blank"><img src="${u.data.signedUrl}"></a>`:'').join('')}</div>
     <button class="ghost" style="margin-top:10px" onclick="goBack()">Kembali</button></div>`; };

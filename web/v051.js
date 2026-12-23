@@ -10,7 +10,7 @@ boot = async function () {
   return _boot51();
 };
 function gate(me) { const head = ['head_geodetic', 'executive'].includes(me.role); $('#hdr').style.display = 'none'; $('#layout').style.display = 'none';
-  $('#auth').innerHTML = `<div class="login card"><div class="lbrand">${LOGO(64)}<div><b>${BRAND_N}</b><span>${BRAND_S}</span></div></div><h1>${esc(me.full_name)}, akun Anda memakai aplikasi Android</h1><p class="sub">Portal dan Command Center khusus untuk Section Head dan Land Surveyor Data Processing. ${head ? 'Work Order diisi dan dipantau lewat aplikasi LGIP Field.' : 'Job, check-in, laporan harian dan kirim data ada di aplikasi LGIP Field dengan email dan kata sandi yang sama.'}</p>
+  $('#auth').innerHTML = `<div class="login card"><div class="lbrand">${logo81(76)}<div><b>${BRAND_N}</b><span>${BRAND_S}</span></div></div><h1>${esc(me.full_name)}, akun Anda memakai aplikasi Android</h1><p class="sub">Portal dan Command Center khusus untuk Section Head dan Land Surveyor Data Processing. ${head ? 'Work Order diisi dan dipantau lewat aplikasi LGIP Field.' : 'Job, check-in, laporan harian dan kirim data ada di aplikasi LGIP Field dengan email dan kata sandi yang sama.'}</p>
    <div style="display:flex;gap:8px;flex-wrap:wrap">${head ? `<button onclick="location.href='../field/'">Buka LGIP Field</button>` : ''}<button class="${head ? 'ghost' : ''}" onclick="window.open('${FIELD_URL}')">Unduh aplikasi Android</button><button class="ghost" onclick="logout()">Keluar</button></div></div>`; }
 
 // ---------- menu ----------

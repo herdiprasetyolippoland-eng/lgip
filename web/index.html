@@ -647,7 +647,7 @@ function parsePoints(text, order){
   });
   return out;
 }
-window.dl = async (bucket, path) => { const {data,error} = await sb.storage.from(bucket).createSignedUrl(path, 600); if(error) return toast(error.message,true); window.open(data.signedUrl,'_blank'); };
+window.dl = async (bucket, path) => { const nm = bucket === 'reference' ? null : (await sb.from('survey_files').select('std_name').eq('storage_path', path).limit(1)).data?.[0]?.std_name, {data,error} = await sb.storage.from(bucket).createSignedUrl(path, 600, nm ? {download:nm} : undefined); if(error) return toast(error.message,true); window.open(data.signedUrl,'_blank'); };
 window.exportPoints = async (fid, name) => {
   let all=[], from=0; while(true){ const rows = await run(sb.from('survey_points').select('point_no,northing,easting,elevation,description').eq('file_id',fid).order('id').range(from,from+999));
     all = all.concat(rows); if(rows.length<1000) break; from+=1000; }

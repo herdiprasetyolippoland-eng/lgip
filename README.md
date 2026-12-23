@@ -10,7 +10,9 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
-**Baru di v0.8.1:** logo LippoLand di atas judul; menu Akun berisi panduan per peran dan undangan dengan APK terbaru; chat tim dan chat per job (`supabase/23_v081.sql`). Berkas: `field/www/bersama.js`, `field/www/v081.js`, `web/v081.js`.
+**Baru di v0.8.2:** kiriman PIC otomatis bernama `0.0_KODEJOB` (RAW), `0.1_KODEJOB` (gambar), `0.3_KODEJOB` (berita acara), berkas berikutnya `-02`, `-03`, dan nama itu ikut saat diunduh; chat satu ruang tetap per PIC Surveyor bersama Data Processing wilayahnya dan Section Head; hak lihat dihitung sekali per permintaan sehingga tetap cepat pada ribuan job; halaman Kesehatan sistem (Database, khusus Section Head); server pengolah memeriksa antrean tiap 10 menit (`supabase/24_v082.sql`).
+
+**Baru di v0.8.1:** logo LippoLand di atas judul; menu Akun berisi panduan per peran dan undangan dengan APK terbaru; chat tim dan chat per job, diganti di v0.8.2 (`supabase/23_v081.sql`). Berkas: `field/www/bersama.js`, `field/www/v081.js`, `web/v081.js`.
 
 **Baru di v0.8.0:** tema per peran di Android; kirim data empat bagian (RAW, gambar, berita acara, foto) bertahap dengan draf di HP; syarat bagian per klasifikasi (`ref_job_bagian`); pemeriksaan tiap bagian oleh Data Processing; notifikasi data diterima, hasil QA/QC dan hasil disetujui untuk PIC; satu rumus progres. Jalankan `supabase/22_v080.sql`. Berkas: `field/www/v080.js`, `web/v080.js`.
 

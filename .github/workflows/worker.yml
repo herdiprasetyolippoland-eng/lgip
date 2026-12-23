@@ -1,7 +1,7 @@
 # LGIP Worker — mesin pengolahan Tahap 3–4 (TIN, DTM, kontur, volume, LandXML, LAS, geoid)
 # Berjalan gratis di server GitHub:
 #   • langsung saat pekerjaan dibuat di Portal (dipicu Supabase lewat repository_dispatch)
-#   • cadangan terjadwal tiap jam (hemat kuota menit GitHub Actions)
+#   • terjadwal tiap 10 menit (repo publik: menit GitHub Actions tidak dibatasi)
 # Secrets yang wajib diisi (Settings › Secrets and variables › Actions):
 #   LGIP_DB_URL           — Supabase › Connect › Session pooler (postgresql://postgres.xxx:PASSWORD@...:5432/postgres)
 #   SUPABASE_URL          — https://xxxx.supabase.co
@@ -11,7 +11,7 @@ on:
   repository_dispatch:
     types: [lgip-job]
   schedule:
-    - cron: '7 * * * *'      # cadangan tiap jam (±730 run/bulan); pemicu utama tetap repository_dispatch
+    - cron: '3,13,23,33,43,53 * * * *'      # tiap 10 menit; GitHub bisa menundanya saat ramai
   workflow_dispatch:
 concurrency:
   group: lgip-worker
@@ -33,7 +33,9 @@ jobs:
           pip install -q "psycopg[binary]"
           python - <<'EOF'
           import os, psycopg
-          n = psycopg.connect(os.environ["LGIP_DB_URL"]).execute("select count(*) from processing_jobs where status='queued'").fetchone()[0]
+          with psycopg.connect(os.environ["LGIP_DB_URL"]) as c:
+              n = c.execute("select count(*) from processing_jobs where status='queued'").fetchone()[0]
+              c.execute("insert into app_setting (key, value) values ('worker_terakhir', to_jsonb(now()::text)) on conflict (key) do update set value = excluded.value, updated_at = now()")
           print(f"Pekerjaan antre: {n}")
           open(os.environ["GITHUB_OUTPUT"], "a").write(f"n={n}\n")
           EOF
