@@ -12,6 +12,8 @@ Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS
 
 **Baru di v0.7.0 (Android):** Section Head bisa menerbitkan job lagi (`21_v062.sql` + perbaikan aplikasi); layar dibuka satu per satu sehingga tidak saling menimpa saat sinyal lambat; tombol kembali di semua layar dan tombol kembali HP; beranda berisi peta posisi tim dan alur kerja yang bisa diketuk; job aktif terpisah Lapangan, Studio dan Work Order; ukuran huruf dan tombol untuk HP. Berkas: `field/www/v070.js`, `field/www/vendor/leaflet.*`.
 
+**Baru di v0.7.0 (Portal):** menu Portal 8 (sisanya menjadi tab), Command Center 4; grafik di atas dan tabel rinci dilipat, kecuali halaman Database; tampilan HP dengan bilah bawah, laci menu dan tabel berbentuk kartu. Berkas: `web/v070.js`.
+
 **Baru di v0.6.1:** toleransi stake out, bouwplank, as-built dan verifikasi 1 cm horizontal / 2 cm vertikal; kode tambahan `fo` (fiber optik), `plank` (baliho), `pp` (parkir paralel); hak akses diperketat di database: PIC & asisten hanya data job sendiri, Data Processing hanya mengubah data wilayahnya, akun nonaktif tertutup penuh. Uji matriks akses: `worker/tests/test_v061.py`. Skrip: `20_v061.sql`.
 
 **Baru di v0.6.0:** sepuluh menu data menjadi tiga (**Ruang Olah, Data Proyek, Peta & Layer**); semua hasil terikat ke job; gerbang QA/QC dijaga database; langkah kerja dan laporan otomatis per klasifikasi; batas proyek dari KML, KMZ, DXF, SHP; ID instrumen `INS-LKC-…`; menu Android menurut peran dan SOW. Skrip: `19_v060.sql`.
