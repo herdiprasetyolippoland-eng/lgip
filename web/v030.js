@@ -37,17 +37,16 @@ PAGES.equipment = async m => {
        ${canEq ? '<button onclick="eqEdit()">+ Alat</button>' : ''}<button class="ghost" onclick="exportRegister()">Ekspor CSV (format register)</button></div>
      <div class="card" style="overflow-x:auto">${table(vis, [
        {l:'ID instrumen', f:r => `<b class="mono" style="white-space:nowrap">${esc(r.id_instrumen)}</b><div class="muted" style="font-size:11.5px">${esc(r.tim)} · ${esc(r.jenis)}</div>`},
+       {l:'Status', f:r => `${stt11(r)}<div class="muted" style="font-size:11.5px;margin-top:3px">${kett11(r) || esc(r.kepemilikan)}</div>`},
        {l:'Merk · tipe / no. seri', f:r => `${esc([r.merk, r.tipe].filter(Boolean).join(' ') || '—')}<div class="mono muted" style="font-size:11.5px">${r.nomor_seri ? esc(r.nomor_seri) + (r.serial_verified ? '' : ' · belum diverifikasi') : 'seri —'}</div>`},
        {l:'Penanggung jawab', f:r => r.pemegang_id ? `<span class="mono">${esc(r.pemegang_id)}</span><div style="font-size:12.5px">${esc(r.nama_pemegang)}</div>` : '—'},
        {l:'Kondisi', f:r => esc(r.kondisi || '—')},
-       {l:'Status pakai', f:r => `${tag(r.status_pakai, r.status === 'available' ? 'good' : r.status === 'procurement' ? 'serious' : r.status === 'in_use' ? 'info' : 'warn')}<div class="muted" style="font-size:11.5px;margin-top:3px">${esc(r.kepemilikan)}</div>`},
        {l:'Kalibrasi', f:r => `${tag(r.status_kalibrasi, CAL_KIND[r.status_kalibrasi])}<div class="mono muted" style="font-size:11.5px;margin-top:3px;white-space:nowrap">${r.berlaku_sd ? fmtDate(r.kalibrasi_terakhir) + ' → ' + fmtDate(r.berlaku_sd) : ''}</div>`},
        {l:'Boleh dipakai', f:r => r.boleh_dipakai ? tag('Ya', 'good') : tag('Tidak', 'crit')},
-       {l:'Dipakai hari ini', f:r => esc(r.dipakai_hari_ini || '—')},
        {l:'Temuan data', f:r => issues(r.temuan_data) || '<span class="muted">—</span>'},
-       {l:'', f:r => `<div style="display:flex;gap:4px;flex-wrap:wrap"><button class="sm ghost" onclick="calHist('${r.id}')">Riwayat</button>` + (canEq ? `<button class="sm" onclick="calForm('${r.id}','${esc(r.id_instrumen)}')">Kalibrasi</button><button class="sm ghost" onclick="eqEdit('${r.id}')">Ubah</button>` : '') + '</div>'}
+       {l:'', f:r => `<div style="display:flex;gap:4px;flex-wrap:wrap;min-width:150px"><button class="sm ghost" onclick="calHist('${r.id}')">Riwayat</button>` + (canEq ? `<button class="sm" onclick="eqEdit('${r.id}')">Edit</button><button class="sm ghost" onclick="stat11('${r.id}','equipment')">Status</button><button class="sm ghost" onclick="calForm('${r.id}','${esc(r.id_instrumen)}')">Kalibrasi</button>` : '') + '</div>'}
      ], 'Tidak ada alat sesuai filter')}</div>
-     <div class="muted" style="font-size:12px">Aturan "boleh dipakai": status Tersedia/Dipakai, kondisi baik, dan kalibrasi Berlaku / Jatuh tempo 30 hari / Tidak wajib. Masa berlaku = tanggal kalibrasi + interval alat (default 12 bulan).</div>`;
+     <div class="muted" style="font-size:12px">Aturan "boleh dipakai": status Tersedia atau Digunakan, kondisi baik, dan kalibrasi Berlaku / Jatuh tempo 30 hari / Tidak wajib. Masa berlaku = tanggal kalibrasi + interval alat (default 12 bulan).</div>`;
   } else if (tab === 'lisensi') {
     const rows = await run(sb.from('v_software_register').select('*').order('id_lisensi'));
     b.innerHTML = `<div class="toolbar">${canAdm ? '<button onclick="swEdit()">+ Lisensi</button>' : ''}</div>
@@ -56,7 +55,7 @@ PAGES.equipment = async m => {
        {l:'Status', f:r => tag(r.status_pakai, r.status_pakai === 'Tersedia' ? 'good' : 'serious')}, {l:'Kepemilikan', k:'kepemilikan'},
        {l:'Jenis lisensi', f:r => esc(r.license_type || '—')}, {l:'Berakhir', cls:'right', f:r => fmtDate(r.expires_on)},
        {l:'Temuan data', f:r => issues(r.temuan_data) || '<span class="muted">—</span>'},
-       {l:'', f:r => canAdm ? `<button class="sm ghost" onclick="swEdit('${r.id}')">Ubah</button>` : ''}])}</div>
+       {l:'', f:r => canAdm ? `<button class="sm ghost" onclick="swEdit('${r.id}')">Edit</button>` : ''}])}</div>
      <div class="muted" style="font-size:12px">Lisensi dipisah dari alat ukur karena tidak dikalibrasi. Kunci lisensi TIDAK disimpan; isi hanya rujukan kontrak/PO.</div>`;
   } else if (tab === 'personel') {
     const seeHr = is('team_leader','head_geodetic','admin');
@@ -68,14 +67,14 @@ PAGES.equipment = async m => {
        ...(seeHr ? [{l:'NIK', f:r => `<span class="mono">${esc(hr.find(h => h.personnel_id === r.id)?.employee_no || '—')}</span>`}] : []),
        {l:'Atasan', f:r => esc(rows.find(x => x.id === r.supervisor_id)?.code || '—')},
        {l:'Email', f:r => esc(r.email || '—')}, {l:'Akun LGIP', f:r => r.profile_id ? tag('Terhubung', 'good') : tag('Belum', 'warn')},
-       {l:'', f:r => canAdm ? `<button class="sm ghost" onclick="psEdit('${r.id}')">Ubah</button>` : ''}])}</div>
+       {l:'', f:r => canAdm ? `<button class="sm ghost" onclick="psEdit('${r.id}')">Edit</button>` : ''}])}</div>
      <div class="muted" style="font-size:12px">Personel bisa dicatat sebelum punya akun. Saat akun dengan email yang sama dibuat, keduanya terhubung otomatis.</div>`;
   } else {
     const rows = await run(sb.from('v_equipment_summary').select('*').order('tim'));
     b.innerHTML = `<div class="card">${table(rows, [{l:'Tim', f:r => `<b>${esc(r.tim)}</b>`}, {l:'Total alat', cls:'right', k:'total'},
       {l:'Boleh dipakai', f:r => meter(100 * r.boleh_dipakai / (r.total || 1), 'good')}, {l:'Jatuh tempo ≤30 hari', cls:'right', f:r => r.jatuh_tempo ? tag(r.jatuh_tempo, 'warn') : '0'},
       {l:'Kedaluwarsa', cls:'right', f:r => r.kedaluwarsa ? tag(r.kedaluwarsa, 'crit') : '0'}, {l:'Pengadaan', cls:'right', k:'pengadaan'},
-      {l:'Dipakai hari ini', cls:'right', k:'dipakai_hari_ini'}, {l:'Baris dengan temuan data', cls:'right', k:'dengan_temuan'}])}</div>`;
+      {l:'Tersedia', cls:'right', k:'tersedia'}, {l:'Digunakan', cls:'right', k:'digunakan'}, {l:'Rusak', cls:'right', k:'rusak'}, {l:'Dalam perbaikan', cls:'right', k:'perbaikan'}, {l:'Proses kalibrasi', cls:'right', k:'proses_kalibrasi'}, {l:'Baris dengan temuan data', cls:'right', k:'dengan_temuan'}])}</div>`;
   }
 };
 window.exportRegister = async () => {
@@ -99,7 +98,7 @@ window.eqEdit = async id => {
     {type:'row', items:[{n:'region_id', l:'Tim', type:'select', req:1, v:e.region_id, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`])},
                         {n:'holder_personnel_id', l:'Penanggung jawab (Data Processing tim)', type:'select', v:e.holder_personnel_id, opts:await dpOpts(), hint:'Kosong = otomatis Data Processing tim alat'}]},
     {type:'row', items:[{n:'condition', l:'Kondisi', type:'select', v:e.condition, opts:[['baik','Baik'],['perlu_servis','Perlu servis'],['rusak','Rusak']]},
-                        {n:'status', l:'Status pakai', type:'select', req:1, v:e.status, opts:[['available','Tersedia'],['in_use','Dipakai'],['maintenance','Servis'],['broken','Rusak'],['procurement','Belum tersedia (pengadaan)'],['retired','Tidak aktif']]}]},
+                        {n:'status', l:'Status pakai', type:'select', req:1, v:e.status, opts:optSt11(e.status)}]},
     {type:'row', items:[{n:'ownership', l:'Kepemilikan', type:'select', req:1, v:e.ownership, opts:OWN_OPTS},
                         {n:'calibration_interval_months', l:'Interval kalibrasi (bulan)', type:'number', v:e.calibration_interval_months}]},
     {n:'calibration_required', l:'Wajib kalibrasi', type:'checkbox', v:e.calibration_required},
@@ -256,7 +255,7 @@ PAGES.cc_overview = async m => {
 PAGES.cc_field = async m => {
   const [fs, eq, sm] = await Promise.all([run(sb.from('v_field_status').select('*').order('region_id')),
     run(sb.from('v_equipment_register').select('*').order('id_instrumen')), run(sb.from('v_equipment_summary').select('*').order('tim'))]);
-  const act = eq.filter(e => !e.boleh_dipakai || e.status_kalibrasi === 'Jatuh tempo 30 hari' || e.dipakai_hari_ini);
+  const act = eq.filter(e => !e.boleh_dipakai || e.status_kalibrasi === 'Jatuh tempo 30 hari' || e.status !== 'available' && e.status !== 'procurement');
   m.innerHTML = `<h1>Kendali Operasi Lapangan</h1><div class="sub">Status petugas, posisi GPS terakhir, laporan hari ini, dan kelaikan instrumen dari Register · langsung</div>
    <div class="card">${table(fs, [{l:'Petugas', f:r => `<b>${esc(r.full_name)}</b><div class="muted" style="font-size:11px">${esc(ROLE[r.role])}</div>`}, {l:'Regional', k:'region_name'},
      {l:'Status', f:r => r.in_field ? tag('Di lapangan', 'good') : tag('Tidak aktif', 'info')},
@@ -264,8 +263,8 @@ PAGES.cc_field = async m => {
      {l:'Penugasan aktif', k:'active_assignments'}, {l:'Laporan hari ini', f:r => r.reports_today ? tag(r.reports_today + ' terkirim', 'good') : (r.in_field ? tag('Belum', 'warn') : '—')}])}</div>
    <div class="grid two"><div class="card"><h2 style="margin-top:0">Kelaikan instrumen per tim</h2>${table(sm, [{l:'Tim', f:r => `<b>${esc(r.tim)}</b>`},
        {l:'Laik pakai', f:r => meter(100 * r.boleh_dipakai / (r.total || 1), 'good')}, {l:'Jatuh tempo', cls:'right', k:'jatuh_tempo'}, {l:'Kedaluwarsa', cls:'right', k:'kedaluwarsa'},
-       {l:'Pengadaan', cls:'right', k:'pengadaan'}, {l:'Dipakai hari ini', cls:'right', k:'dipakai_hari_ini'}])}</div>
-     <div class="card"><h2 style="margin-top:0">Perlu perhatian</h2>${table(act, [{l:'Alat', f:r => `<b class="mono">${esc(r.id_instrumen)}</b>`}, {l:'Pemegang', k:'nama_pemegang'},
+       {l:'Digunakan', cls:'right', k:'digunakan'}, {l:'Rusak', cls:'right', k:'rusak'}, {l:'Perbaikan', cls:'right', k:'perbaikan'}, {l:'Dikalibrasi', cls:'right', k:'proses_kalibrasi'}])}</div>
+     <div class="card"><h2 style="margin-top:0">Perlu perhatian</h2>${table(act, [{l:'Alat', f:r => `<b class="mono">${esc(r.id_instrumen)}</b>`}, {l:'Status', f:r => stt11(r) + `<div class="muted" style="font-size:11.5px">${kett11(r)}</div>`},
        {l:'Kalibrasi', f:r => `${tag(r.status_kalibrasi, CAL_KIND[r.status_kalibrasi])}<div class="muted mono" style="font-size:11px">s/d ${fmtDate(r.berlaku_sd)}</div>`},
-       {l:'Boleh dipakai', f:r => r.boleh_dipakai ? tag('Ya', 'good') : tag('Tidak', 'crit')}, {l:'Dipakai hari ini', f:r => esc(r.dipakai_hari_ini || '—')}], 'Semua instrumen laik')}</div></div>`;
+       {l:'Boleh dipakai', f:r => r.boleh_dipakai ? tag('Ya', 'good') : tag('Tidak', 'crit')}], 'Semua instrumen laik')}</div></div>`;
 };

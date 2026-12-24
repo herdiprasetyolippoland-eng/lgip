@@ -248,7 +248,7 @@ async function refreshData(){
     await loadRef();
     if (g === 'field') {
       const [as, eq, prj, us, wo, ho] = await Promise.all([jobs,
-        sb.from('v_equipment_register').select('id,id_instrumen,jenis,merk,tipe,status_kalibrasi,berlaku_sd,boleh_dipakai,tim,region_id').order('id_instrumen'),
+        sb.from('v_equipment_register').select('id,id_instrumen,jenis,merk,tipe,status_kalibrasi,berlaku_sd,boleh_dipakai,tim,region_id,status,status_pakai,dipakai_oleh,dipakai_profil,dipakai_job,dipakai_kode,dipakai_sejak,bisa_dipilih,catatan_status,perkiraan_selesai').order('id_instrumen'),
         sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code'),
         sb.from('profiles').select('id,full_name,role,region_id').eq('active',true).in('role',['surveyor','asisten_surveyor']),
         sb.from('work_orders').select('id,code,title,status,requesting_division,source').in('status',['baru','diproses']),
@@ -921,5 +921,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v090.js"></script>
 <script src="v091.js"></script>
 <script src="v100.js"></script>
+<script src="v110.js"></script>
 </body>
 </html>

@@ -607,7 +607,7 @@ PAGES.reference = async m => {
   m.innerHTML = `<h1>Referensi Kerja</h1><div class="sub">Lingkup kerja, pembagian tanggung jawab (RACI), tahap status job dan peran tim survey. Dipakai bersama oleh Work Order, job, Command Center dan aplikasi Android.</div>
    <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Lingkup kerja & RACI</h2>${table(S.sow, [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Lingkup kerja', f:r => `${esc(r.name)}${r.active ? '' : ' ' + tag('Nonaktif', 'warn')}<div class="muted" style="font-size:11.5px">${esc(r.domain)} · ${esc(r.module)}</div>`},
      {l:'Frekuensi', k:'frequency'}, {l:'Section Head', f:r => rc(r.raci_sh)}, {l:'Data Processing', f:r => rc(r.raci_dp)}, {l:'Surveyor', f:r => rc(r.raci_svy)}, {l:'Asisten', f:r => rc(r.raci_ast)},
-     {l:'', f:r => sh ? `<button class="sm ghost" onclick="sowEdit('${r.code}')">Ubah</button>` : ''}])}
+     {l:'', f:r => sh ? `<button class="sm ghost" onclick="sowEdit('${r.code}')">Edit</button>` : ''}])}
      <div class="muted" style="font-size:12px;margin-top:6px">${Object.entries(RC).map(([k, v]) => `${k} = ${v}`).join(' · ')}</div></div>
    <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Tahap status job</h2>${table(S.jstat, [{l:'Kode', f:r => tag(r.code, stageKind(r.code))}, {l:'Status', f:r => `<b>${esc(r.name)}</b>`}, {l:'Arti', k:'meaning'}, {l:'Diubah oleh', k:'changed_by'},
      {l:'Progres kumulatif', f:r => r.progress == null ? '<span class="muted">tidak berubah</span>' : meter(100 * r.progress)}])}

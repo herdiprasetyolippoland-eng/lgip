@@ -80,7 +80,7 @@ setupRealtime = function () {
   _rt49(); if (S.rt3) sb.removeChannel(S.rt3); let t; const upd = pages => () => { clearTimeout(t); t = setTimeout(() => { if (pages.includes(S.page) && $('#modal').style.display !== 'flex') go(S.page); }, 1500); };
   const c = sb.channel('lgip-v049'), F = ['flow','cc_flow','board'];
   ['assignments','data_handovers','processing_reports','processing_jobs'].forEach(x => c.on('postgres_changes', {event:'*', schema:'public', table:x}, upd(F)));
-  c.on('postgres_changes', {event:'*', schema:'public', table:'location_scope'}, () => { if (!isSH()) loadMaster().then(upd(['wilayah'])); }).on('postgres_changes', {event:'*', schema:'public', table:'equipment_usage'}, upd(['usage']));
+  c.on('postgres_changes', {event:'*', schema:'public', table:'location_scope'}, () => { if (!isSH()) loadMaster().then(upd(['wilayah'])); }).on('postgres_changes', {event:'*', schema:'public', table:'equipment_usage'}, upd(['usage'])).on('postgres_changes', {event:'*', schema:'public', table:'equipment'}, upd(['usage']));
   S.rt3 = c.subscribe();
 };
 
@@ -133,19 +133,6 @@ window.wkImport = async f => { if (!f) return; try { await xlsxLib(); const wb =
     async () => { const r = await run(sb.rpc('import_scope', {p_blok:blok, p_sow:sow})); toast(`${r.blok} blok dan ${r.personel} personel diperbarui`); go('wilayah'); }, 'Terapkan'); } catch (e) { toast(e.message, true); } finally { $('#wkF').value = ''; } };
 
 // ---------- PEMAKAIAN INSTRUMEN ----------
-const COND = [['baik','Baik'],['perlu_servis','Perlu servis'],['rusak','Rusak']];
-PAGES.usage = async m => {
-  const [eq, us] = await Promise.all([run(sb.from('v_equipment_register').select('*').order('id_instrumen')), run(sb.from('v_equipment_usage').select('*').order('out_at', {ascending:false}).limit(200))]);
-  const now = id => us.find(u => u.equipment_id === id && !u.in_at), mine = e => isSH() || e.region_id === S.me.region_id; S.usEq = eq;
-  m.innerHTML = `<h1>Pemakaian Instrumen</h1><div class="sub">Penanggung jawab: Land Surveyor Data Processing di tiap wilayah. Catat alat keluar dan kembali agar satu alat tidak dipakai dua job.</div>
-   <div class="grid kpis" style="margin-bottom:14px">${[['Siap dipakai', eq.filter(e => e.boleh_dipakai && !now(e.id)).length], ['Sedang dipakai', eq.filter(e => now(e.id)).length], ['Servis / rusak', eq.filter(e => ['maintenance','broken'].includes(e.status)).length], ['Belum laik pakai', eq.filter(e => !e.boleh_dipakai).length]].map(([l, v]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('')}</div>
-   <div class="card">${table(eq, [{l:'Instrumen', f:e => `<b class="mono">${esc(e.id_instrumen)}</b><div class="muted">${esc([e.jenis, e.merk, e.tipe].filter(Boolean).join(' '))}</div>`}, {l:'Status', f:e => { const u = now(e.id); return u ? tag('Dipakai', 'info') : tag(e.boleh_dipakai ? 'Siap' : ['maintenance','broken'].includes(e.status) ? e.status_pakai : 'Tidak laik', e.boleh_dipakai ? 'good' : 'crit'); }}, {l:'Kalibrasi', f:e => `${esc(e.status_kalibrasi || '—')}${e.berlaku_sd ? `<div class="muted">s/d ${fmtD(e.berlaku_sd)}</div>` : ''}`},
-     {l:'Pemakai & job', f:e => { const u = now(e.id); return u ? `<b>${esc(u.pemakai)}</b><div class="muted">${esc(u.job_code || 'tanpa job')} · sejak ${fmtDT(u.out_at)}</div>` : esc(e.dipakai_hari_ini ? 'Dipakai hari ini: ' + e.dipakai_hari_ini : '—'); }}, {l:'', f:e => !mine(e) ? '' : now(e.id) ? `<button class="sm" onclick="eqIn('${e.id}')">Catat kembali</button>` : `${e.boleh_dipakai ? `<button class="sm" onclick="eqOut('${e.id}')">Catat keluar</button> ` : ''}<button class="sm ghost" onclick="eqIn('${e.id}')">Ubah kondisi</button>`}])}</div>
-   <div class="card"><h2 style="margin-top:0">Riwayat</h2>${table(us.slice(0, 40), [{l:'Alat', f:u => `<span class="mono">${esc(u.code)}</span>`}, {l:'Pemakai', k:'pemakai'}, {l:'Job', f:u => esc(u.job_code || '—')}, {l:'Keluar', f:u => fmtDT(u.out_at)}, {l:'Kembali', f:u => u.in_at ? fmtDT(u.in_at) : tag('Dipakai', 'info')}, {l:'Jam', cls:'right', f:u => num(u.jam, 1)}, {l:'Kondisi kembali', f:u => esc((COND.find(c => c[0] === u.in_condition) || [])[1] || '—') + (u.in_note ? `<div class="muted">${esc(u.in_note)}</div>` : '')}], 'Belum ada catatan')}</div>`;
-};
-window.eqOut = async id => { const e = S.usEq.find(x => x.id === id), [pe, js] = await Promise.all([run(sb.from('personnel').select('id,full_name,position,region_id').eq('active', true).eq('region_id', e.region_id).order('full_name')), papan82('id,job_code,title,region_code,step', 0)]);
-  form(`Alat keluar — ${e.id_instrumen}`, [{n:'p', l:'Dipakai oleh', type:'select', req:1, opts:pe.filter(p => p.position !== 'team_leader').map(p => [p.id, p.full_name])}, {n:'a', l:'Untuk job', type:'select', opts:js.filter(j => !['selesai','batal'].includes(j.step) && j.region_code === e.tim).map(j => [j.id, `${j.job_code} — ${j.title}`])}, {n:'n', l:'Kelengkapan / catatan', hint:'mis. 2 baterai, tribrach, pole'}],
-    async d => { await run(sb.rpc('equipment_out', {p_equipment:id, p_personnel:d.p, p_assignment:d.a, p_note:d.n})); toast('Pemakaian dicatat'); go('usage'); }, 'Catat keluar'); };
-window.eqIn = id => { const e = S.usEq.find(x => x.id === id); form(`Kondisi alat — ${e.id_instrumen}`, [{n:'c', l:'Kondisi', type:'select', req:1, v:'baik', opts:COND}, {n:'n', l:'Catatan (wajib bila perlu servis atau rusak)', type:'textarea', rows:2}], async d => { await run(sb.rpc('equipment_in', {p_equipment:id, p_condition:d.c, p_note:d.n})); toast('Status alat diperbarui'); go('usage'); }, 'Simpan'); };
+// halaman dan formulir: v110.js
 const _ref49 = PAGES.reference;
 PAGES.reference = async m => { await _ref49(m); if (!isSH()) m.querySelectorAll('button[onclick^="locEdit"]').forEach(b => b.remove()); };

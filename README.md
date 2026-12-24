@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.0.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.1.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v1.1.0:** status instrumen Tersedia, Digunakan, Rusak, Dalam perbaikan, Proses kalibrasi; alat yang dipilih PIC untuk satu job **terkunci** dan tidak bisa dipilih PIC lain sampai dikembalikan, diganti, atau job ditutup (diperiksa database, termasuk kiriman tanpa sinyal); keadaan alat dicatat saat Ganti alat dan Job Selesai; halaman **Database, Edit data** untuk Section Head: 20 bagian data induk diubah tanpa membuka Supabase, dengan riwayat perubahan. Jalankan `supabase/31_v110.sql` setelah 30. Berkas: `field/www/v110.js`, `web/v110.js`.
 
 **Baru di v1.0.0:** check-in dan check-out dihapus, diganti satu tindakan **Kirim lokasi**; peta Command Center menampilkan semua job berjalan pada titik blok dari database; **instruksi untuk Asisten Surveyor** dari PIC atau Section Head, dengan KPI-nya; job PIC otomatis selesai saat Data Processing **menyetujui data**; laporan Data Processing per kategori (RAW, berita acara, dokumentasi, gambar menurut jenis) dan halaman **Rekap data**; setelah Section Head menyetujui, Data Processing **mempublikasikan** ke Repository; Section Head bisa mengolah data sendiri; Work Order dari Head of Masterplanning dan divisi lain. Jalankan `supabase/30_v100.sql` setelah 29. Berkas: `field/www/v100.js`, `web/v100.js`.
 

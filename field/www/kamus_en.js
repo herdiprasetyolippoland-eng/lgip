@@ -1276,8 +1276,63 @@ Job lewat perkiraan selesai|Job past estimated finish
 Alat belum dikembalikan setelah pengukuran selesai|Instrument not returned after survey finished
 Data sudah diterima tetapi belum mulai diolah|Data received but processing not started
 Catatan penanda tangan (opsional)|Signer note (optional)
+Digunakan|In use
+Dalam perbaikan|Under repair
+Proses kalibrasi|In calibration
+Kalibrasi habis|Calibration expired
+Belum ada data kalibrasi|No calibration data
+Pilih alat lain|Choose another instrument
+Alat ini tidak bisa dipakai|This instrument cannot be used
+Pakai alat ini|Use this instrument
+Alat perlu diganti|Instrument needs replacing
+Kembalikan alat|Return instrument
+Kembalikan ke Data Processing|Return to Data Processing
+Dikembalikan saat Job Selesai atau Ganti alat.|Returned at Finish Job or Change instrument.
+Alat kembali|Instrument return
+Status alat|Instrument status
+Status baru *|New status *
+Ubah status|Change status
+Catat hasil kalibrasi|Record calibration result
+Kerusakan *|Damage *
+Kerusakan dan tempat perbaikan *|Damage and repair location *
+Lembaga atau laboratorium kalibrasi *|Calibration institution or laboratory *
+Kondisi alat *|Instrument condition *
+Kondisi alat yang diganti *|Condition of the replaced instrument *
+Alat setelah pengukuran *|Instrument after surveying *
+Baik, dikembalikan|Good, returned
+Dikembalikan, kondisi baik|Returned in good condition
+Dikembalikan, perlu perbaikan|Returned, needs repair
+Dikembalikan, rusak|Returned, broken
+Masih saya bawa|Still with me
+Sedang Anda pakai|You are using it
+Belum bisa dipilih|Cannot be selected yet
+Pemakai dan job, atau catatan|User and job, or note
+Edit data|Edit data
+Edit|Edit
++ Tambah|+ Add
+Riwayat perubahan|Change history
+Tim dan alat|Team and instruments
+Wilayah dan proyek|Areas and projects
+Standar kerja|Work standards
+Target dan aturan|Targets and rules
+Diatur di halamannya|Managed on their own pages
+Cuti dan izin|Leave
+Wilayah tim|Team areas
+Blok atau proyek|Block or project
+Kode setara|Equivalent codes
+Syarat kiriman data|Data delivery requirements
+Lingkup kerja (SOW)|Scope of work (SOW)
+Tahap status job|Job status stages
+Peran tim|Team roles
+Target KPI|KPI targets
+Aturan peringatan|Alert rules
+Perubahan tersimpan|Changes saved
+Data ditambahkan|Data added
+Tidak ada yang diubah|Nothing changed
+Data dihapus|Data deleted
 `.trim().split('\n').map(l => l.split('|')));
 window.POLA_EN = [
+  [/^Pilih alat \((\d+) bisa dipilih\)$/, 'Select instrument ($1 available)'], [/^Tidak bisa dipilih \((\d+)\)$/, 'Not available ($1)'], [/^Alat (\S+) sedang digunakan (.+?)(?: untuk job (\S+?))?\.?(?: Pilih alat lain\.)?$/, (m, a, b, c) => `Instrument ${a} is in use by ${b}${c ? ` for job ${c}` : ''}. Choose another.`], [/^Riwayat perubahan: (.+)$/, 'Change history: $1?'], [/^Edit (.+)$/, 'Edit $1?'],
   [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^([\d.,]+) km dari blok$/, '$1 km from block'], [/^(\d+) job sedang berjalan$/, '$1 jobs in progress'], [/^(\d+) job menunggu dikerjakan$/, '$1 jobs waiting'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
   [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
   [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
