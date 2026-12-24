@@ -59,24 +59,24 @@ PAGES.workorders = async m => { await _wo50(m);
   m.querySelector('.sub').textContent = 'Permintaan pekerjaan dari Head of Masterplanning dan divisi lain, diterima dan dicatat Section Head. Job diterbitkan dari Work Order; statusnya otomatis "Diproses" saat job pertama terbit.';
   if (!S.canWO) m.querySelectorAll('button[onclick="woForm()"]').forEach(b => b.remove()); };
 window.woJob = async id => { const w = await run(sb.from('work_orders').select('*').eq('id', id).single());
-  form(`Job dari ${w.code}`, [{type:'html', html:`<div><b>${esc(w.title)}</b><div class="muted">${esc([w.requesting_division, w.requester_name, w.location_text].filter(Boolean).join(' · '))}</div></div>`}, {n:'k', l:'Job untuk', type:'select', req:1, opts:[['lapangan','Lapangan — Surveyor'],['studio','Studio — Data Processing atau Surveyor']]}],
+  form(`Job dari ${w.code}`, [{type:'html', html:`<div><b>${esc(w.title)}</b><div class="muted">${esc([w.requesting_division, w.requester_name, w.location_text].filter(Boolean).join(' · '))}</div></div>`}, {n:'k', l:'Cara kerja', type:'select', req:1, v:'lapangan', opts:[['lapangan','Diukur di lapangan, lalu otomatis menjadi Job Studio'],['studio','Tanpa pengukuran lapangan, langsung ke Data Processing']]}],
     async d => { setTimeout(() => assignForm(null, {category:d.k, work_order_id:id}), 0); }, 'Lanjut'); };
 
 // ---------- JOB: diterbitkan Section Head ----------
 window.assignForm = async (id, pre = {}) => {
   let a = {priority:2, work_date:todayW(), category:'lapangan', team_member_ids:[], ...pre}; if (id) a = await run(sb.from('assignments').select('*').eq('id', id).single());
   const studio = a.category === 'studio', [wos, lv, sc, pe] = await Promise.all([run(sb.from('work_orders').select('id,code,title,location_id,region_id,due_date,priority,description,status').order('code', {ascending:false}).limit(200)), run(sb.from('leaves').select('profile_id,start_date,end_date,kind').gte('end_date', todayW())),
-    run(sb.from('location_scope').select('location_id,personnel_id,duty')), run(sb.from('personnel').select('id,profile_id'))]);
+    run(sb.from('location_scope').select('location_id,personnel_id,duty')), run(sb.from('personnel').select('id,profile_id')), muat12()]), lama = id && !a.objek;
   const wo = wos.filter(w => ['baru','diproses'].includes(w.status) || w.id === a.work_order_id), w0 = wos.find(w => w.id === a.work_order_id);
   if (!id && w0) { a.location_id = a.location_id || w0.location_id; a.due_date = a.due_date || w0.due_date; a.priority = w0.priority; a.description = a.description || w0.description; }
   const loc0 = (S.locAll || S.loc).find(l => l.id === a.location_id), reg0 = loc0?.region_id || w0?.region_id || S.projects.find(p => p.id === a.project_id)?.region_id || S.me.region_id || 1;
   const away = u => lv.filter(l => l.profile_id === u).map(l => ` · ${l.kind} ${fmtD(l.start_date)}–${fmtD(l.end_date)}`).join(''), acc = p => pe.find(x => x.id === p)?.profile_id;
   const ppl = roles => S.profiles.filter(u => u.active && roles.includes(u.role)), R = studio ? ['data_processor','surveyor'] : FIELD;
   const pOpt = (reg, sel, multi) => [[true, 'Tim ini'], [false, 'Tim lain']].map(([own, g]) => { const x = ppl(R).filter(u => (u.region_id === reg) === own); return x.length ? `<optgroup label="${g}">${x.map(u => `<option value="${u.id}" ${(multi ? sel.includes(u.id) : u.id === sel) ? 'selected' : ''}>${esc(u.full_name)} — ${esc(ROLE[u.role])}${own ? '' : ' · ' + esc(regCode(u.region_id))}${esc(away(u.id))}</option>`).join('')}</optgroup>` : ''; }).join('');
-  form(id ? `Ubah ${a.job_code || 'job'}` : studio ? 'Job studio baru — Data Processing atau Surveyor' : 'Job lapangan baru — Surveyor', [
+  form(id ? `Ubah ${a.job_code || 'job'}` : studio ? 'Job tanpa pengukuran lapangan' : 'Job lapangan baru', [
     {n:'work_order_id', l:'Work Order (bila ada)', type:'select', v:a.work_order_id, opts:wo.map(w => [w.id, `${w.code} — ${w.title}`])},
     {type:'html', html:`<div class="row"><div><label>Tim *</label><select id="jb_r" required>${teamOpt(reg0)}</select></div><div><label>Blok / proyek di wilayah kerja tim *</label><select id="jb_l" ${id && !a.location_id ? '' : 'required'}></select><div id="jb_l_b"><input id="jb_l_n" placeholder="Nama blok / proyek baru" style="margin-top:6px"></div></div></div>`},
-    {type:'row', items:[{n:'job_type', l:'Klasifikasi job', type:'select', req:1, v:a.job_type, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}, {n:'object', l:'Objek pekerjaan', v:a.object_name, req:!id, hint:id && !a.object_name ? `Nama sekarang: ${a.title}` : 'mis. Blok A sisi barat, Kavling K6-11'}]},
+    {type:'html', html:pilih12({...a, bagian:a.bagian || (lama ? a.object_name : '')}, 'w')},
     ...(studio ? [] : [{type:'html', html:`<div id="jb_tg"><label id="jb_tl"></label><input id="jb_tv" type="number" min="0"></div>`}]),
     {type:'html', html:`<div class="row"><div><label>${studio ? 'PIC (Data Processing atau Surveyor)' : 'PIC Surveyor'} *</label><select id="jb_p" required></select></div><div><label>${studio ? 'Anggota lain (opsional)' : 'Asisten / anggota tim (Ctrl+klik untuk banyak)'}</label><select id="jb_t" multiple size="4"></select></div></div><div class="muted" style="font-size:11.5px">PIC dan asisten menerima notifikasi di aplikasi Android begitu job terbit.</div>`},
     {n:'description', l:studio ? 'Instruksi pengolahan / keluaran yang diminta' : 'Instruksi lapangan', type:'textarea', rows:2, v:a.description},
@@ -85,23 +85,24 @@ window.assignForm = async (id, pre = {}) => {
     ...(id ? [{n:'status', l:'Status', type:'select', req:1, v:a.status, opts:['planned','in_progress','submitted','returned','approved','cancelled'].map(s => [s, STAT[s][0]])}] : [])
   ], async d => {
     if (d.due_date < d.work_date) throw new Error('Tenggat tidak boleh sebelum tanggal mulai.');
-    const {object, ...row} = d, u = jtOf(d.job_type).target_unit, tv = $('#jb_tv')?.value, pic = $('#jb_p').value, l = await newLoc('#jb_l', $('#jb_r').value), nm = (object || '').trim() || null;
+    const row = {...d}, u = jtOf(aturan12()).target_unit, tv = $('#jb_tv')?.value, pic = $('#jb_p').value;
     if (!studio && u && !id && !(+tv > 0)) throw new Error(`Isi ${UNIT[u].toLowerCase()}.`);
-    Object.assign(row, {category:a.category, priority:+d.priority, location_id:l, location_text:null, object_name:nm, assigned_to:pic, team_member_ids:[...$('#jb_t').selectedOptions].map(o => o.value).filter(x => x !== pic), target_area_ha:u === 'ha' && +tv ? +tv : null, target_points:u === 'titik' && +tv ? Math.round(+tv) : null});
+    const ops = await simpan12(), l = await newLoc('#jb_l', $('#jb_r').value);
+    Object.assign(row, {...ops, category:a.category, priority:+d.priority, location_id:l, location_text:null, assigned_to:pic, team_member_ids:[...$('#jb_t').selectedOptions].map(o => o.value).filter(x => x !== pic), target_area_ha:u === 'ha' && +tv ? +tv : null, target_points:u === 'titik' && +tv ? Math.round(+tv) : null});
     if (!l) { delete row.location_id; row.location_text = a.location_text; }
-    const jid = id || uid(); await run(id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:jid, title:nm || 'Job', ...row})); const r = await run(sb.from('assignments').select('job_code').eq('id', jid).single());
+    const jid = id || uid(); await run(id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:jid, title:nm12('object', ops.objek) || 'Job', ...row})); const r = await run(sb.from('assignments').select('job_code').eq('id', jid).single());
     toast(id ? `${r.job_code} diperbarui` : `${r.job_code} terbit — ${studio ? 'Data Processing' : 'Surveyor dan asisten'} diberi tahu`); await loadMaster(); go(['workorders','home','board'].includes(S.page) ? S.page : 'assignments');
   }, id ? 'Simpan' : 'Terbitkan job');
-  const reg = () => +$('#jb_r').value, L = $('#jb_l'), K = $('#f_job_type'), D = $('#f_due_date'), W = $('#f_work_date'), O = $('#f_object'), P = $('#jb_p'), T = $('#jb_t'), WO = $('#f_work_order_id'); let due = !!D.value, tv = a.target_area_ha ?? a.target_points ?? '';
+  const reg = () => +$('#jb_r').value, L = $('#jb_l'), D = $('#f_due_date'), W = $('#f_work_date'), P = $('#jb_p'), T = $('#jb_t'), WO = $('#f_work_order_id'); let due = !!D.value, tv = a.target_area_ha ?? a.target_points ?? '';
   const fill = v => { L.innerHTML = blokOpt(reg(), v); P.innerHTML = `<option value="">— pilih —</option>` + pOpt(reg(), a.assigned_to); T.innerHTML = pOpt(reg(), a.team_member_ids || [], true); L.dispatchEvent(new Event('change')); };
-  const upd = () => { const t = jtOf(K.value), l = (S.locAll || S.loc).find(x => x.id === L.value), u = t.target_unit, nmL = L.value === BARU ? $('#jb_l_n').value.trim() || 'Blok baru' : l?.name;
+  const upd = () => { const t = jtOf(studio ? 'olah_data' : aturan12()), l = (S.locAll || S.loc).find(x => x.id === L.value), u = t.target_unit, nmL = L.value === BARU ? $('#jb_l_n').value.trim() || 'Blok baru' : l?.name;
     if (!due && W.value && t.key) D.value = addDays(W.value, t.default_days);
     if ($('#jb_tg')) { $('#jb_tg').style.display = u ? '' : 'none'; $('#jb_tl').textContent = (UNIT[u] || '') + ' *'; $('#jb_tv').step = u === 'ha' ? '0.01' : '1'; }
-    $('#jb_pv').innerHTML = `<b>${esc([(t.name || 'Jenis').split(' / ')[0], nmL || 'Blok', O.value.trim() || 'Objek'].join(' · '))}</b><div class="muted">Kode job: <span class="mono">${esc([regCode(reg()), l ? l.code : L.value === BARU ? 'BARU' : 'PROYEK', t.short || 'XXX', kodeObjek(O.value), kodeTgl(W.value) || 'TTBBHH'].join('-'))}-<i>urut</i></span> · Kode proyek: <span class="mono">${esc(regCode(reg()))}-${l && l.status === 'baku' ? esc(l.code) : 'LINTAS'}</span> (otomatis dari blok)</div>${t.data_required ? `<div class="muted">Data yang dikirim: ${esc(t.data_required)}</div>` : ''}${t.output ? `<div class="muted">Hasil akhir: ${esc(t.output)}</div>` : ''}`; };
+    const p = lihat12(regCode(reg()), nmL, l ? l.code : L.value === BARU ? 'BARU' : 'PROYEK', kodeTgl(W.value)); $('#jb_pv').innerHTML = `<b>${esc(p.judul)}</b><div class="muted">Kode job: <span class="mono">${esc(p.kode)}-<i>urut</i></span> · Kode proyek: <span class="mono">${esc(regCode(reg()))}-${l && l.status === 'baku' ? esc(l.code) : 'LINTAS'}</span> (otomatis dari blok)</div>${studio ? '' : '<div class="muted">Job Studio: otomatis memakai kode, klasifikasi, type dan object yang sama setelah data dikirim.</div>'}${t.data_required ? `<div class="muted">Data yang dikirim: ${esc(t.data_required)}</div>` : ''}${t.output ? `<div class="muted">Hasil akhir: ${esc(t.output)}</div>` : ''}`; };
   toggleNew('#jb_l'); if ($('#jb_tv')) $('#jb_tv').value = tv; D.addEventListener('change', () => { due = true; });
   L.addEventListener('change', () => { if (id || !L.value || L.value === BARU) return upd(); const m = sc.filter(s => s.location_id === L.value), pic = m.filter(s => s.duty === (studio ? 'dp' : 'pic')).map(s => acc(s.personnel_id)).find(x => x && [...P.options].some(o => o.value === x));
     if (pic) P.value = pic; if (!studio) { const as = m.filter(s => s.duty === 'asisten').map(s => acc(s.personnel_id)); [...T.options].forEach(o => { o.selected = as.includes(o.value); }); } upd(); });
-  $('#jb_r').addEventListener('change', () => { fill(null); upd(); }); [K, W, O, $('#jb_l_n')].forEach(e => e.addEventListener('input', upd)); K.addEventListener('change', upd);
+  $('#jb_r').addEventListener('change', () => { fill(null); upd(); }); [W, $('#jb_l_n')].forEach(e => e.addEventListener('input', upd)); pasang12(upd);
   WO.addEventListener('change', () => { const w = wos.find(x => x.id === WO.value); if (!w || id) return; if (w.region_id) $('#jb_r').value = w.region_id; fill(w.location_id); if (w.due_date) { D.value = w.due_date; due = true; } if (!$('#f_description').value) $('#f_description').value = w.description || ''; upd(); });
   fill(a.location_id || null); upd();
 };

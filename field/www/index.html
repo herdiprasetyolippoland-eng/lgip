@@ -838,7 +838,7 @@ async function sync(){
           const {error} = await sb.rpc(it.fn, it.args); if(error) throw error;
         } else if(it.type==='job'){
           const j = it.job; const {error} = await sb.rpc('propose_job', {p_id:j.id, p_project:j.project_id, p_title:j.title, p_description:j.description, p_job_type:j.job_type,
-            p_work_date:j.work_date, p_due_date:j.due_date, p_team:j.team, p_target_points:j.target_points, p_work_order:j.work_order_id, p_reason:j.reason, p_location:j.location||null, p_object:j.object||null}); if(error) throw error;
+            p_work_date:j.work_date, p_due_date:j.due_date, p_team:j.team, p_target_points:j.target_points, p_work_order:j.work_order_id, p_reason:j.reason, p_location:j.location||null, p_object:j.object||null, ...(j.opsi?{p_opsi:j.opsi}:{})}); if(error) throw error;
         } else if(it.type==='submitjob'){
           const {error} = await sb.rpc('submit_job', {p_assignment:it.assignment_id, p_note:it.note}); if(error) throw error;
         } else if(it.type==='hold'){

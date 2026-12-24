@@ -1,5 +1,32 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Type job|Job type
+Object pekerjaan|Work object
+＋ Muat baru|＋ Add new
+Bagian yang dikerjakan (opsional)|Part to be surveyed (optional)
+Job tanpa pengukuran lapangan|Job without field survey
+Tanpa pengukuran lapangan|Without field survey
+Usulkan tanpa pengukuran lapangan|Propose without field survey
+tanpa pengukuran lapangan|without field survey
+Semua tahap (#)|All stages (#)
+Terima dan periksa data|Receive and check data
+Perbaikan hasil|Fix results
+Tinjauan Section Head|Section Head review
+Masih di lapangan (#)|Still in the field (#)
+Menjadi Job Studio setelah datanya dikirim.|Becomes a Studio job once the data is sent.
+Tahap studio|Studio stage
+Status lapangan|Field status
+Lewat waktu|Overdue
+Menunggu kiriman data|Waiting for data
+Tugas|Tasks
+Relief|Relief
+Putar|Rotate
+Patroli job|Job patrol
+Hentikan patroli|Stop patrol
+‹ Semua job|‹ All jobs
+Klasifikasi, Type, Object|Classification, Type, Object
+Aturan olah|Processing rules
+Diterima PIC, belum mulai|Accepted by PIC, not started
 Kirim lokasi|Send location
 Kirim lokasi lagi|Send location again
 Instruksi asisten|Assistant instructions
