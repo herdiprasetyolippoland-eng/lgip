@@ -1,5 +1,130 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
++ Tambah pihak|+ Add party
++ Tambah kegiatan|+ Add activity
+Alat dan kalibrasi|Instruments and calibration
+Alat tim Anda|Your team's instruments
+Alat yang dipakai PIC|Instruments used by the PIC
+Alat diganti, Data Processing diberi tahu|Instrument changed, Data Processing notified
+Ambil dari CSV atau TXT|Import from CSV or TXT
+Anggota lain (opsional)|Other members (optional)
+Belum ada job studio dari Section Head.|No studio jobs from the Section Head yet.
+Belum tanda tangan|Not signed yet
+Buat PDF dan lampirkan ke kiriman job|Create PDF and attach to job data
+Buat PDF, simpan atau bagikan|Create PDF, save or share
+Buat berita acara, tanda tangan di layar, jadi PDF|Prepare minutes, sign on screen, export to PDF
+Buat di BA Generator|Create in BA Generator
+CSV, TXT, PNT atau KML|CSV, TXT, PNT or KML
+DWG, SHP atau DXF|DWG, SHP or DXF
+Cara memakai LGIP|How to use LGIP
+Cari kode job, blok, PIC|Search job code, block, PIC
+Check-in dan rekam lokasi|Check in and record location
+Dari galeri ponsel|From the phone gallery
+Data dari PIC diterima|Data received from PIC
+Data mulai diolah|Data processing started
+Di luar job|Outside a job
+Disetujui dan masuk Repository|Approved and stored in Repository
+Disetujui, masuk Repository|Approved, in Repository
+Kegiatan hari itu|Activities that day
+Kegiatan di luar job|Activity outside a job
+Kesepakatan / catatan|Agreement / notes
+Kirim hasil|Submit results
+Kirim hasil ke Section Head|Submit results to Section Head
+Kirim status|Send status
+Unggah hasil dan kirim|Upload results and submit
+Unggah dan kirim ke Section Head|Upload and submit to Section Head
+Unduh semua (ZIP)|Download all (ZIP)
+Unduh data PIC|Download PIC data
+Unduh folder job (ZIP)|Download job folder (ZIP)
+Jabatan dan instansi|Position and organisation
+Job Mulai|Start Job
+Job Selesai|Finish Job
+Mulai lagi|Start again
+Perbarui|Update
+Perbarui status|Update status
+Pilih alat yang dipakai|Select the instruments used
+Pilih foto dari galeri|Choose photos from gallery
+Tambah foto dari galeri|Add photos from gallery
+Pilih tipe berkas|Choose file type
+Pilih tipe gambar|Choose drawing type
+Tambah berkas, pilih tipenya|Add file, choose its type
+Tambah gambar, pilih tipenya|Add drawing, choose its type
+Tambah kegiatan|Add activity
+Simpan ke laporan harian|Save to daily report
+Lampiran foto|Photo attachments
+Pelaksanaan dan hasil|Work carried out and results
+Pekerjaan / objek|Work / object
+Nomor berita acara|Minutes number
+Pukul|Time
+Pengerjaan job studio|Studio job progress
+Olah dan QA/QC otomatis di server (opsional)|Automatic processing and QA/QC on server (optional)
+Olah dan QA/QC di server (opsional)|Processing and QA/QC on server (optional)
+Olah di server (opsional)|Processing on server (optional)
+Mulai mengolah data|Data processing started
+Mulai pengukuran|Survey started
+Mulai job studio|Studio job started
+Menerima data dari PIC Surveyor|Received data from PIC Surveyor
+Mengirim data ke Data Processing|Sent data to Data Processing
+Mengirim hasil ke Section Head|Submitted results to Section Head
+Menunggu data dari PIC|Waiting for PIC data
+Menunggu kiriman PIC.|Waiting for PIC data.
+Menunggu keputusan Section Head.|Waiting for the Section Head's decision.
+Mulai dari awal|Start over
+Perkiraan selesai|Estimated finish
+Perkiraan selesai pengukuran|Estimated survey finish
+Perkiraan selesai pengolahan|Estimated processing finish
+Perkiraan selesai pekerjaan|Estimated work finish
+Rencana kerja|Work plan
+Ringkasan pekerjaan|Work summary
+Riwayat dan catatan Section Head|History and Section Head notes
+Semua wilayah|All areas
+Status pekerjaan|Work status
+Status pengerjaan|Work status
+Tabel titik (opsional)|Point table (optional)
+Tanda tangan|Signature
+Tanpa job|No job
+Untuk job|For job
+Uraian kendala|Describe the issue
+Kamus kode survey|Survey code dictionary
+Semua terkirim|All sent
+Panduan|Guide
+Tools dan BA Generator|Tools and BA Generator
+Laporan harian tim|Team daily report
+Harian tim|Team daily
+Hari sebelumnya|Previous day
+Hari berikutnya|Next day
+Belum ada kegiatan hari ini|No activities today
+Belum ada kegiatan yang dicatat pada tanggal ini.|No activities recorded on this date.
+Setujui dan arsipkan|Approve and archive
+Hasil untuk ditinjau|Results to review
+Hasil pemeriksaan QA/QC|QA/QC inspection result
+Catatan pemeriksaan|Inspection notes
+Lolos dengan catatan|Passed with notes
+Tidak lolos|Failed
+Buka di Repository|Open in Repository
+0.0 Data mentah|0.0 Raw data
+0.1 Gambar lapangan|0.1 Field drawings
+0.2 Berita acara|0.2 Minutes
+0.3 Dokumentasi lapangan|0.3 Field documentation
+1.0 Data hasil olah|1.0 Processed data
+1.1 Gambar hasil|1.1 Final drawings
+1.2 Laporan|1.2 Reports
+1.3 Produk lain|1.3 Other products
+Pengukuran selesai|Survey finished
+Olah data mulai|Processing started
+Olah data selesai|Processing finished
+Bahan|Materials
+menurut petugas|as stated by the crew
+dihitung dari laju kerja|calculated from work rate
+mengikuti tenggat|follows the due date
+Buka kartu job|Open job card
+Belum ada di lokasi|Nobody on site yet
+Tekan Job Mulai|Press Start Job
+Tekan Job Mulai dan pilih alat|Press Start Job and select instruments
+Pengukuran berjalan, laporkan status|Survey under way, report status
+Sedang dikerjakan, laporkan status|In progress, report status
+Unduh data, lalu tekan Job Mulai|Download data, then press Start Job
+Terrain dan peta situasi (DWG, DXF atau SHP)|Terrain and situation map (DWG, DXF or SHP)
 Akun|Account
 Akun baru|New account
 Akun aktif|Active accounts
@@ -1078,4 +1203,4 @@ Section Head (administrator utama)|Section Head (primary administrator)
 window.POLA_EN = [
   [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
   [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
-  [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];
+  [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Job mulai, alat dipakai (.+)$/, 'Job started, instruments in use $1'], [/^Job mulai (.+)$/, 'Job started $1'], [/^Alat diganti (.+)$/, 'Instrument changed $1'], [/^Pengukuran selesai (.+)$/, 'Survey finished $1'], [/^Data mulai diolah (.+)$/, 'Processing started $1'], [/^Perbarui status: (.+)$/, 'Update status: $1'], [/^(\d+) kegiatan tercatat$/, '$1 activities recorded'], [/^(\d+) di lokasi$/, '$1 on site'], [/^(\d+) orang di lokasi$/, '$1 people on site'], [/^(\d+)% · selesai (.+)$/, '$1% · finish $2'], [/^Selesai (\d.+)$/, 'Finish $1'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];

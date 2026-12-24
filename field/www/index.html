@@ -726,7 +726,7 @@ async function loadUsers(){ if (F.userList && F.projects) return F.userList;
   F.userList = await q(sb.from('profiles').select('id,full_name,role,region_id,active').eq('active',true).order('full_name'));
   F.users = Object.fromEntries(F.userList.map(u=>[u.id,u.full_name])); F.regions = await q(sb.from('regions').select('id,code,name').order('id'));
   F.projects = await q(sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code')); return F.userList; }
-const catRoles = cat => cat === 'studio' ? ['data_processor'] : ['surveyor','asisten_surveyor'];
+const catRoles = cat => cat === 'studio' ? ['data_processor','surveyor'] : ['surveyor','asisten_surveyor'];
 const fieldOpts = (sel, cat = 'lapangan') => F.userList.filter(u=>catRoles(cat).includes(u.role)).map(u=>`<option value="${u.id}" ${u.id===sel?'selected':''}>${esc(u.full_name)} · ${esc(F.regions.find(r=>r.id===u.region_id)?.code||'')}</option>`).join('');
 const teamChecks = (name, sel=[], cat = 'lapangan') => F.userList.filter(u=>catRoles(cat).includes(u.role)).map(u=>`<label class="eq"><input type="checkbox" name="${name}" value="${u.id}" ${sel.includes(u.id)?'checked':''}><span>${esc(u.full_name)} · ${ROLE_L[u.role]} · ${esc(F.regions.find(r=>r.id===u.region_id)?.code||'')}</span></label>`).join('');
 window.woForm = async () => {
@@ -900,11 +900,19 @@ async function sync(){
           for(const [f, path] of files){
             const {data:ex} = await sb.from('survey_files').select('id').eq('storage_path', path).maybeSingle();
             if(ex) continue;
-            const fmt = fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
+            const fmt = f.fmt || fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
             const {error:e4} = await sb.from('survey_files').insert({peran:f.peran||'ukur', project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
               storage_path:path, size_bytes:f.size, stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':null, column_order:qf?'QField GPKG':null,
               metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id, ...(f.meta||{})}});
             if(e4) throw e4;
+          }
+        } else if(it.type==='aktivitas'){
+          const {data:r, error} = await sb.rpc('catat_aktivitas', {p:it.p}); if(error) throw error;
+          for(const p of it.photos||[]){ if(!r?.report_id) break;
+            const path = `${it.project_id}/${it.id}/${p.id}.jpg`;
+            await up('field-photos', path, p.blob, {contentType:'image/jpeg'});
+            const {error:e3} = await sb.from('field_photos').upsert({client_id:p.id, report_id:r.report_id, storage_path:path, taken_at:p.taken_at},{onConflict:'client_id', ignoreDuplicates:true});
+            if(e3) throw e3;
           }
         } else if(it.type==='dpdaily'){
           const {error} = await sb.from('dp_daily_reports').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
@@ -943,5 +951,7 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v080.js"></script>
 <script src="bersama.js"></script>
 <script src="v081.js"></script>
+<script src="ba.js"></script>
+<script src="v090.js"></script>
 </body>
 </html>

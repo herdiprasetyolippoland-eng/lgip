@@ -18,10 +18,10 @@ const _bt60 = buildTabs;
 buildTabs = function () { const r = F.me.role;
   TABS.dp = [['dphome','⌂','Beranda'], ...(sowOk('05','06','11','14') ? [['inbox','⇩','Data Masuk']] : []), ['room','⛰','Ruang Olah'], ['alat','⌖','Instrumen'], ['dpreport','✎','Lapor']];
   TABS.sh = [['shhome','⌂','Beranda'],['room','⛰','Ruang Olah'],['wo','☰','Job'],['setujui','✓','Setujui'],['modul','▦','Modul']];
-  TABS.field = [['home','⌂','Beranda'],['tasks','☰','Job'], ...(r === 'surveyor' || F.astPic ? [['send','⇪','Kirim Data']] : []), ['lapor','✎','Laporan'],['outbox','⇅','Sinkron']];
+  TABS.field = [['home','⌂','Beranda'],['tasks','☰','Job'], ...(r === 'surveyor' || F.astPic ? [['send','⇪','Kirim Data']] : []), ['lapor','✎','Laporan'],['tools','▦','Tools']];
   _bt60(); document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === F.tab)); };
 const _rd60 = refreshData;
-refreshData = async function () { await _rd60(); if (!F.me) return; const old = (TABS[group()] || []).map(t => t[0]).join(); if (group() === 'field') F.astPic = (await myJobs()).some(isPic); buildTabs(); if (old !== TABS[group()].map(t => t[0]).join()) updateQ(); };
+refreshData = async function () { await _rd60(); if (!F.me) return; const old = (TABS[group()] || []).map(t => t[0]).join(); if (group() === 'field') F.astPic = (await myJobs()).some(a => isPic(a) && a.category !== 'studio'); buildTabs(); if (old !== TABS[group()].map(t => t[0]).join()) updateQ(); };
 
 // ---------- PIC & asisten ----------
 const _mb60 = mainBtn;
