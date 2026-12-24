@@ -1199,8 +1199,39 @@ Belum ada berkas|No files yet
 Belum ada anggota tim.|No team members yet.
 Ruang olah|Processing room
 Section Head (administrator utama)|Section Head (primary administrator)
+Lokasi blok|Block locations
+Belum dipastikan|Not confirmed
+Belum punya batas|No boundary yet
+Semua blok|All blocks
+Cari blok|Search blocks
+Kosong|Empty
+Ada titik|Has point
+Punya batas|Has boundary
+Perkiraan|Approximate
+Dipastikan|Confirmed
+Dari check-in|From check-in
+Dari batas|From boundary
+Simpan titik|Save point
+Titik ini sudah benar|This point is correct
+Pakai titik check-in|Use check-in point
+Unggah batas|Upload boundary
+Unggah titik (KML, CSV)|Upload points (KML, CSV)
+Unggah titik blok|Upload block points
+Unduh daftar blok (CSV)|Download block list (CSV)
+Pilih blok di daftar|Select a block in the list
+Belum punya titik.|No point yet.
+Atur batas peringatan|Set alert limits
+Batas peringatan|Alert limits
+Muncul setelah|Appears after
+lewat perkiraan|past estimate
+Perlu ditindaklanjuti|Needs your action
+Job lewat perkiraan selesai|Job past estimated finish
+Alat belum dikembalikan setelah pengukuran selesai|Instrument not returned after survey finished
+Data sudah diterima tetapi belum mulai diolah|Data received but processing not started
+Catatan penanda tangan (opsional)|Signer note (optional)
 `.trim().split('\n').map(l => l.split('|')));
 window.POLA_EN = [
+  [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^Check-in ([\d.,]+) km dari blok$/, 'Check-in $1 km from block'], [/^check-in ([\d.,]+) km dari blok$/, 'check-in $1 km from block'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
   [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
   [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
   [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Job mulai, alat dipakai (.+)$/, 'Job started, instruments in use $1'], [/^Job mulai (.+)$/, 'Job started $1'], [/^Alat diganti (.+)$/, 'Instrument changed $1'], [/^Pengukuran selesai (.+)$/, 'Survey finished $1'], [/^Data mulai diolah (.+)$/, 'Processing started $1'], [/^Perbarui status: (.+)$/, 'Update status: $1'], [/^(\d+) kegiatan tercatat$/, '$1 activities recorded'], [/^(\d+) di lokasi$/, '$1 on site'], [/^(\d+) orang di lokasi$/, '$1 people on site'], [/^(\d+)% · selesai (.+)$/, '$1% · finish $2'], [/^Selesai (\d.+)$/, 'Finish $1'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];
