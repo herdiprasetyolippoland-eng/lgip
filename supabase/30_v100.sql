@@ -8,8 +8,8 @@
 --   5. Work Order dari Head of Masterplanning maupun lintas divisi dicatat Section Head.
 -- =====================================================================
 create or replace function ganti_fungsi(f text, dari text[], ke text[]) returns void language plpgsql as $$ declare s text; i int; begin
-  select pg_get_functiondef(oid) into s from pg_proc where proname = f and pronamespace = 'public'::regnamespace;
-  for i in 1..array_length(dari, 1) loop if position(ke[i] in s) > 0 then continue; end if; if position(dari[i] in s) = 0 then raise exception 'Fungsi % berbeda dari versi yang diharapkan (bagian %).', f, i; end if; s := replace(s, dari[i], ke[i]); end loop; execute s; end $$;
+  select pg_get_functiondef(oid) into s from pg_proc where proname = f and pronamespace = 'public'::regnamespace; s := regexp_replace(s, '\n[ \t]+', E'\n', 'g');   -- inden tiap baris diabaikan
+  for i in 1..array_length(dari, 1) loop dari[i] := regexp_replace(dari[i], '\n[ \t]+', E'\n', 'g'); ke[i] := regexp_replace(ke[i], '\n[ \t]+', E'\n', 'g'); if position(ke[i] in s) > 0 then continue; end if; if position(dari[i] in s) = 0 then raise exception 'Fungsi % berbeda dari versi yang diharapkan (bagian %).', f, i; end if; s := replace(s, dari[i], ke[i]); end loop; execute s; end $$;
 create or replace function ganti_view(v text, dari text[], ke text[]) returns void language plpgsql as $$ declare s text; i int; o text[]; begin
   s := regexp_replace(pg_get_viewdef(v::regclass, true), '\s+', ' ', 'g'); select reloptions into o from pg_class where oid = v::regclass;
   for i in 1..array_length(dari, 1) loop if position(ke[i] in s) > 0 then continue; end if; if position(dari[i] in s) = 0 then raise exception 'Tampilan % berbeda dari versi yang diharapkan (bagian %).', v, i; end if; s := replace(s, dari[i], ke[i]); end loop;
