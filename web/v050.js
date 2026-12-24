@@ -38,7 +38,7 @@ window.woForm = async id => {
   if (!id && !S.canWO) return toast('Work Order diisi oleh Head of Masterplanning.', true);
   const k = refKind(w.reference_no), dv = S.div.map(d => d.name); if (w.requesting_division && !dv.includes(w.requesting_division)) dv.push(w.requesting_division);
   form(id ? `Ubah ${w.code}` : 'Work Order baru', [
-    {type:'html', html:`<div class="row"><div><label>Sumber</label><input value="Head of Masterplanning" disabled>${is('head_geodetic') || id ? '' : '<div class="muted" style="font-size:11px">Dicatat Section Head atas nama Head of Masterplanning sampai akun beliau aktif.</div>'}</div>
+    {type:'html', html:`<div class="row"><div><label>Diterima dari *</label><select id="wo_sr" ${is('head_geodetic') ? 'disabled' : ''}><option value="masterplanning">Head of Masterplanning</option><option value="divisi_lain" ${w.source === 'divisi_lain' ? 'selected' : ''}>Langsung dari divisi lain</option></select></div>
       <div><label>Divisi peminta *</label><select id="wo_dv" required><option value="">— pilih —</option>${dv.map(d => `<option ${d === w.requesting_division ? 'selected' : ''}>${esc(d)}</option>`).join('')}<option value="${BARU}">＋ Muat baru</option></select><div id="wo_dv_b"><input id="wo_dv_n" placeholder="Nama divisi baru" style="margin-top:6px"></div></div></div>`},
     {type:'html', html:`<div class="row"><div><label>Nama peminta *</label><input id="wo_rq" required value="${esc(w.requester_name || '')}"></div>
       <div><label>No. memo / email / surat *</label><div style="display:flex;gap:6px"><select id="wo_rk" style="flex:0 0 120px">${[['memo','Memo / surat'],['email','Email'],['wa','WA']].map(([a, l]) => `<option value="${a}" ${a === k ? 'selected' : ''}>${l}</option>`).join('')}</select><input id="wo_rn" value="${esc(k === 'memo' ? w.reference_no || '' : '')}" placeholder="No. memo / surat"></div></div></div>`},
@@ -48,7 +48,7 @@ window.woForm = async id => {
   ], async d => {
     const dvN = $('#wo_dv').value === BARU ? $('#wo_dv_n').value.trim() : $('#wo_dv').value, rk = $('#wo_rk').value, ref = rk === 'email' ? 'Email' : rk === 'wa' ? 'WA' : $('#wo_rn').value.trim();
     if (!dvN) throw new Error('Isi nama divisi peminta.'); if (!ref) throw new Error('Isi nomor memo / surat, atau pilih Email / WA.');
-    const row = {...d, priority:+d.priority, requesting_division:dvN, requester_name:$('#wo_rq').value.trim(), reference_no:ref, location_id:await newLoc('#wo_lc', $('#wo_lc_r').value)};
+    const row = {...d, priority:+d.priority, requesting_division:dvN, requester_name:$('#wo_rq').value.trim(), reference_no:ref, source:$('#wo_sr').value, location_id:await newLoc('#wo_lc', $('#wo_lc_r').value)};
     const r = await run((id ? sb.from('work_orders').update(row).eq('id', id) : sb.from('work_orders').insert(row)).select('code').single());
     toast(id ? `${r.code} diperbarui` : `${r.code} tersimpan — Section Head diberi tahu`); await loadMaster(); go(S.page === 'home' ? 'workorders' : S.page);
   });
@@ -56,7 +56,7 @@ window.woForm = async id => {
 };
 const _wo50 = PAGES.workorders;
 PAGES.workorders = async m => { await _wo50(m);
-  m.querySelector('.sub').textContent = 'Permintaan pekerjaan lintas divisi, diisi oleh Head of Masterplanning. Section Head menerbitkan job dari Work Order; statusnya otomatis "Diproses" saat job pertama terbit.';
+  m.querySelector('.sub').textContent = 'Permintaan pekerjaan dari Head of Masterplanning dan divisi lain, diterima dan dicatat Section Head. Job diterbitkan dari Work Order; statusnya otomatis "Diproses" saat job pertama terbit.';
   if (!S.canWO) m.querySelectorAll('button[onclick="woForm()"]').forEach(b => b.remove()); };
 window.woJob = async id => { const w = await run(sb.from('work_orders').select('*').eq('id', id).single());
   form(`Job dari ${w.code}`, [{type:'html', html:`<div><b>${esc(w.title)}</b><div class="muted">${esc([w.requesting_division, w.requester_name, w.location_text].filter(Boolean).join(' · '))}</div></div>`}, {n:'k', l:'Job untuk', type:'select', req:1, opts:[['lapangan','Lapangan — Surveyor'],['studio','Studio — Data Processing atau Surveyor']]}],

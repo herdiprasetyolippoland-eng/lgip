@@ -1,5 +1,70 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Kirim lokasi|Send location
+Kirim lokasi lagi|Send location again
+Instruksi asisten|Assistant instructions
++ Instruksi untuk asisten|+ Instruction for assistant
+Instruksi baru|New instruction
+Instruksi untuk asisten|Instruction for assistant
+Instruksi untuk Anda (#)|Instructions for you (#)
+Hasil instruksi perlu dipastikan (#)|Instruction results to confirm (#)
+Semua instruksi|All instructions
+Kelola instruksi|Manage instructions
+Belum ada instruksi pada job ini.|No instructions on this job yet.
+Belum ada instruksi yang berjalan.|No active instructions.
+Menunggu dipastikan|Waiting for confirmation
+Dikerjakan|In progress
+Terima hasil|Accept result
+Kerjakan ulang|Redo
+Selesai, isi hasil|Done, enter result
+Kirim instruksi|Send instruction
+Hasil instruksi|Instruction result
+Hasil pekerjaan *|Work result *
+Paling lambat|Due by
+Setujui data|Approve data
+Setujui data lapangan|Approve field data
+Periksa QA/QC dan setujui data|Check QA/QC and approve data
+QA/QC dan setujui data|QA/QC and data approval
+Data disetujui, job PIC selesai|Data approved, PIC job done
+Terima data PIC|Receive PIC data
+Terima data dari PIC|Receive data from PIC
+Lolos, data bisa diolah|Passed, data can be processed
+Input data|Enter data
+Input data dan gambar|Enter data and drawings
+Input data dan laporan|Data and report
+Simpan berkas|Save files
+Jenis gambar|Drawing type
+Gambar (Civil 3D)|Drawings (Civil 3D)
+Isi laporan|Report contents
+Data RAW|RAW data
+Data dan laporan|Data and reports
+Gambar belum diinput|No drawings entered
+Laporkan ke Section Head|Report to Section Head
+Laporan ke Section Head|Report to Section Head
+Buat laporan dan kirim|Create report and send
+Disetujui Section Head|Approved by Section Head
+Persetujuan Section Head|Section Head approval
+Publikasi ke Repository|Publish to Repository
+Publikasikan ke Repository|Publish to Repository
+Publikasikan|Publish
+Siap publikasi|Ready to publish
+Dipublikasikan|Published
+Di Repository|In Repository
+Rekap data|Data summary
+Menunggu data PIC|Waiting for PIC data
+Perlu diperiksa|Needs checking
+Menunggu Section Head|Waiting for Section Head
+Belum mulai|Not started
+Sedang mengukur|Surveying
+Tidak sedang mengukur|Not surveying
+Mengukur|Surveying
+Lokasi job tim|Team job locations
+Titik blok job Anda|Your job block points
+Diterima dari *|Received from *
+Langsung dari divisi lain|Directly from another division
+Periksa QA/QC, lalu setujui data|Check QA/QC, then approve the data
+Data diterima dan diperiksa|Data received and checked
+Kiriman PIC, olah dan QA/QC di server|PIC data, server processing and QA/QC
 + Tambah pihak|+ Add party
 + Tambah kegiatan|+ Add activity
 Alat dan kalibrasi|Instruments and calibration
@@ -18,7 +83,6 @@ CSV, TXT, PNT atau KML|CSV, TXT, PNT or KML
 DWG, SHP atau DXF|DWG, SHP or DXF
 Cara memakai LGIP|How to use LGIP
 Cari kode job, blok, PIC|Search job code, block, PIC
-Check-in dan rekam lokasi|Check in and record location
 Dari galeri ponsel|From the phone gallery
 Data dari PIC diterima|Data received from PIC
 Data mulai diolah|Data processing started
@@ -239,9 +303,6 @@ Belum ada job berjalan|No jobs in progress
 Belum ada pesan. Mulai percakapan di bawah|No messages yet. Start the conversation below
 Belum ada ¤ dalam ¤ hari terakhir|No records in this period
 Belum ada laporan dalam # hari terakhir|No reports in the last # days
-Belum ada yang check-in dengan GPS|Nobody has checked in with GPS yet
-Belum ada kegiatan. Log terisi saat tim menerima job, check-in dan mengirim data|No activity yet. The log fills up as the team accepts jobs, checks in and sends data
-Belum check-in|Not checked in
 Belum lapor|No report yet
 Belum dibagi Section Head|Not assigned by the Section Head yet
 Belum diisi|Not filled in
@@ -318,9 +379,6 @@ Cetak / simpan PDF|Print / save PDF
 Chat dengan anggota tim|Chat with team members
 Chat PIC job ini|Chat with this job's PIC
 Chat Data Processing dan Section Head|Chat Data Processing and Section Head
-Check-in di lokasi|Check in on site
-Check-in + rekam GPS|Check in + record GPS
-Check-in, ukur, isi laporan harian|Check in, survey, fill in the daily report
 Citra satelit|Satellite imagery
 Peta gelap|Dark map
 Satelit|Satellite
@@ -774,9 +832,6 @@ Pilih minimal satu bagian|Choose at least one part
 Poligon|Polygon
 Posisi terakhir|Last position
 Posisi tim|Team position
-Posisi check-in saya|My check-in position
-Posisi tampil setelah Anda check-in dengan GPS menyala.|Your position appears after you check in with GPS on.
-Posisi tampil setelah tim check-in dengan GPS menyala.|Positions appear after the team checks in with GPS on.
 Prioritas|Priority
 Produk|Products
 Produk serahan|Deliverables
@@ -955,7 +1010,6 @@ Pembagian wilayah kerja|Work area assignment
 Jam WIB|WIB time
 Setiap hari kerja di lapangan|Every working day in the field
 Kirim data empat bagian|Send data in four parts
-Terima job dan check-in|Accept the job and check in
 Periksa tiap bagian|Check every part
 Job studio, laporan harian dan alat|Studio jobs, daily reports and instruments
 Pantau hasil|Monitor results
@@ -1009,8 +1063,6 @@ CSV patok, foto tiap patok|Marker CSV, photo of each marker
 Kalibrasi: Belum ada data|Calibration: No data yet
 Centang SOW yang boleh dikerjakan. Pilihan ini menentukan jenis job, menu dan tombol di Android, dan siapa yang bisa diberi job. Bertanda bawaan = mengikuti peran.|Tick the SOW items allowed. This determines job types, menus and buttons in Android, and who can be given jobs. Marked default = follows the role.
 bawaan|default
-Check-in GPS, laporan harian lapangan & foto|GPS check-in, field daily report & photos
-Check-in pertama|First check-in
 Check-out dulu dari job sebelumnya.|Check out from the previous job first.
 Buat akun, atur peran & regional, dan atur ulang kata sandi anggota tim di sini. Kata sandi awal tampil sekali; pemiliknya wajib menggantinya saat pertama masuk.|Create accounts, set roles & regions, and reset team members' passwords here. The initial password is shown once; its owner must change it at first sign-in.
 Data & hasil|Data & results
@@ -1046,7 +1098,6 @@ Jumlah temuan menurut aturan QA/QC.|Number of findings per QA/QC rule.
 KPI (penilaian kinerja)|KPI (performance assessment)
 KPI bulan ini|This month's KPI
 Kamus kode|Code dictionary
-Kegiatan terakhir di LGIP: check-in, laporan, terima data, atau chat. # dari # orang belum pernah.|Latest activity in LGIP: check-in, report, data receipt or chat. # of # people never have.
 Ketuk blok untuk menetapkan PIC Surveyor dan Data Processing. Langsung berlaku di HP tim.|Tap a block to assign the PIC Surveyor and Data Processing. Takes effect on the team's phones immediately.
 Kirim hasil QField|Send QField results
 Kiriman surveyor di wilayah Anda selalu bisa diolah. Lingkup ini membatasi job studio.|Surveyor deliveries in your area can always be processed. This scope limits studio jobs.
@@ -1061,7 +1112,6 @@ Lihat semua job|View all jobs
 Lingkup kerja (SOW) & beban per personel|Scope of work (SOW) & load per person
 Lokasi usulan tim|Locations proposed by the team
 Lupa kata sandi? Hubungi Section Head / admin LGIP.|Forgot your password? Contact the Section Head / LGIP admin.
-Masih check-in di job lain|Still checked in on another job
 Matriks peran|Role matrix
 Menunggu PIC menerima job|Waiting for the PIC to accept the job
 Menunggu diterima DP|Waiting for DP to receive
@@ -1107,7 +1157,6 @@ Riwayat pemakaian|Usage history
 Riwayat pemindahan alat|Instrument transfer history
 Riwayat perubahan tim|Team change history
 Saat ini.|Right now.
-Sebagai asisten: check-in, ukur bersama PIC, dan laporan harian.|As an assistant: check in, survey with the PIC, and write daily reports.
 Section Head meninjau|Section Head reviews
 Section Head menutup|Section Head closes
 Sedang dikerjakan|Being worked on
@@ -1209,11 +1258,9 @@ Ada titik|Has point
 Punya batas|Has boundary
 Perkiraan|Approximate
 Dipastikan|Confirmed
-Dari check-in|From check-in
 Dari batas|From boundary
 Simpan titik|Save point
 Titik ini sudah benar|This point is correct
-Pakai titik check-in|Use check-in point
 Unggah batas|Upload boundary
 Unggah titik (KML, CSV)|Upload points (KML, CSV)
 Unggah titik blok|Upload block points
@@ -1231,7 +1278,7 @@ Data sudah diterima tetapi belum mulai diolah|Data received but processing not s
 Catatan penanda tangan (opsional)|Signer note (optional)
 `.trim().split('\n').map(l => l.split('|')));
 window.POLA_EN = [
-  [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^Check-in ([\d.,]+) km dari blok$/, 'Check-in $1 km from block'], [/^check-in ([\d.,]+) km dari blok$/, 'check-in $1 km from block'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
+  [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^([\d.,]+) km dari blok$/, '$1 km from block'], [/^(\d+) job sedang berjalan$/, '$1 jobs in progress'], [/^(\d+) job menunggu dikerjakan$/, '$1 jobs waiting'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
   [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
   [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
   [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Job mulai, alat dipakai (.+)$/, 'Job started, instruments in use $1'], [/^Job mulai (.+)$/, 'Job started $1'], [/^Alat diganti (.+)$/, 'Instrument changed $1'], [/^Pengukuran selesai (.+)$/, 'Survey finished $1'], [/^Data mulai diolah (.+)$/, 'Processing started $1'], [/^Perbarui status: (.+)$/, 'Update status: $1'], [/^(\d+) kegiatan tercatat$/, '$1 activities recorded'], [/^(\d+) di lokasi$/, '$1 on site'], [/^(\d+) orang di lokasi$/, '$1 people on site'], [/^(\d+)% · selesai (.+)$/, '$1% · finish $2'], [/^Selesai (\d.+)$/, 'Finish $1'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];

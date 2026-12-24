@@ -789,7 +789,7 @@ window.userForm = id => { const u = window._users.find(x=>x.id===id);
 function roleMatrix(){
   const R = ['surveyor','data_processor','team_leader','head_geodetic','executive'];
   const rows = [
-    ['Terima penugasan, check-in/out GPS, laporan & foto (aplikasi Android)', ['✓','✓','—','—','—']],
+    ['Terima penugasan, kirim lokasi, laporan & foto (aplikasi Android)', ['✓','✓','—','—','—']],
     ['Unggah data survey RAW', ['✓','✓','✓','—','—']],
     ['Olah data, QA/QC, kamus kode', ['—','✓','✓','—','—']],
     ['Buat proyek & penugasan', ['—','—','✓','✓','—']],
@@ -828,7 +828,7 @@ PAGES.cc_overview = async m => {
      ${k('Indeks kualitas data',o.data_quality_index,'skor QA/QC 90 hari')}
      ${k('Peringatan kritis',o.alerts_critical,`${o.alerts_warning} peringatan biasa · ${o.alerts_escalated} eskalasi`)}
      ${k('Laporan hari ini',o.reports_today)}
-     ${k('Petugas di lapangan',o.surveyors_in_field,'check-in tanpa check-out')}
+     ${k('Petugas di lapangan',o.surveyors_in_field,'job pengukuran berjalan')}
    </div>
    <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Kesehatan proyek aktif</h2>${table(h,[{l:'Proyek',f:r=>`<b>${esc(r.code)}</b> ${esc(r.name)}`},{l:'Regional',k:'region_name'},
      {l:'Progres',f:r=>meter(r.progress_pct)},{l:'Waktu berjalan',f:r=>r.elapsed_pct==null?'—':meter(r.elapsed_pct,'warn')},
@@ -964,6 +964,6 @@ window.addEventListener('DOMContentLoaded', () => boot());
 <script src="v083.js"></script>
 <script src="v090.js"></script>
 <script src="v091.js"></script>
-<script src="v092.js"></script>
+<script src="v100.js"></script>
 </body>
 </html>

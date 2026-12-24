@@ -10,5 +10,5 @@ window.LGIP_CONFIG = {
   SUPABASE_URL: "https://dpddxjxrjpcwjcwxukqn.supabase.co",
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRwZGR4anhyanBjd2pjd3h1a3FuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc4OTI0OTAsImV4cCI6MjExMzQ2ODQ5MH0.pseM92XIUbsAYDMz0M3PRai96eeQexC1MXJIPEyu4kA",
   APP_NAME: "Lippoland Geo-Survey Intelligence Platform",
-  VERSION: "0.9.1"
+  VERSION: "1.0.0"
 };

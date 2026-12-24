@@ -164,7 +164,7 @@ PAGES.home = async m => {
         ${todo(as.length, 'Job lapangan aktif', 'jobs_field', 'info')}${todo(as.filter(a => a.job_approval === 'pending').length, 'Job usulan menunggu Section Head', 'jobs_field', 'info')}
         ${todo(rp.filter(r => r.status === 'returned').length, 'Laporan harian dikembalikan', 'reports', 'serious')}
         ${todo(ho.length, 'Data dikembalikan Data Processing', 'handovers', 'serious')}</div>
-        <div class="muted" style="font-size:12px;margin-top:8px">Laporan harian, check-in GPS dan serah terima data paling mudah lewat aplikasi Android LGIP Field.</div></div>
+        <div class="muted" style="font-size:12px;margin-top:8px">Laporan harian, status job dan serah terima data paling mudah lewat aplikasi Android LGIP Field.</div></div>
       <div class="card"><h2 style="margin-top:0">Catatan</h2><div class="muted" style="font-size:13px">Laporan harian & penyelesaian job Anda ditinjau Section Head. Penilaian kinerja dikelola Section Head dan Head of Masterplanning.</div></div></div>
       <div class="toolbar"><button onclick="proposeForm('lapangan')">+ Job baru (usulan)</button><button class="ghost" onclick="hoForm()">+ Kirim data ke Data Processing</button></div>`;
   } else {
@@ -376,7 +376,7 @@ PAGES.handovers = async m => {
         isDP() && r.status === 'diterima' ? `<button class="sm" onclick="roomGo('${r.assignment_id}')">Buka Ruang Olah</button>` : ''}</div>`}
    ], 'Belum ada serah terima data')}</div>`;
 };
-window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima — silakan diolah'); go('handovers'); };
+window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima. Periksa QA/QC, lalu setujui'); go('handovers'); };
 window.hoReturn = id => form('Kembalikan data ke PIC', [{n:'note', l:'Data / dokumentasi yang kurang atau perlu diperbaiki', type:'textarea', req:1}],
   async d => { await run(sb.rpc('handover_return', {p_id:id, p_note:d.note})); toast('Dikembalikan — PIC melihatnya di aplikasi Android'); go('handovers'); }, 'Kembalikan');
 window.hoForm = async (aid, kind = 'data_lapangan') => {
@@ -652,7 +652,7 @@ roleMatrix = function () {
     ['Terima WO / job lapangan, job usulan bila job harian belum ada', ['✓','✓','—','setujui','—','—']],
     ['Terima WO / job studio (olah data, gambar, laporan, pemutakhiran database), usulan job studio', ['—','—','✓','setujui','—','—']],
     ['Catat cuti / sakit / izin', ['—','—','—','✓','lihat','—']],
-    ['Check-in GPS, laporan harian lapangan & foto', ['✓','✓','—','tinjau','—','—']],
+    ['Kirim lokasi, laporan harian lapangan & foto', ['✓','✓','—','tinjau','—','—']],
     ['Serah terima data & dokumentasi ke Data Processing', ['kirim','kirim','terima','—','—','—']],
     ['Olah data, QA/QC, laporan olah data', ['—','—','✓','tinjau','—','—']],
     ['Laporan harian Data Processing', ['—','—','✓','tinjau','—','—']],

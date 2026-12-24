@@ -247,9 +247,8 @@ async function refreshData(){
       .then(([a, s]) => { (a.data||[]).forEach(x => { const b = (s.data||[]).find(z=>z.id===x.id); x.board = b || null; x.stage = b ? {stage_code:b.stage_code, stage_name:b.stage_name, progress_pct:b.stage_pct||0} : null; }); return a; });
     await loadRef();
     if (g === 'field') {
-      const [as, eq, last, prj, us, wo, ho] = await Promise.all([jobs,
+      const [as, eq, prj, us, wo, ho] = await Promise.all([jobs,
         sb.from('v_equipment_register').select('id,id_instrumen,jenis,merk,tipe,status_kalibrasi,berlaku_sd,boleh_dipakai,tim,region_id').order('id_instrumen'),
-        sb.from('field_checkins').select('kind,at,assignment_id').eq('user_id',F.me.id).in('kind',['check_in','check_out']).order('at',{ascending:false}).limit(1),
         sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code'),
         sb.from('profiles').select('id,full_name,role,region_id').eq('active',true).in('role',['surveyor','asisten_surveyor']),
         sb.from('work_orders').select('id,code,title,status,requesting_division,source').in('status',['baru','diproses']),
@@ -262,8 +261,6 @@ async function refreshData(){
       if(ho.data) await cacheSet('handovers', ho.data);
       const pk = await sb.from('qfield_packages').select('id,assignment_id,created_at,survey_files(bucket,storage_path)').order('created_at',{ascending:false}).limit(100);
       if(pk.data) await cacheSet('qfield_packages', pk.data.map(p=>({id:p.id, assignment_id:p.assignment_id, created_at:p.created_at, bucket:p.survey_files?.bucket, path:p.survey_files?.storage_path})));
-      if(last.data){ const local = await cacheGet('presence'); const srv = last.data[0];
-        if(srv && (!local || new Date(srv.at) > new Date(local.at))) await cacheSet('presence', srv); }
     } else if (g === 'dp') {
       const prj = await sb.from('projects').select('id,code,name,region_id,status').in('status',['active','draft']).order('code');
       if(prj.data) await cacheSet('projects', prj.data);
@@ -312,33 +309,7 @@ const otherOf = name => ($('#'+name+'_other')?.value || '').trim() || null;
 const checks = (name, opts) => opts.map(([v, l]) => `<label class="eq"><input type="checkbox" name="${name}" value="${v}"><span>${l}</span></label>`).join('');
 
 // ----------------------------- PIC SURVEYOR & ASISTEN -----------------------------
-VIEWS.home = async () => {
-  const pres = await cacheGet('presence'); const inField = pres && pres.kind==='check_in';
-  const as = (await cacheGet('assignments')||[]).filter(a => mineA(a) && a.category !== 'studio');
-  const activeA = as.filter(a=>['planned','in_progress','returned'].includes(a.status));
-  const todayA = activeA.filter(a => a.work_date <= today());
-  const unacc = activeA.filter(a => !a.accepted_at);
-  const ho = (await cacheGet('handovers')||[]).filter(h => h.status === 'dikembalikan');
-  const eq = await cacheGet('equipment')||[];
-  $('#app').innerHTML = `
-   ${unacc.length ? `<div class="card warnc"><h2>Job baru dari Section Head (${unacc.length})</h2>${unacc.map(a => `<div style="margin:8px 0"><b>${esc(a.title)}</b><div class="muted">${esc(a.projects?.code)} · tenggat ${new Date(a.due_date).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</div>
-      <button class="g" style="margin-top:6px" onclick="acceptJob('${a.id}')">Terima job</button></div>`).join('')}</div>` : ''}
-   ${ho.length ? `<div class="card badc"><h2>Data dikembalikan Data Processing (${ho.length})</h2>${ho.map(h => `<div style="margin:6px 0"><b>${esc(h.assignment_title)}</b><div style="font-weight:600;color:var(--crit)">${esc(h.returned_note||'')}</div></div>`).join('')}
-      <button onclick="show('send')">Kirim ulang data</button></div>` : ''}
-   <div class="card"><div class="muted">${new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>
-     <div class="big" style="color:${inField?'var(--good)':'var(--ink2)'}">${inField?'Sedang di lapangan':'Belum check-in'}</div>
-     ${pres?`<div class="muted">${pres.kind==='check_in'?'Check-in':'Check-out'} ${fmtDT(pres.at)}</div>`:''}
-     ${!inField?`<label>Job hari ini</label>${pickNew('ci_as', todayA.map(a=>[a.id, `${esc(a.projects?.code||'')} — ${esc(a.title)}`]), 'Mulai job baru (belum ada job harian)', {action:"newJob('home')"})}
-       ${todayA.length?`<label>Alat yang dibawa</label>${eqPicker(eq,'ci_eq')}
-       <div style="margin-top:12px"><button class="g" onclick="checkIn()">Check-in + rekam GPS</button></div>`:'<div class="muted" style="margin-top:6px">Belum ada job harian dari Section Head. Job baru bisa langsung dikerjakan & dilaporkan sambil menunggu persetujuan.</div>'}`
-     :`<div class="row" style="margin-top:12px"><button class="y" onclick="openReport('${pres.assignment_id||''}')">Laporan harian</button><button class="ghost" onclick="ping()">Kirim posisi</button></div>
-       <div style="margin-top:10px"><button onclick="show('send')">Kirim data & dokumentasi ke DP</button></div>
-       <div style="margin-top:10px"><button class="r" onclick="checkOut()">Check-out</button></div>`}
-   </div>
-   <div class="card"><h2>Job saya (${activeA.length})</h2>${activeA.map(cardA).join('')||'<div class="muted">Tidak ada job aktif.</div>'}
-     <button class="ghost" onclick="newJob()">+ Job baru (usulan)</button></div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
-};
+VIEWS.home = async () => {};   // disusun di v070.js
 function cardA(a){
   const late = a.due_date < today() && a.status!=='submitted' && !a.on_hold;
   return `<div class="card as p${a.priority}" onclick="openReport('${a.id}')" role="button" tabindex="0">
@@ -520,21 +491,14 @@ window.qfPick = aid => { const inp = $('#qf_'+aid); inp.onchange = async e => { 
     await queueHandover(a, {kind:'qfield', survey_date:today(), note:'Hasil QField'}, [f], []); show('outbox'); };
   inp.click(); };
 
-// ---------- check-in / out / posisi ----------
-async function presence(kind, assignment_id, equipment_ids, equipment_other){
-  if (F.gpsBusy) return toast('Tunggu, GPS sedang dibaca…'); F.gpsBusy = true; document.querySelectorAll('#app button').forEach(b=>b.disabled = true);
-  toast('Membaca GPS…'); let g = null; try { g = await getGPS(); } finally { F.gpsBusy = false; }
-  const row = {client_id:uuid(), user_id:F.me.id, assignment_id:assignment_id||null, kind, at:new Date().toISOString(), equipment_ids:equipment_ids||[],
-    geom:ewkt(g), accuracy_m:g?.acc ?? null, device_info:navigator.userAgent.slice(0,120)};
-  if (equipment_other) row.equipment_other = equipment_other;
-  await DB.put('outbox',{id:row.client_id, owner:F.me.id, type:'checkin', row, created:Date.now()});
-  if(kind!=='position') await cacheSet('presence',{kind, at:row.at, assignment_id:row.assignment_id});
-  toast(`${kind==='check_in'?'Check-in':kind==='check_out'?'Check-out':'Posisi'} tercatat${g?` (±${g.acc} m)`:' TANPA LOKASI — nyalakan GPS & izinkan lokasi'}`, !g);
-  sync(); show('home');
-}
-window.checkIn = () => presence('check_in', val('ci_as'), picked('ci_eq'), otherOf('ci_eq'));
-window.checkOut = async () => { const p = await cacheGet('presence'); presence('check_out', p?.assignment_id); };
-window.ping = async () => { const p = await cacheGet('presence'); presence('position', p?.assignment_id); };
+// ---------- kirim lokasi: memberi tahu Section Head bahwa pekerjaan dimulai di lokasi ----------
+window.kirimLokasi = async id => {
+  if (F.gpsBusy) return toast('Tunggu, GPS sedang dibaca…'); F.gpsBusy = true; const T = [...document.querySelectorAll('[data-lok]')]; T.forEach(b => b.disabled = true);
+  toast('Membaca GPS…'); let g = null; try { g = await getGPS(); } catch (e) { console.warn(e); } finally { F.gpsBusy = false; T.forEach(b => b.disabled = false); }
+  if (!g) return toast('Lokasi belum terbaca. Nyalakan GPS, izinkan lokasi, lalu coba lagi.', true);
+  const a = (await cacheGet('assignments') || []).find(x => x.id === id), row = {client_id:uuid(), user_id:F.me.id, assignment_id:id, kind:'position', at:new Date().toISOString(), equipment_ids:[], geom:ewkt(g), accuracy_m:g.acc ?? null, device_info:navigator.userAgent.slice(0,120)};
+  await DB.put('outbox', {id:row.client_id, owner:F.me.id, type:'checkin', row, title:a?.title, created:Date.now()}); await cacheSet('lokasi:' + id, {at:row.at, acc:g.acc});
+  toast(navigator.onLine ? `Lokasi terkirim ke Section Head (±${Math.round(g.acc || 0)} m)` : 'Lokasi tersimpan di HP, terkirim saat ada sinyal'); sync(); window.ulang7 ? ulang7() : show('home'); };
 
 // ---------- laporan harian lapangan ----------
 let RP = { photos:[], gps:null };
@@ -870,6 +834,8 @@ async function sync(){
       try{
         if(it.type==='checkin'){
           const {error} = await sb.from('field_checkins').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
+        } else if(it.type==='rpc'){                    // tindakan sederhana yang boleh menunggu sinyal: fungsi server + isiannya
+          const {error} = await sb.rpc(it.fn, it.args); if(error) throw error;
         } else if(it.type==='job'){
           const j = it.job; const {error} = await sb.rpc('propose_job', {p_id:j.id, p_project:j.project_id, p_title:j.title, p_description:j.description, p_job_type:j.job_type,
             p_work_date:j.work_date, p_due_date:j.due_date, p_team:j.team, p_target_points:j.target_points, p_work_order:j.work_order_id, p_reason:j.reason, p_location:j.location||null, p_object:j.object||null}); if(error) throw error;
@@ -931,7 +897,7 @@ VIEWS.outbox = async () => {
   const q = (await myOutbox()).sort((a,b)=>a.created-b.created);
   $('#app').innerHTML = `<div class="card"><h2>Antrean sinkron</h2><div class="muted">${q.length?`${q.length} data tersimpan di HP menunggu dikirim.`:'Semua data sudah terkirim.'}</div>
     <div style="margin-top:10px"><button onclick="sync()" ${navigator.onLine?'':'disabled'}>Kirim sekarang</button></div></div>
-    ${q.map(it=>`<div class="card soft"><b>${it.type==='checkin'?({check_in:'Check-in',check_out:'Check-out',position:'Posisi'})[it.row.kind]:(OUTL[it.type]||it.type)+(it.title?' — '+esc(it.title):'')}</b>
+    ${q.map(it=>`<div class="card soft"><b>${it.type==='checkin'?'Kirim lokasi'+(it.title?' — '+esc(it.title):''):(OUTL[it.type]||it.type)+(it.title?' — '+esc(it.title):'')}</b>
       <div class="muted">${fmtDT(it.created)}${it.photos?.length?` · ${it.photos.length} foto`:''}${it.files?.length?` · ${it.files.length} berkas`:''}</div>${it.error?`<div style="color:var(--crit);font-size:12.5px">Percobaan ${it.tries}: ${esc(it.error)}</div>`:''}</div>`).join('')}`;
 };
 
@@ -954,5 +920,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="ba.js"></script>
 <script src="v090.js"></script>
 <script src="v091.js"></script>
+<script src="v100.js"></script>
 </body>
 </html>

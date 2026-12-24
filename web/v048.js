@@ -99,7 +99,7 @@ PAGES.board = async m => {
    <div class="bd">${cols.map(c => { const x = c === 'Selesai' ? done : rows.filter(r => r.giliran === c); return `<div><h2><span>${c === 'Selesai' ? 'Selesai (15 terakhir)' : 'Giliran ' + c}</span>${tag(String(c === 'Selesai' ? rows.filter(r => r.giliran === c).length : x.length), TURN[c])}</h2>${x.map(jobCard).join('') || '<div class="muted" style="font-size:12.5px">Tidak ada job.</div>'}</div>`; }).join('')}</div>`;
 };
 const STEPS = ['Job terbit','Diterima PIC','Ukur & laporan','Data dikirim','Data diterima DP','Olah & QA/QC','Ditinjau SH','Selesai'];
-const stepNo = r => ({sh_usulan:0, pic_terima:1, dp_terima_job:1, pic_ukur:2, dp_kerja:5, pic_kirim:3, pic_ulang:3, dp_terima:4, dp_olah:5, dp_perbaiki:5, sh_olah:6, pic_ajukan:7, dp_ajukan:7, sh_selesai:7, selesai:8}[r.step] ?? 2);
+const stepNo = r => ({sh_usulan:0, pic_terima:1, dp_terima_job:1, pic_ukur:2, dp_kerja:5, pic_kirim:3, pic_ulang:3, dp_terima:4, dp_cek:4, dp_publish:7, dp_olah:5, dp_perbaiki:5, sh_olah:6, pic_ajukan:7, dp_ajukan:7, sh_selesai:7, selesai:8}[r.step] ?? 2);
 window.jobCardOpen = async id => {
   const [r, rep, ho, fl, pr, ap] = await Promise.all([run(sb.from('v_job_board').select('*').eq('id', id).single()), run(sb.from('field_reports').select('*').eq('assignment_id', id).order('created_at')), run(sb.from('v_handovers').select('*').eq('assignment_id', id).order('sent_at')),
     run(sb.from('survey_files').select('id,file_name,std_name,stage,bucket,storage_path,uploaded_at,format').eq('assignment_id', id).order('uploaded_at')), run(sb.from('processing_reports').select('*').eq('assignment_id', id).order('submitted_at')), run(sb.from('approvals').select('*').eq('entity_id', id))]);
@@ -116,7 +116,7 @@ window.jobCardOpen = async id => {
   else if (r.step === 'dp_olah' && isDP() && hoIn) { b('Olah & periksa otomatis (CSV/TXT)', `olahHandover('${hoIn.id}')`); b('Laporkan hasil olah', `preportForm('${hoIn.id}')`, 'ghost'); }
   else if (r.step === 'dp_perbaiki' && isDP() && ho.length) b('Laporkan perbaikan', `preportForm('${(hoIn || ho[ho.length - 1]).id}')`);
   if (isSH() && !['selesai','batal','sh_usulan'].includes(r.step)) b('Ubah', `assignForm('${id}')`, 'ghost');
-  const ev = [[r.created_at, 'Job dibuat' + (r.wo_code ? ` dari ${r.wo_code}` : ''), r.proposal_note], [r.accepted_at, 'Diterima ' + (r.pic_name || 'PIC')], [f.checkin, 'Check-in pertama'],
+  const ev = [[r.created_at, 'Job dibuat' + (r.wo_code ? ` dari ${r.wo_code}` : ''), r.proposal_note], [r.accepted_at, 'Diterima ' + (r.pic_name || 'PIC')], [f.checkin, 'Lokasi terkirim'], [f.kerja?.setuju?.at, 'Data disetujui ' + (f.kerja?.setuju?.oleh || ''), f.kerja?.setuju?.catatan],
     ...rep.map(x => [x.created_at, `Laporan harian ${userName(x.user_id)} — ${num(x.progress_pct)}%`, x.activities]), ...ho.map(h => [h.sent_at, `Data dikirim ${h.from_name}`, `${h.files} berkas, ${(h.photo_paths || []).length} foto${h.note ? ' · ' + h.note : ''}`]),
     ...ho.filter(h => h.received_at).map(h => [h.received_at, `Data diterima ${userName(h.received_by)}`]), ...ho.filter(h => h.returned_at).map(h => [h.returned_at, 'Data dikembalikan', h.returned_note]),
     ...pr.map(p => [p.submitted_at, `Laporan hasil olah ${userName(p.submitted_by)}`, p.summary + (p.issues ? ' · Kendala: ' + p.issues : '')]), ...pr.filter(p => p.reviewed_at).map(p => [p.reviewed_at, `Hasil olah ${p.status === 'approved' ? 'disetujui' : 'dikembalikan'}`, p.review_note]),
@@ -134,7 +134,7 @@ window.jobCardOpen = async id => {
    <div style="text-align:right;margin-top:12px"><button class="ghost" onclick="closeModal()">Tutup</button></div>`;
   $('#modal').style.display = 'flex';
 };
-window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima — silakan diolah'); go(S.page); };
+window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima. Periksa QA/QC, lalu setujui'); go(S.page); };
 
 // ---------- olah otomatis & laporan hasil ----------
 const colOrder = text => { const v = text.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(parseFloat)).filter(c => c.length >= 4 && !isNaN(c[1]) && !isNaN(c[2])).slice(0, 50); if (!v.length) return null;

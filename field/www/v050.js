@@ -15,7 +15,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const _ref50 = loadRef;
 loadRef = async function () {
   await _ref50();
-  if (navigator.onLine && F.me) { const [l, d, s, k, w] = await Promise.all([sb.from('ref_location').select('id,region_id,code,name,kind,status,area_code,sort,active').order('sort'), sb.from('ref_division').select('*').eq('active', true).order('sort').order('name'), sb.from('app_setting').select('*'),
+  if (navigator.onLine && F.me) { const [l, d, s, k, w] = await Promise.all([sb.from('ref_location').select('id,region_id,code,name,kind,status,area_code,sort,active,lat,lon').order('sort'), sb.from('ref_division').select('*').eq('active', true).order('sort').order('name'), sb.from('app_setting').select('*'),
       sb.from('survey_code_dictionary').select('code,description,feature_class,geom_type,surface,attrs,example,sort').eq('active', true).order('sort'), sb.rpc('wo_can_create')]);
     if (l.data) await cacheSet('loc', F.loc = l.data); if (d.data) F.div = d.data; if (s.data) await cacheSet('setting', s.data); if (k.data?.length) await cacheSet('kode', k.data); F.canWO = w.data === true; }
   F.set = Object.fromEntries((await cacheGet('setting') || []).map(x => [x.key, x.value])); document.body.classList.toggle('usul', F.set.usulan_job === true);
@@ -33,7 +33,7 @@ const LV = () => isHead() ? 'wohead' : 'wo';
 // ---------- WORK ORDER (Head of Masterplanning) ----------
 window.woForm = async () => {
   if (needNet()) return; await loadUsers(); await loadRef(); if (!F.canWO) return toast('Work Order diisi oleh Head of Masterplanning', true);
-  $('#app').innerHTML = card(`<h2>Work Order baru</h2><div class="muted">Sumber: <b>Head of Masterplanning</b>${isHead() ? '' : ' (dicatat Section Head atas nama beliau)'}</div><form id="wf">
+  $('#app').innerHTML = card(`<h2>Work Order baru</h2><form id="wf"><label>Diterima dari *</label><select id="w_sr" ${isHead() ? 'disabled' : ''}><option value="masterplanning">Head of Masterplanning</option><option value="divisi_lain">Langsung dari divisi lain</option></select>
     <label>Divisi peminta *</label><select id="w_dv" required><option value="">— pilih —</option>${(F.div || []).map(d => `<option>${esc(d.name)}</option>`).join('')}<option value="${BARU}">＋ Muat baru</option></select><div class="newbox" id="w_dvb"><label>Nama divisi *</label><input id="w_dvn"></div>
     <label>Nama peminta *</label><input id="w_rq" required>
     <label>No. memo / email / surat *</label><div class="row"><select id="w_rk"><option value="memo">Memo / surat</option><option value="Email">Email</option><option value="WA">WA</option></select><input id="w_rn" placeholder="No. memo / surat"></div>
@@ -44,7 +44,7 @@ window.woForm = async () => {
   tgl('#w_dv', '#w_dvb'); tgl('#w_l', '#w_lb'); $('#w_rk').onchange = () => { $('#w_rn').style.display = $('#w_rk').value === 'memo' ? '' : 'none'; };
   $('#wf').onsubmit = async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; try {
     const dv = $('#w_dv').value === BARU ? $('#w_dvn').value.trim() : $('#w_dv').value, rf = $('#w_rk').value === 'memo' ? $('#w_rn').value.trim() : $('#w_rk').value; if (!dv) throw new Error('Isi nama divisi'); if (!rf) throw new Error('Isi nomor memo / surat, atau pilih Email / WA');
-    const {data, error} = await sb.from('work_orders').insert({requesting_division:dv, requester_name:$('#w_rq').value.trim(), reference_no:rf, title:$('#w_t').value.trim(), description:$('#w_d').value.trim() || null, location_id:await locNew('#w_l', '#w_ln', $('#w_lr').value), priority:+$('#w_p').value, due_date:$('#w_due').value || null}).select('code').single();
+    const {data, error} = await sb.from('work_orders').insert({source:$('#w_sr').value, requesting_division:dv, requester_name:$('#w_rq').value.trim(), reference_no:rf, title:$('#w_t').value.trim(), description:$('#w_d').value.trim() || null, location_id:await locNew('#w_l', '#w_ln', $('#w_lr').value), priority:+$('#w_p').value, due_date:$('#w_due').value || null}).select('code').single();
     if (error) throw error; toast(`${data.code} tersimpan`); show(LV()); } catch (x) { toast(x.message, true); } finally { if (b) b.disabled = false; } };
 };
 VIEWS.wohead = async () => { if (needNet()) return; await loadRef(); const w = await q(sb.from('v_work_orders').select('*').order('created_at', {ascending:false}).limit(60)), W = {baru:['Baru','warn'], diproses:['Diproses',''], selesai:['Selesai','ok'], ditolak:['Ditolak','bad']};

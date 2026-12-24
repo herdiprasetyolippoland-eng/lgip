@@ -1,4 +1,4 @@
-# Lippoland Geospatial Intelligence Platform (LGIP) — v0.4.9
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.0.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v1.0.0:** check-in dan check-out dihapus, diganti satu tindakan **Kirim lokasi**; peta Command Center menampilkan semua job berjalan pada titik blok dari database; **instruksi untuk Asisten Surveyor** dari PIC atau Section Head, dengan KPI-nya; job PIC otomatis selesai saat Data Processing **menyetujui data**; laporan Data Processing per kategori (RAW, berita acara, dokumentasi, gambar menurut jenis) dan halaman **Rekap data**; setelah Section Head menyetujui, Data Processing **mempublikasikan** ke Repository; Section Head bisa mengolah data sendiri; Work Order dari Head of Masterplanning dan divisi lain. Jalankan `supabase/30_v100.sql` setelah 29. Berkas: `field/www/v100.js`, `web/v100.js`.
 
 **Baru di v0.9.1:** halaman Peta › Lokasi blok untuk mengisi titik dan batas tiap blok (klik peta, tempel koordinat, KML, CSV, DXF, SHP, atau titik check-in); job aktif tampil di blok atau kawasannya walau PIC belum check-in, dan check-in yang jauh dari blok ditandai; peringatan otomatis untuk job lewat perkiraan, alat belum kembali dan data belum diolah, dengan notifikasi ke penanggung jawab lalu ke Section Head. Jalankan `supabase/28_v091.sql` setelah 27. Titik perkiraan awal: © kontributor OpenStreetMap.
 
