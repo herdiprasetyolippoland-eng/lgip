@@ -631,20 +631,22 @@ window.uploadForm = async () => {
   // isi penugasan proyek
   sb.from('assignments').select('id,title').eq('project_id',p.id).then(({data})=>{ const s=$('#f_assignment_id'); (data||[]).forEach(a=>s.insertAdjacentHTML('beforeend',`<option value="${a.id}">${esc(a.title)}</option>`)); });
 };
+const pisahT = l => l.split('\t').length > 3 ? '\t' : l.split(';').length > 3 ? ';' : l.includes(',') ? ',' : l.includes(';') ? ';' : l.includes('\t') ? '\t' : /\s+/, angT = v => parseFloat(/^-?[\d.]*\d,\d+$/.test(String(v).trim()) ? String(v).trim().replace(/\./g, '').replace(',', '.') : v);   // desimal koma dibaca utuh
+const belahT = l => { const p = pisahT(l); return (p instanceof RegExp ? l.trim() : l).split(p); };
 function parsePoints(text, order){
   const out = [];
   text.split(/\r?\n/).forEach(line=>{
     if(!line.trim()) return;
-    const delim = line.includes(',')?',':(line.includes(';')?';':(line.includes('\t')?'\t':/\s+/));
-    const c = line.split(delim).map(s=>s.trim());
+    
+    const c = belahT(line).map(s=>s.trim());
     if(c.length < 4) return;
     let [P,a,b,Z,...D] = c;
-    const n1 = parseFloat(a), n2 = parseFloat(b);
+    const n1 = angT(a), n2 = angT(b);
     if(isNaN(n1) && isNaN(n2)) return;                      // baris header
     const N = order==='PNEZD'?n1:n2, E = order==='PNEZD'?n2:n1;
     const desc = D.join(' ').trim();
     const code = (desc.split(/\s+/)[0]||'').replace(/\d+$/,'').toUpperCase() || null;
-    const z = parseFloat(Z);
+    const z = angT(Z);
     out.push({point_no:P||null, northing:isNaN(N)?null:N, easting:isNaN(E)?null:E, elevation:isNaN(z)?null:z, code, description:desc||null});
   });
   return out;
@@ -678,7 +680,7 @@ PAGES.qaqc = async m => {
   if(rid){ runRow = await run(sb.from('qaqc_runs').select('*').eq('id',rid).single());
     issues = await run(sb.from('qaqc_issues').select('*, survey_points(point_no,lat,lon,elevation,code)').eq('run_id',rid).order('severity',{ascending:false}).limit(2000)); }
   const rules = await run(sb.from('qaqc_rules').select('*').order('code'));
-  m.innerHTML = `<h1>QA/QC Data Survey</h1><div class="sub">Pemeriksaan otomatis 11 aturan. Skor = 100 − 100·Σ(bobot·temuan titik)/(3·N) − 2·Σ(bobot temuan berkas). FAIL bila ada kritis level berkas, kritis titik &gt; 1 %, atau skor &lt; 70.</div>
+  m.innerHTML = `<h1>QA/QC Data Survey</h1><div class="sub">Pemeriksaan otomatis ${rules.filter(r => r.active).length} aturan, sama dengan yang dijalankan di HP sebelum kirim. Skor = 100 − 100·Σ(bobot·temuan titik)/(3·N) − 2·Σ(bobot temuan berkas). FAIL bila ada kritis level berkas, kritis titik &gt; 1 %, atau skor &lt; 70.</div>
    <div class="card">${table(runs,[{l:'Proyek',k:'project_code'},{l:'Berkas',f:r=>`<a href="#" onclick="S._qaRun='${r.run_id}';go('qaqc');return false">${esc(r.file_name)}</a>`},
       {l:'Tahap',f:r=>st(r.stage)},{l:'Titik',cls:'right',f:r=>num(r.total_points)},{l:'Skor',cls:'right',k:'score'},{l:'Hasil',f:r=>st(r.result)},
       {l:'Kritis',cls:'right',k:'n_critical'},{l:'Peringatan',cls:'right',k:'n_warning'},{l:'Waktu',f:r=>fmtDT(r.run_at)}],'Belum ada QA/QC. Jalankan dari Repositori Data.')}</div>
@@ -975,5 +977,7 @@ window.addEventListener('DOMContentLoaded', () => boot());
 <script src="v150.js"></script>
 <script src="v160.js"></script>
 <script src="v170.js"></script>
+<script src="v180.js"></script>
+<script src="penjelasan.js"></script>
 </body>
 </html>

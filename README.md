@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.7.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.8.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v1.8.0:** data ukur diperiksa QA/QC di HP sebelum dikirim, juga tanpa sinyal, dengan aturan yang sama dengan server (`aturan_qa`, `field/www/qa.js`); data yang tidak lolos hanya bisa dikirim dengan alasan; Excel (XLSX, XLS) diterima dan disalin ke CSV; desimal koma dibaca utuh; aturan kalibrasi alat (Q12) kini terbaca pada versi olah; Kontrol mutu kiriman di Portal dan ruang kendali. SheetJS 0.20.3 diunduh `field/tools/pustaka.py` dengan pemeriksaan SHA-256. Berkas: `supabase/40_v180.sql`, `web/v180.js`, `field/www/v180.js`, `field/www/qa.js`. Command Center dan Tautan lintas divisi untuk Section Head di Android (`field/www/v181.js`); penjelasan singkat saat mouse didekatkan ke setiap tombol, menu, dan isian di Portal (`web/penjelasan.js`).
 
 **Baru di v1.7.0:** kunci versi Android (aplikasi lama hanya bisa mengunduh versi baru, dijaga juga di server lewat `jaga_versi`); estimasi titik dan luas opsional; data kerja diingatkan tetapi tidak wajib; status permintaan lintas divisi mengikuti Job Mulai; ikon baru; APK tanpa cadangan data ke luar HP, kebijakan konten (CSP), dan pustaka terkunci (`package-lock.json`). Berkas: `supabase/39_v170.sql`, `web/v170.js`, `field/www/v170.js`, `field/tools/ikon.cjs`, `field/tools/amankan_manifest.py`. Setiap rilis Android: perbarui `versi_android` (nomor dan tautan APK) lalu `versi` di `app_setting` setelah APK selesai dibangun.
 

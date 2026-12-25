@@ -138,7 +138,7 @@ window.jobCardOpen = async id => {
 window.hoReceive = async id => { await run(sb.rpc('handover_receive', {p_id:id})); toast('Data diterima. Periksa QA/QC, lalu setujui'); go(S.page); };
 
 // ---------- olah otomatis & laporan hasil ----------
-const colOrder = text => { const v = text.split(/\r?\n/).map(l => l.split(/[,;\t]/).map(parseFloat)).filter(c => c.length >= 4 && !isNaN(c[1]) && !isNaN(c[2])).slice(0, 50); if (!v.length) return null;
+const colOrder = text => { const v = text.split(/\r?\n/).map(l => belahT(l).map(angT)).filter(c => c.length >= 4 && !isNaN(c[1]) && !isNaN(c[2])).slice(0, 50); if (!v.length) return null;
   const med = i => v.map(c => Math.abs(c[i])).sort((a, b) => a - b)[v.length >> 1], a = med(1), b = med(2); return a > 1e6 && b < 1e6 ? 'PNEZD' : b > 1e6 && a < 1e6 ? 'PENZD' : null; };
 window.olahHandover = async hid => {
   const files = await run(sb.from('survey_files').select('*').eq('handover_id', hid).eq('stage', 'raw')), pts = files.filter(f => ['CSV','TXT','PNT'].includes(f.format));
@@ -149,7 +149,7 @@ window.olahHandover = async hid => {
     const had = await run(sb.from('survey_points').select('id').eq('file_id', f.id).limit(1));
     if (!had.length) {
       const d = await sb.storage.from(f.bucket).download(f.storage_path); if (d.error) throw d.error;
-      const text = await d.data.text(), ord = colOrder(text); if (!ord) { notes.push(`${f.file_name}: urutan kolom tidak dikenali (harus P,N,E,Z,D atau P,E,N,Z,D dalam UTM)`); continue; }
+      const text = await d.data.text(), ord = /^P(NE|EN)ZD$/.test(f.column_order || '') ? f.column_order : colOrder(text); if (!ord) { notes.push(`${f.file_name}: urutan kolom tidak dikenali (harus P,N,E,Z,D atau P,E,N,Z,D dalam UTM)`); continue; }
       const p = parsePoints(text, ord); for (let i = 0; i < p.length; i += 500) await run(sb.from('survey_points').insert(p.slice(i, i + 500).map(x => ({...x, project_id:f.project_id, file_id:f.id, stage:'raw'}))));
       notes.push(`${f.file_name}: ${p.length} titik (${ord})`);
     }

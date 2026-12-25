@@ -1,5 +1,35 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Tautan lintas divisi|Cross-division link
+Peta job aktif, kesiapan tim, dan peringatan|Active job map, team readiness, and alerts
+Peta job aktif, tim, dan peringatan|Active job map, team, and alerts
+Permintaan divisi lain menjadi Work Order|Turn other divisions' requests into Work Orders
+# permintaan baru menunggu|# new requests waiting
+Permintaan divisi lain|Requests from other divisions
+Kiriman data belum diterima lebih dari 24 jam|Data not received for over 24 hours
+Data tidak lolos QA/QC di HP|Data that failed QA/QC on the phone
+Lihat posisi tim|View team positions
+Buka semua peringatan|Open all alerts
+Tautan permintaan|Request link
+Bagikan tautan|Share link
+Permintaan menunggu (#)|Waiting requests (#)
+Buat Work Order sendiri|Create a Work Order yourself
+Tautan disalin|Link copied
+EXCEL|EXCEL
+Lolos QA/QC di HP|Passed QA/QC on phone
+Lihat semua temuan|See all findings
+Temuan QA/QC|QA/QC findings
+Letak temuan|Finding locations
+Tidak ada temuan penting|No major findings
+Tidak ada temuan.|No findings.
+Data tidak lolos QA/QC|Data failed QA/QC
+Alasan mengirim *|Reason for sending *
+Periksa di HP sebelum kirim|Phone check before sending
+Titik tidak terbaca|Points not readable
+Baris tidak terbaca|Unreadable lines
+Kontrol mutu kiriman|Submission quality control
+Aturannya sama dengan server. Berkas asli tidak diubah; perbaikan dikirim sebagai berkas baru, dan server memeriksa ulang setelah data diterima.|The rules match the server. The original file is not changed; corrections are sent as a new file, and the server checks again after receipt.
+CSV, TXT, PNT, Excel atau KML|CSV, TXT, PNT, Excel or KML
 Estimasi jumlah titik (opsional)|Estimated points (optional)
 Estimasi luas area, ha (opsional)|Estimated area, ha (optional)
 Estimasi titik (opsional)|Estimated points (optional)

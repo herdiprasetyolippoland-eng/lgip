@@ -872,7 +872,7 @@ async function sync(){
             if(ex) continue;
             const fmt = f.fmt || fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
             const {error:e4} = await sb.from('survey_files').insert({peran:f.peran||'ukur', project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
-              storage_path:path, size_bytes:f.size, sha256:await sha14(f.blob), stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':null, column_order:qf?'QField GPKG':null,
+              storage_path:path, size_bytes:f.size, sha256:await sha14(f.blob), stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':f.alat||null, column_order:qf?'QField GPKG':f.urut||null,
               metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id, ...(f.meta||{})}});
             if(e4) throw e4;
           }
@@ -933,5 +933,8 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v150.js"></script>
 <script src="v160.js"></script>
 <script src="v170.js"></script>
+<script src="qa.js"></script>
+<script src="v180.js"></script>
+<script src="v181.js"></script>
 </body>
 </html>

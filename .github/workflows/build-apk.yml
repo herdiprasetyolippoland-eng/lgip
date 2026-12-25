@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - name: Salin konfigurasi server
-        run: cp ../config.js www/config.js
+        run: cp ../config.js www/config.js && python3 tools/pustaka.py www/vendor
       - name: Pasang Capacitor
         run: |
           if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else
