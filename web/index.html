@@ -523,7 +523,7 @@ window.assignForm = async id => {
     {type:'row',items:[{n:'assigned_to',l:'PIC',type:'select',req:1,v:a.assigned_to,opts:field},{n:'priority',l:'Prioritas',type:'select',req:1,v:a.priority,opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}]},
     {n:'team_member_ids',l:'Anggota tim (Ctrl+klik untuk banyak)',type:'multi',v:a.team_member_ids||[],opts:field},
     {type:'row',items:[{n:'work_date',l:'Tanggal mulai',type:'date',v:a.work_date,req:1},{n:'due_date',l:'Tenggat',type:'date',v:a.due_date,req:1}]},
-    {type:'row',items:[{n:'target_points',l:'Target titik',type:'number',v:a.target_points},{n:'target_area_ha',l:'Target luas (ha)',type:'number',step:'0.01',v:a.target_area_ha}]},
+    {type:'row',items:[{n:'target_points',l:'Estimasi jumlah titik (opsional)',type:'number',v:a.target_points},{n:'target_area_ha',l:'Estimasi luas, ha (opsional)',type:'number',step:'0.01',v:a.target_area_ha}]},
     ...(id?[{n:'status',l:'Status',type:'select',req:1,v:a.status,opts:['planned','in_progress','submitted','returned','approved','cancelled'].map(s=>[s,STAT[s][0]])}]:[])
   ], async d=>{
     const row = {...d, priority:+d.priority, target_points:d.target_points?+d.target_points:null, target_area_ha:d.target_area_ha?+d.target_area_ha:null};
@@ -974,5 +974,6 @@ window.addEventListener('DOMContentLoaded', () => boot());
 <script src="../field/titik.js"></script>
 <script src="v150.js"></script>
 <script src="v160.js"></script>
+<script src="v170.js"></script>
 </body>
 </html>

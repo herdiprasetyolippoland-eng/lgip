@@ -46,7 +46,7 @@ window.assignForm = async (id, pre = {}) => {
     {n:'description', l:studio ? 'Instruksi pengolahan / keluaran yang diminta' : 'Instruksi lapangan', type:'textarea', rows:2, v:a.description}, sowField(a.sow_code),
     {type:'row', items:[{n:'assigned_to', l:studio ? 'PIC Data Processing' : 'PIC Surveyor', type:'select', req:1, v:a.assigned_to, opts:ppl}, {n:'priority', l:'Prioritas', type:'select', req:1, v:a.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}]},
     {n:'team_member_ids', l:studio ? 'Data Processing lain (opsional)' : 'Asisten / anggota tim (Ctrl+klik untuk banyak)', type:'multi', v:a.team_member_ids || [], opts:ppl},
-    {type:'row', items:[{n:'work_date', l:'Tanggal mulai', type:'date', v:a.work_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:a.due_date, req:1}, ...(studio ? [] : [{n:'target_points', l:'Target titik', type:'number', v:a.target_points}])]},
+    {type:'row', items:[{n:'work_date', l:'Tanggal mulai', type:'date', v:a.work_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:a.due_date, req:1}, ...(studio ? [] : [{n:'target_points', l:'Estimasi jumlah titik (opsional)', type:'number', v:a.target_points}])]},
     ...(id ? [{n:'status', l:'Status', type:'select', req:1, v:a.status, opts:['planned','in_progress','submitted','returned','approved','cancelled'].map(s => [s, STAT[s][0]])}] : [])
   ], async d => {
     if (d.due_date < d.work_date) throw new Error('Tenggat tidak boleh sebelum tanggal mulai.');
@@ -65,7 +65,7 @@ window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
     {n:'reason', l:'Dasar pekerjaan: siapa yang meminta, kapan', req:1, hint:'mis. Pak Andi (Project Engineering), 22 Des 08.00'}, {n:'description', l:'Uraian', type:'textarea', rows:2},
     {type:'row', items:[{n:'project_id', l:'Proyek', type:'select', req:1, v:rutin?.id, opts:projs.map(p => [p.id, `${p.code} — ${p.name}`])}, {n:'work_order_id', l:'Work Order terkait (bila ada)', type:'select', opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])}]},
     ...(studio ? [] : [{n:'team', l:'Anggota tim', type:'multi', opts:fieldUsers(true).filter(u => u.id !== S.me.id).map(u => [u.id, `${u.full_name} · ${ROLE[u.role]}`])}]),
-    {type:'row', items:[{n:'work_date', l:'Tanggal', type:'date', v:todayW(), req:1}, {n:'due_date', l:'Target selesai', type:'date', req:1}, ...(studio ? [] : [{n:'target_points', l:'Target titik', type:'number'}])]},
+    {type:'row', items:[{n:'work_date', l:'Tanggal', type:'date', v:todayW(), req:1}, {n:'due_date', l:'Target selesai', type:'date', req:1}, ...(studio ? [] : [{n:'target_points', l:'Estimasi jumlah titik (opsional)', type:'number'}])]},
   ], async d => {
     const ops = await simpan12(); await run(sb.rpc('propose_job', {p_id:uid(), p_project:d.project_id, p_title:nm12('object', ops.objek), p_opsi:ops, p_description:d.description, p_job_type:studio ? 'olah_data' : aturan12(), p_work_date:d.work_date, p_due_date:d.due_date, p_team:d.team || [],
       p_target_points:d.target_points ? +d.target_points : null, p_work_order:d.work_order_id, p_reason:d.reason, p_location:d.location}));

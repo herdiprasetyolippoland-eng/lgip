@@ -1,5 +1,22 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Estimasi jumlah titik (opsional)|Estimated points (optional)
+Estimasi luas area, ha (opsional)|Estimated area, ha (optional)
+Estimasi titik (opsional)|Estimated points (optional)
+Estimasi luas, ha (opsional)|Estimated area, ha (optional)
+Estimasi titik|Estimated points
+Pengingat data kerja|Work data reminder
+. Job tetap bisa dimulai.|. The job can still start.
+Data Processing sudah diingatkan. Job tetap bisa dimulai tanpa data ini.|Data Processing has been reminded. The job can start without this data.
+Perbarui LGIP untuk melanjutkan|Update LGIP to continue
+Periksa lagi|Check again
+Jangan hapus aplikasi lama. Pasang di atasnya supaya data di HP tetap ada.|Do not remove the old app. Install over it so data on the phone is kept.
+Kunci versi aktif.|Version lock is on.
+Kunci versi dimatikan.|Version lock is off.
+Matikan kunci|Turn off lock
+Aktifkan kunci|Turn on lock
+Belum memperbarui aplikasi|App not updated
+Pengingat job lapangan yang data kerjanya belum ada. Tidak wajib: PIC tetap bisa memulai dan menyelesaikan job tanpa data ini.|Reminder of field jobs without work data. Optional: the PIC can still start and finish the job without it.
 Permintaan dari divisi lain|Requests from other divisions
 Salin tautan|Copy link
 Atur tautan|Link settings

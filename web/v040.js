@@ -299,7 +299,7 @@ window.assignForm = async (id, pre = {}) => {
     {n:'team_member_ids', l:studio ? 'Data Processing lain (opsional)' : 'Asisten / anggota tim (Ctrl+klik untuk banyak)', type:'multi', v:a.team_member_ids || [], opts:field},
     ...(lv.length ? [{type:'html', html:'<div class="muted" style="font-size:12px">Nama bertanda cuti/sakit/izin sedang atau akan tidak hadir — periksa tanggal sebelum menugaskan.</div>'}] : []),
     {type:'row', items:[{n:'work_date', l:'Tanggal mulai', type:'date', v:a.work_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:a.due_date, req:1}]},
-    ...(studio ? [] : [{type:'row', items:[{n:'target_points', l:'Target titik', type:'number', v:a.target_points}, {n:'target_area_ha', l:'Target luas (ha)', type:'number', step:'0.01', v:a.target_area_ha}]}]),
+    ...(studio ? [] : [{type:'row', items:[{n:'target_points', l:'Estimasi jumlah titik (opsional)', type:'number', v:a.target_points}, {n:'target_area_ha', l:'Estimasi luas, ha (opsional)', type:'number', step:'0.01', v:a.target_area_ha}]}]),
     ...(id ? [{n:'status', l:'Status', type:'select', req:1, v:a.status, opts:['planned','in_progress','submitted','returned','approved','cancelled'].map(s => [s, STAT[s][0]])}] : [])
   ], async d => {
     const row = {...d, category:a.category, priority:+d.priority, target_points:d.target_points ? +d.target_points : null, target_area_ha:d.target_area_ha ? +d.target_area_ha : null,
@@ -321,7 +321,7 @@ window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
     {n:'reason', l:'Dasar pekerjaan (siapa yang meminta, kapan)', req:1, hint:'mis. Permintaan lisan Pak Andi (Project Engineering) 08.00'},
     {n:'work_order_id', l:'Work Order terkait (bila ada)', type:'select', opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])},
     ...(studio ? [] : [{n:'team', l:'Anggota tim', type:'multi', opts:fieldUsers(true).filter(u => u.id !== S.me.id).map(u => [u.id, `${u.full_name} · ${ROLE[u.role]}`])}]),
-    {type:'row', items:[{n:'work_date', l:'Tanggal', type:'date', v:todayW(), req:1}, {n:'due_date', l:'Target selesai', type:'date', v:todayW()}, ...(studio ? [] : [{n:'target_points', l:'Target titik', type:'number'}])]},
+    {type:'row', items:[{n:'work_date', l:'Tanggal', type:'date', v:todayW(), req:1}, {n:'due_date', l:'Target selesai', type:'date', v:todayW()}, ...(studio ? [] : [{n:'target_points', l:'Estimasi jumlah titik (opsional)', type:'number'}])]},
   ], async d => {
     await run(sb.rpc('propose_job', {p_id:uid(), p_project:d.project_id, p_title:d.title, p_description:d.description, p_job_type:d.job_type, p_work_date:d.work_date,
       p_due_date:d.due_date, p_team:d.team || [], p_target_points:d.target_points ? +d.target_points : null, p_work_order:d.work_order_id, p_reason:d.reason, p_location:d.location}));

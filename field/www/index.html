@@ -9,6 +9,8 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <script src="config.js"></script>
+<script>/* kebijakan konten: aplikasi hanya boleh memuat dan mengirim ke alamat berikut */
+{ const u = window.LGIP_CONFIG.SUPABASE_URL; document.write(`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: ${u} https://tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob:; connect-src 'self' data: blob: ${u} ${u.replace(/^http/, 'ws')} https://herdiprasetyolippoland-eng.github.io https://api.github.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">`); }</script>
 <script>try{if(localStorage.getItem('lgip.bahasa')==='en')document.write('<script src="kamus_en.js"><\/script>')}catch(e){}</script>
 <script src="bahasa.js"></script>
 <script src="vendor/supabase.js"></script>
@@ -179,7 +181,7 @@ function pickNew(id, opts, newLabel, {selected = null, action = null, box = ''} 
 }
 window.pickChanged = id => { const el = $('#'+id), isNew = el.value === NEW, b = $('#'+id+'_new');
   if (b) b.style.display = isNew ? 'block' : 'none';
-  if (isNew && el.dataset.act) { el.value = el.options[0].value; new Function(el.dataset.act)(); } };
+  if (isNew && el.dataset.act) { el.value = el.options[0].value; const b = document.createElement('button'); b.setAttribute('onclick', el.dataset.act); b.click(); } };
 const val = id => { const el = $('#'+id); return el && el.value !== NEW ? el.value : null; };
 const isNewPick = id => $('#'+id)?.value === NEW;
 const kv = (n, l, kind = '') => `<div class="kv ${kind}"><b>${n}</b><span>${esc(l)}</span></div>`;
@@ -215,7 +217,7 @@ async function start(){
   if(!session){ const cached = await cacheGet('me'); if(!cached || navigator.onLine) return viewLogin(); F.me = cached; }
   else {
     const cached = await cacheGet('me');
-    if (cached && cached.id !== session.user.id) await clearCache();          // HP dipakai akun lain: jangan tampilkan data akun sebelumnya
+    const milik = cached?.id || await cacheGet('pemilik'); if (milik && milik !== session.user.id) await clearCache();          // HP dipakai akun lain: jangan tampilkan data akun sebelumnya
     if(navigator.onLine){ const {data} = await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle(); if(data){ F.me=data; await cacheSet('me',data); } }
     F.me = F.me || await cacheGet('me');
   }
@@ -223,6 +225,8 @@ async function start(){
   if (session?.user?.user_metadata?.must_change_password && navigator.onLine) { $('#tabs').style.display='none'; viewPassword(true); return toast('Ganti kata sandi awal untuk melanjutkan'); }
   buildTabs(); await boot7();
 }
+// saat keluar: data kerja akun ini dihapus dari HP. Draf dan berkas titik buatan sendiri tetap ada, dan ikut terhapus bila akun lain masuk
+async function bersihKeluar(){ if (F.me) await cacheSet('pemilik', F.me.id); const keys = await DB.req(DB.tx('cache').getAllKeys()); for (const k of keys) if (!/^(ba:|draf:|harian:|isi81:|titikLokal$|pemilik$|versi|apk81$)/.test(String(k))) await DB.del('cache', k); }
 async function clearCache(){ const keys = await DB.req(DB.tx('cache').getAllKeys()); for (const k of keys) await DB.del('cache', k); }
 function buildTabs(){
   const t = TABS[group()];
@@ -233,7 +237,7 @@ function buildTabs(){
 }
 async function logout(){ const q = (await DB.all('outbox')).filter(i => !i.owner || i.owner === F.me?.id);
   if(q.length && !confirm(`${q.length} data belum terkirim. Tetap keluar? Data tetap tersimpan di HP dan terkirim saat akun ini masuk lagi.`)) return;
-  await sb.auth.signOut(); location.reload(); }
+  await sb.auth.signOut(); await bersihKeluar(); location.reload(); }
 
 // ---------- data dari server (disimpan untuk offline) ----------
 async function refreshData(){
@@ -410,7 +414,7 @@ window.newJob = async (back = 'home') => {
     ${studio?'':`<label>Anggota tim</label>${checks('j_team', us.map(u=>[u.id, `${esc(u.full_name)} · ${ROLE_L[u.role]}`]))}`}
     ${studio?'':`<label class="eq" style="border-style:dashed"><span style="flex:1"><b>＋ Anggota belum punya akun</b><input class="txt" id="j_team_other" placeholder="nama, pisahkan dengan koma"></span></label>`}
     <div class="row"><div><label>Tanggal</label><input type="date" id="j_wd" value="${today()}"></div><div><label>Target selesai</label><input type="date" id="j_dd"></div></div>
-    ${studio?'':'<label>Target titik</label><input type="number" id="j_tp" min="0" inputmode="numeric">'}
+    ${studio?'':'<label>Estimasi titik (opsional)</label><input type="number" id="j_tp" min="0" inputmode="numeric">'}
     <div style="margin-top:14px"><button type="submit" class="y">Simpan job</button></div>
     <div style="margin-top:8px"><button type="button" class="ghost" onclick="goBack()">Batal</button></div></form></div>`;
   wireJob('j_k','j_lk','j_t','j_wd','j_dd','j_pv');
@@ -726,7 +730,7 @@ window.jobForm = async (woId, catIn) => {
     <label>${cat==='studio'?'PIC Data Processing':'PIC Surveyor'} *</label><select id="b_pic" required>${fieldOpts(null, cat)}</select>
     <label>${cat==='studio'?'Data Processing lain (opsional)':'Asisten / anggota tim'}</label>${teamChecks('b_team', [], cat)}
     <div class="row"><div><label>Mulai</label><input type="date" id="b_wd" value="${today()}"></div><div><label>Tenggat *</label><input type="date" id="b_dd" required value="${w.due_date||''}"></div></div>
-    ${cat==='studio'?'':'<label>Target titik</label><input type="number" id="b_tp" min="0">'}
+    ${cat==='studio'?'':'<label>Estimasi titik (opsional)</label><input type="number" id="b_tp" min="0">'}
     <label>Instruksi</label><textarea id="b_d" rows="2">${esc(w.description||'')}</textarea>
     <div style="margin-top:14px"><button type="submit" class="y">Terbitkan job</button></div><div style="margin-top:8px"><button type="button" class="ghost" onclick="goBack()">Batal</button></div></form></div>`;
   wireJob('b_k','b_lk','b_t','b_wd','b_dd','b_pv');
@@ -928,5 +932,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="titik.js"></script>
 <script src="v150.js"></script>
 <script src="v160.js"></script>
+<script src="v170.js"></script>
 </body>
 </html>

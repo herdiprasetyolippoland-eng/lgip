@@ -22,17 +22,19 @@ jobs:
       - name: Salin konfigurasi server
         run: cp ../config.js www/config.js
       - name: Pasang Capacitor
-        run: npm install --no-audit --no-fund
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else
+            npm install --no-audit --no-fund
+            git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json && git commit -qm "Kunci versi pustaka Android" && git push -q || echo "::warning::package-lock.json belum tersimpan"
+          fi
       - name: Buat proyek Android
         run: npx cap add android
-      - name: Izin GPS & kamera
-        run: |
-          M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />#' $M
-          grep -c ACCESS_FINE_LOCATION $M
+      - name: Izin dan keamanan aplikasi
+        run: python3 tools/amankan_manifest.py
       - name: Ikon aplikasi
         continue-on-error: true
-        run: npx capacitor-assets generate --android --iconBackgroundColor '#0b1626' --splashBackgroundColor '#0b1626'
+        run: rm -f assets/logo.png && node tools/ikon.cjs && npx capacitor-assets generate --android && node tools/ikon.cjs adaptif
       - name: Sinkron web ke Android
         run: npx cap sync android
       - name: Kunci tanda tangan tetap (dari skema privat database)
@@ -58,9 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: LGIP-Field-APK, path: field/LGIP-Field-*.apk }
       - name: Terbitkan di Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: field-build-${{ github.run_number }}
-          name: LGIP Field build ${{ github.run_number }}
-          files: field/LGIP-Field-*.apk
-          body: APK LGIP Field, ditandatangani dengan kunci tetap sehingga bisa dipasang menimpa versi sebelumnya (mulai build 3). Unduh di HP Android, izinkan "Instal dari sumber tidak dikenal".
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          N=${{ github.run_number }}
+          gh release create "field-build-$N" "LGIP-Field-$N.apk" --title "LGIP Field build $N" --notes 'APK LGIP Field, ditandatangani dengan kunci tetap sehingga bisa dipasang menimpa versi sebelumnya (mulai build 3). Unduh di HP Android, izinkan "Instal dari sumber tidak dikenal".'

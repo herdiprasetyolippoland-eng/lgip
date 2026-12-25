@@ -1,0 +1,13 @@
+// =====================================================================
+// LGIP Portal dan Command Center v1.7.0
+//   1. Kunci versi Android: siapa yang belum memperbarui, dan sakelar untuk Section Head
+// =====================================================================
+const vn17 = v => String(v || '0').split('.').reduce((a, x) => a * 1000 + (+x || 0), 0), V17 = {at:0, L:[], d:null};
+const muat17 = async segar => { if (!isSH() || !segar && Date.now() - V17.at < 6e4) return V17; V17.at = Date.now(); try { [V17.d, V17.L] = await Promise.all([run(sb.rpc('versi_android')), run(sb.from('versi_pakai').select('*'))]); } catch (e) { console.warn(e); } return V17; };
+const belum17 = () => V17.d ? V17.L.filter(x => vn17(x.versi) < vn17(V17.d.versi)) : [];
+{ const f = PAGES.sistem; PAGES.sistem = async m => { await f(m); if (!isSH() || S.page !== 'sistem') return; const {d} = await muat17(true), h = [...m.querySelectorAll('h2')].find(x => x.textContent.startsWith('Versi aplikasi tim')); if (!d || !h || $('#kv17')) return; const n = belum17().length;
+  h.insertAdjacentHTML('afterend', `<div id="kv17" class="note"><b>${d.aktif ? 'Kunci versi aktif.' : 'Kunci versi dimatikan.'}</b> ${d.aktif ? `Aplikasi Android di bawah versi ${esc(d.versi)} hanya bisa mengunduh versi baru dan mengirim data yang menunggu.` : 'Aplikasi Android versi lama masih bisa dipakai. Pemberitahuan versi baru tetap tampil.'}${n ? ` ${n} orang belum memperbarui.` : ' Semua sudah memperbarui.'}<div style="margin-top:10px"><button class="sm ghost" onclick="kunci17(${!d.aktif})">${d.aktif ? 'Matikan kunci' : 'Aktifkan kunci'}</button></div></div>`); }; }
+window.kunci17 = async a => { if (!confirm(a ? 'Aktifkan kunci versi? Aplikasi Android versi lama tidak bisa dipakai bekerja sampai diperbarui.' : 'Matikan kunci versi? Pakai hanya bila versi baru bermasalah di HP tim.')) return; try { await run(sb.rpc('atur_kunci_versi', {p_aktif:a})); toast(a ? 'Kunci versi aktif' : 'Kunci versi dimatikan'); go('sistem'); } catch (e) { toast(e.message, true); } };
+// ruang kendali: panel Tim menyebut siapa yang aplikasinya masih terkunci
+{ const f = isi12p.tim; isi12p.tim = D => { const B = belum17(); return f(D) + (isSH() && B.length ? `<h2 style="margin-top:18px">Belum memperbarui aplikasi <small>${B.length} orang</small></h2><div class="o-tm"><div>${B.map(x => `<small>${esc(userName(x.user_id))}, versi ${esc(x.versi)}</small>`).join('')}<button class="sm" style="margin-top:8px" onclick="ingat16(this)">Ingatkan</button></div></div>` : ''); }; }
+{ const f = window.buka12; window.buka12 = async (...a) => { if (a[0] === 'tim') await muat17(); return f(...a); }; }

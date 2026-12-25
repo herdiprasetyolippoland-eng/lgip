@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.6.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.7.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v1.7.0:** kunci versi Android (aplikasi lama hanya bisa mengunduh versi baru, dijaga juga di server lewat `jaga_versi`); estimasi titik dan luas opsional; data kerja diingatkan tetapi tidak wajib; status permintaan lintas divisi mengikuti Job Mulai; ikon baru; APK tanpa cadangan data ke luar HP, kebijakan konten (CSP), dan pustaka terkunci (`package-lock.json`). Berkas: `supabase/39_v170.sql`, `web/v170.js`, `field/www/v170.js`, `field/tools/ikon.cjs`, `field/tools/amankan_manifest.py`. Setiap rilis Android: perbarui `versi_android` (nomor dan tautan APK) lalu `versi` di `app_setting` setelah APK selesai dibangun.
 
 **Baru di v1.6.0:** kode klasifikasi LAC, TOP, MPL, ENG, PROJ, DBS; permintaan lintas divisi lewat satu tautan tanpa akun (`web/permintaan.html`), dirapikan Section Head menjadi Work Order; lama pekerjaan diisi Section Head dan tenggat dihitung darinya; titik kontrol pindah ke menu Database dengan ketelitian, foto, riwayat, lembar deskripsi dan unduhan KML; notifikasi ke aplikasi setiap versi baru. Berkas: `supabase/38_v160.sql`, `web/v160.js`, `field/www/v160.js`.
 
