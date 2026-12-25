@@ -1,5 +1,54 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Periksa di laptop|Check on laptop
+Konversi koordinat|Convert coordinates
+Konversi|Convert
+Benchmark|Benchmark
+Control point|Control point
+Check point|Check point
+Bergeser|Shifted
+Hilang|Missing
+Bergeser, rusak atau hilang|Shifted, damaged or missing
+Titik kontrol disimpan di laptop ini, belum di server.|Control points are stored on this laptop, not on the server yet.
+Titik kontrol disimpan di server dan langsung tampil di HP PIC.|Control points are stored on the server and shown on the PIC's phone.
+Catat izin IT|Record IT permission
+Cabut izin|Withdraw permission
+Buka CSV titik|Open points CSV
++ Titik|+ Point
+Unduh paket lapangan|Download field package
+Cek alat dan laporan kondisi|Equipment checks and condition reports
+Dalam toleransi|Within tolerance
+Di luar toleransi|Out of tolerance
+Data ukur (CSV, TXT, PNT) *|Survey data (CSV, TXT, PNT) *
+Batas area (KML, DXF, SHP, GeoJSON)|Area boundary (KML, DXF, SHP, GeoJSON)
+Sistem koordinat|Coordinate system
+Titik di luar batas|Points outside the boundary
+Simpan jumlah dan hasil|Save counts and result
+Konversikan|Convert
+BM, CP dan CK di peta|BM, CP and CK on the map
+Jarak grid dan lapangan|Grid and ground distance
+Faktor skala untuk stake out|Scale factor for stake out
+Belum ada titik kontrol|No control points yet
+Belum ada titik kontrol di sekitar blok ini.|No control points near this block.
+Buka berkas titik|Open points file
+Bagikan CSV|Share CSV
+Cari nama titik|Search point name
+Cek alat di titik ini|Check equipment at this point
+Cek alat|Check equipment
+Rute ke titik|Route to point
+Salin nilai|Copy values
+Laporkan kondisi titik|Report point condition
+Kondisi titik|Point condition
+Easting terbaca|Measured easting
+Northing terbaca|Measured northing
+Elevasi terbaca|Measured elevation
+Simpan hasil cek|Save check result
+Kirim laporan|Send report
+Lihat di peta|View on map
+Sebelum mengukur|Before measuring
+Faktor gabungan|Combined factor
+Faktor proyeksi|Projection factor
+Faktor tinggi|Elevation factor
 Sumber daya|Resources
 Rencana|Plan
 Tim & alat|Team & equipment

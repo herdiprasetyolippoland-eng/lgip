@@ -8,10 +8,7 @@ alter table ref_location add column if not exists titik_sumber text, add column 
 do $$ begin if not exists (select 1 from pg_constraint where conname = 'ref_location_titik_sumber') then alter table ref_location add constraint ref_location_titik_sumber check (titik_sumber in ('batas','peta','checkin','perkiraan')); end if; end $$;
 alter table ref_area add column if not exists lat float8, add column if not exists lon float8;
 
--- titik awal dari OpenStreetMap (© kontributor OpenStreetMap): perkiraan, untuk letak di peta, bukan koordinat ukur
-update ref_area a set lat = v.lat, lon = v.lon from (values ('LKCT',-6.2273,106.6069),('LKW',-6.2320,106.5980),('LKN',-6.1979,106.6364),('LVS',-6.2668,106.5809),('LCK',-6.3389,107.1519),('GMTD',-5.1696,119.3907)) v(code, lat, lon) where a.code = v.code and a.lat is null;
-update ref_location l set lat = v.lat, lon = v.lon, titik_sumber = 'perkiraan', titik_at = now() from (values ('CESSENCE',-6.22383,106.58533),('CPRIVE',-6.27078,106.58875),('METROPLS',-6.19790,106.63640),('TRIVIUM',-6.33137,107.12892),('HIVEMTR',-6.34582,107.16643),('HIVEMJP',-6.34325,107.15450),
-  ('PUNCAK',-6.70721,107.04743),('SICC',-6.55905,106.84808),('TJBURUNG',-6.03355,106.63496),('HVMANADO',1.50884,124.90952),('LABERSA',0.45647,101.48023),('TNS',-6.94932,110.37984)) v(code, lat, lon) where l.code = v.code and l.kind <> 'umum' and l.lat is null and l.titik_sumber is null;
+-- titik awal blok dan kawasan tidak disimpan di berkas ini. Isi lewat Portal, menu Rencana, tab Blok dan koordinat.
 
 -- ---------- siapa boleh mengisi lokasi blok ----------
 create or replace function boleh_blok(p uuid) returns boolean language sql stable security definer set search_path = public as $$

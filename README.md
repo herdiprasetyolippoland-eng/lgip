@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.2.1
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.5.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v1.5.0:** titik kontrol (BM, control point, check point) dengan nama dan nilainya di Portal, peta Command Center dan Tools Android; cek alat di titik kontrol sebelum mengukur; koordinat titik hanya masuk server setelah izin IT dicatat Section Head; pemeriksaan batas di laptop tanpa mengunggah; konversi UTM, TM-3 dan lintang bujur; faktor skala grid ke lapangan; penyaring data pribadi; unggah berkas besar yang bisa dilanjutkan; akses baca Head of Masterplanning. Perkiraan koordinat blok tidak lagi disimpan di repositori ini. Berkas: `supabase/37_v150.sql`, `web/v150.js`, `field/www/titik.js`, `field/www/v150.js`.
 
 **Baru di v1.4.0:** menu Portal bernomor menurut alur kerja; zona UTM dan kode SRGI2013 tiap blok dikenali dari titiknya; QA/QC Q16 menandai data di zona yang salah; cap foto dengan koordinat, kode QR berita acara dan stiker alat, pemberitahuan versi baru, laporan bulanan; paket QField untuk semua zona UTM Indonesia. Berkas: `supabase/36_v140.sql`, `web/v140.js`, `field/www/crs.js`, `field/www/v140.js`.
 
