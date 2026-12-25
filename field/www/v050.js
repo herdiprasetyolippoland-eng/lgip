@@ -15,7 +15,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const _ref50 = loadRef;
 loadRef = async function () {
   await _ref50();
-  if (navigator.onLine && F.me) { const [l, d, s, k, w] = await Promise.all([sb.from('ref_location').select('id,region_id,code,name,kind,status,area_code,sort,active,lat,lon').order('sort'), sb.from('ref_division').select('*').eq('active', true).order('sort').order('name'), sb.from('app_setting').select('*'),
+  if (navigator.onLine && F.me) { const [l, d, s, k, w] = await Promise.all([sb.from('ref_location').select('id,region_id,code,name,kind,status,area_code,sort,active,lat,lon,utm_epsg').order('sort'), sb.from('ref_division').select('*').eq('active', true).order('sort').order('name'), sb.from('app_setting').select('*'),
       sb.from('survey_code_dictionary').select('code,description,feature_class,geom_type,surface,attrs,example,sort').eq('active', true).order('sort'), sb.rpc('wo_can_create')]);
     if (l.data) await cacheSet('loc', F.loc = l.data); if (d.data) F.div = d.data; if (s.data) await cacheSet('setting', s.data); if (k.data?.length) await cacheSet('kode', k.data); F.canWO = w.data === true; }
   F.set = Object.fromEntries((await cacheGet('setting') || []).map(x => [x.key, x.value])); document.body.classList.toggle('usul', F.set.usulan_job === true);

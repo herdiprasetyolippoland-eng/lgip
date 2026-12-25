@@ -1,6 +1,6 @@
 // LGIP Field service worker — cache aplikasi agar bisa dibuka tanpa sinyal
-const CACHE = 'lgip-field-v1.3.2';
-const SHELL = ['./', './index.html', './v049.js', './v050.js', './laporan.js', './v060.js', './v070.js', './v080.js', './bersama.js', './bahasa.js', './kamus_en.js', './v081.js', './ba.js', './v090.js', './v091.js', './v100.js', './v110.js', './v130.js', './config.js', './vendor/supabase.js', './vendor/leaflet.js', './vendor/leaflet.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'lgip-field-v1.4.0';
+const SHELL = ['./', './index.html', './v049.js', './v050.js', './laporan.js', './v060.js', './v070.js', './v080.js', './bersama.js', './bahasa.js', './kamus_en.js', './v081.js', './ba.js', './v090.js', './v091.js', './v100.js', './v110.js', './v130.js', './crs.js', './v140.js', './vendor/qrcode.js', './vendor/jsqr.js', './config.js', './vendor/supabase.js', './vendor/leaflet.js', './vendor/leaflet.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

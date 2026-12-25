@@ -1,5 +1,41 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Sumber daya|Resources
+Rencana|Plan
+Tim & alat|Team & equipment
+Blok dan koordinat|Blocks and coordinates
+Papan job|Job board
+Laporan bulanan|Monthly report
+Job per langkah|Jobs by step
+Tidak ada Work Order terbuka|No open Work Orders
+Work Order terbuka|open Work Orders
+menunggu diterima|waiting to be accepted
+Tidak ada yang menunggu|Nothing waiting
+diukur atau dikirim|being measured or sent
+Tidak ada pengukuran|No measurements
+diperiksa atau diolah|being checked or processed
+Tidak ada yang diolah|Nothing in processing
+menunggu Section Head|waiting for the Section Head
+Tidak ada yang ditinjau|Nothing to review
+siap dipublikasikan|ready to publish
+Semua sudah terbit|All published
+Dikenali dari titik blok.|Detected from the block point.
+Pakai zona lain|Use another zone
+Cetak stiker QR|Print QR stickers
+Periksa kode|Check code
+Terdaftar di LGIP|Registered in LGIP
+Kode tidak terdaftar|Code not registered
+Cetak atau simpan PDF|Print or save as PDF
+Pindai kode QR|Scan QR code
+Stiker alat dan berita acara|Equipment stickers and field records
+Arahkan ke kode di stiker alat atau di berita acara.|Point at the code on the equipment sticker or field record.
+Kode tidak terbaca?|Code not readable?
+Foto kodenya|Photograph the code
+Pindai kode lain|Scan another code
+Sedang dipakai|In use
+Tidak boleh dipakai|Do not use
+Unduh versi baru|Download new version
+Buka Sinkron data|Open Sync data
 Data kerja|Work data
 Data kerja lengkap|Work data complete
 Data kerja lengkap.|Work data complete.

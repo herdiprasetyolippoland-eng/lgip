@@ -10,6 +10,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
+**Baru di v1.4.0:** menu Portal bernomor menurut alur kerja; zona UTM dan kode SRGI2013 tiap blok dikenali dari titiknya; QA/QC Q16 menandai data di zona yang salah; cap foto dengan koordinat, kode QR berita acara dan stiker alat, pemberitahuan versi baru, laporan bulanan; paket QField untuk semua zona UTM Indonesia. Berkas: `supabase/36_v140.sql`, `web/v140.js`, `field/www/crs.js`, `field/www/v140.js`.
+
 **Baru di v1.3.2:** Command Center dibuka dengan peta normal 2D; titik blok berwarna per tim (LKC, CKR, GMTD) yang bisa diketuk, kartu blok dengan kisi MGRS, daftar dan pencarian blok, radar di blok yang job-nya sudah dimulai, dan kabar job baru dimulai. Berkas: `web/v132.js`, `web/v120.js`.
 
 **Baru di v1.3.1:** dua tema Portal, Militer dan Putih, dengan latar relief kontur 3D (menu akun atau halaman masuk); Beranda Android Section Head dan Data Processing menampilkan job yang menunggu data kerja; aturan QA/QC Q14 dan Q15 dipastikan aktif di server. Berkas: `supabase/35_v131.sql`, `web/v130.js`, `field/www/v130.js`.

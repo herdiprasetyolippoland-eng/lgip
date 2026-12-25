@@ -735,9 +735,9 @@ window.jobForm = async (woId, catIn) => {
     if (isNewPick('b_p')) {
       const code = ($('#b_pc').value||'').trim().toUpperCase(), name = ($('#b_pn').value||'').trim(), rid = +$('#b_pr').value;
       if (!code || !name) return toast('Isi kode & nama proyek baru', true);
-      const epsg = {GMTD:32750}[F.regions.find(r=>r.id===rid)?.code] || 32748;
+      const epsg = F.loc?.find(l=>l.region_id===rid && l.name===$('#b_lk').value.trim())?.utm_epsg || {GMTD:32750}[F.regions.find(r=>r.id===rid)?.code] || 32748;
       pid = uuid();
-      const {error:pe} = await sb.from('projects').insert({id:pid, code, name, region_id:rid, status:'active', utm_epsg:epsg, crs_horizontal:`SRGI2013 / UTM ${epsg-32700}S`, start_date:today()});
+      const {error:pe} = await sb.from('projects').insert({id:pid, code, name, region_id:rid, status:'active', utm_epsg:epsg, crs_horizontal:CRS14.label(epsg), start_date:today()});
       if (pe) return toast(pe.message, true); F.projects = null; F.userList = null;
     }
     const {error} = await sb.from('assignments').insert({id:uuid(), project_id:pid, title:$('#b_t').value.trim(), object_name:$('#b_t').value.trim(), location_text:$('#b_lk').value.trim()||null, job_type:$('#b_k').value, sow_code:$('#b_sow').value||null, assigned_to:pic,
@@ -868,7 +868,7 @@ async function sync(){
             if(ex) continue;
             const fmt = f.fmt || fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
             const {error:e4} = await sb.from('survey_files').insert({peran:f.peran||'ukur', project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
-              storage_path:path, size_bytes:f.size, stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':null, column_order:qf?'QField GPKG':null,
+              storage_path:path, size_bytes:f.size, sha256:await sha14(f.blob), stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':null, column_order:qf?'QField GPKG':null,
               metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id, ...(f.meta||{})}});
             if(e4) throw e4;
           }
@@ -923,5 +923,7 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v100.js"></script>
 <script src="v110.js"></script>
 <script src="v130.js"></script>
+<script src="crs.js"></script>
+<script src="v140.js"></script>
 </body>
 </html>

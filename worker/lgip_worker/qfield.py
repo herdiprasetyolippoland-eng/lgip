@@ -31,7 +31,7 @@ from .core import Job, JobError
 
 PKG_NAME = "lgip_lapangan"
 TEMPLATE_DIR = os.path.join(os.path.dirname(__file__), "templates")
-SUPPORTED_EPSG = (32647, 32648, 32747, 32748, 32749, 32750)
+SUPPORTED_EPSG = (*range(32646, 32653), *range(32747, 32755))   # seluruh zona UTM Indonesia
 
 # nama layer → (tipe geometri, kolom)
 LAYERS = {
@@ -87,14 +87,28 @@ def write_gpkg(path: str, epsg: int, data: dict[str, list[dict]], tables: dict[s
 def project_qgs(epsg: int, extent: tuple[float, float, float, float], title: str) -> bytes:
     """Templat proyek per zona UTM; extent & judul diisi per paket."""
     fp = os.path.join(TEMPLATE_DIR, f"qfield_{epsg}.qgs")
-    if not os.path.exists(fp):
-        raise JobError(f"Templat QField untuk EPSG:{epsg} belum tersedia (didukung: {', '.join(map(str, SUPPORTED_EPSG))})")
-    x = open(fp, encoding="utf-8").read()
+    if os.path.exists(fp):
+        x = open(fp, encoding="utf-8").read()
+    elif epsg in SUPPORTED_EPSG:
+        x = _zona_lain(epsg)
+    else:
+        raise JobError(f"Zona EPSG:{epsg} di luar zona UTM Indonesia")
     xmin, ymin, xmax, ymax = extent
     for k, v in (("__XMIN__", xmin), ("__YMIN__", ymin), ("__XMAX__", xmax), ("__YMAX__", ymax)):
         x = x.replace(k, f"{v:.3f}")
     x = x.replace("__TITLE__", _xml(title))
     return x.encode("utf-8")
+
+
+def _zona_lain(epsg: int) -> str:
+    """Zona tanpa templat sendiri: templat 48S/48N dengan blok sistem koordinat diganti (hanya blok itu yang berbeda antar zona)."""
+    from pyproj import CRS
+    dasar, geser = (32748, 29550) if epsg > 32700 else (32648, 29516)   # geser: nomor internal QGIS
+    x, c = open(os.path.join(TEMPLATE_DIR, f"qfield_{dasar}.qgs"), encoding="utf-8").read(), CRS.from_epsg(epsg)
+    lama, baru = f"{dasar % 100}{'S' if dasar > 32700 else 'N'}", f"{epsg % 100}{'S' if epsg > 32700 else 'N'}"
+    x = re.sub(r"<wkt>PROJCRS\[\"WGS 84 / UTM zone " + lama + r".*?</wkt>", lambda _: "<wkt>" + c.to_wkt() + "</wkt>", x, flags=re.S)
+    x = x.replace(f"+zone={dasar % 100} ", f"+zone={epsg % 100} ").replace(f"<srsid>{dasar - geser}</srsid>", f"<srsid>{epsg - geser}</srsid>")
+    return x.replace(str(dasar), str(epsg)).replace(f"UTM zone {lama}", f"UTM zone {baru}")
 
 
 def _xml(s: str) -> str:

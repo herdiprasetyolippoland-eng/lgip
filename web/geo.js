@@ -3,7 +3,7 @@
 //   Hasil: [{name, layer, geom:{type:'Polygon', coordinates}, epsg|null}] — transformasi koordinat dilakukan PostGIS
 // =====================================================================
 const BACAGEO = (() => {
-  const EPSG = [[32748,'UTM 48S (Jawa Barat, Banten, Jakarta)'],[32749,'UTM 49S (Jateng, Jatim)'],[32750,'UTM 50S (Makassar)'],[32751,'UTM 51S'],[32747,'UTM 47S'],[32647,'UTM 47N'],[32648,'UTM 48N (Pekanbaru)'],[32651,'UTM 51N (Manado)'],[32754,'UTM 54S (Papua)'],[4326,'Lintang bujur (WGS84)'],
+  const EPSG = [[32748,'UTM 48S (Jawa Barat, Banten, Jakarta)'],[32749,'UTM 49S (Jateng, Jatim)'],[32750,'UTM 50S (Makassar)'],[32751,'UTM 51S'],[32747,'UTM 47S'],[32647,'UTM 47N'],[32648,'UTM 48N (Pekanbaru)'],[32651,'UTM 51N (Manado)'],[32652,'UTM 52N (Ternate)'],[32754,'UTM 54S (Papua)'],[4326,'Lintang bujur (WGS84)'],
     [23830,'TM-3 zona 46.2'],[23831,'TM-3 zona 47.1'],[23832,'TM-3 zona 47.2'],[23833,'TM-3 zona 48.1'],[23834,'TM-3 zona 48.2'],[23835,'TM-3 zona 49.1'],[23836,'TM-3 zona 49.2'],[23837,'TM-3 zona 50.1'],[23838,'TM-3 zona 50.2'],[23839,'TM-3 zona 51.1'],[23840,'TM-3 zona 51.2']];
   const close = r => { const a = r[0], b = r[r.length - 1]; return a[0] === b[0] && a[1] === b[1] ? r : [...r, a]; };
   const area = r => { let s = 0; for (let i = 0; i < r.length - 1; i++) s += r[i][0] * r[i + 1][1] - r[i + 1][0] * r[i][1]; return s / 2; };

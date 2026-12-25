@@ -413,7 +413,7 @@ window.projectForm = async (id) => {
     {n:'objective',l:'Tujuan',type:'textarea',v:p.objective,rows:2},{n:'scope',l:'Lingkup pekerjaan',type:'textarea',v:p.scope,rows:2},
     {type:'row',items:[{n:'crs_horizontal',l:'CRS horizontal',v:p.crs_horizontal,req:1},{n:'crs_vertical',l:'Datum tinggi',v:p.crs_vertical,req:1}]},
     {type:'row',items:[{n:'utm_epsg',l:'EPSG zona UTM (tampilan peta)',type:'select',v:p.utm_epsg,req:1,
-       opts:[[32747,'32747 — UTM 47S'],[32748,'32748 — UTM 48S (Jawa Barat/Banten)'],[32749,'32749 — UTM 49S (Jateng/Semarang)'],[32750,'32750 — UTM 50S (Makassar)'],[32647,'32647 — UTM 47N'],[32648,'32648 — UTM 48N (Pekanbaru)']]},
+       opts:CRS14.ZONA.map(u=>[u,`${CRS14.nama(u)} (EPSG ${CRS14.srgi(u)||u})`])},
        {n:'status',l:'Status',type:'select',v:p.status,req:1,opts:Object.keys({draft:1,active:1,on_hold:1,completed:1,cancelled:1}).map(s=>[s,STAT[s][0]])}]},
     {type:'row',items:[{n:'start_date',l:'Mulai',type:'date',v:p.start_date},{n:'due_date',l:'Tenggat',type:'date',v:p.due_date}]},
     {n:'leader_id',l:'Penanggung jawab',type:'select',v:p.leader_id,opts:S.profiles.filter(u=>u.active).map(u=>[u.id,u.full_name])},
@@ -969,5 +969,7 @@ window.addEventListener('DOMContentLoaded', () => boot());
 <script src="v120.js"></script>
 <script src="v130.js"></script>
 <script src="v132.js"></script>
+<script src="../field/crs.js"></script>
+<script src="v140.js"></script>
 </body>
 </html>
