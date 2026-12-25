@@ -51,8 +51,13 @@ Posisi saya|My position
 Posisi terakhir tim|Team's last positions
 Perkecil menu|Collapse menu
 Lebarkan menu|Expand menu
-Mode siang|Day mode
-Mode malam|Night mode
+Militer|Military
+Putih|White
+Tema tampilan|Display theme
+Lihat yang kurang|See what is missing
+PIC belum mulai mengukur.|The PIC has not started surveying.
+Unggah batas, gambar, titik rencana dan data existing di Portal, menu Job, tab Data kerja.|Upload boundaries, drawings, design points and existing data in the Portal, Job menu, Work data tab.
+Lengkapi di Portal, menu Job, tab Data kerja.|Complete it in the Portal, Job menu, Work data tab.
 Spesifikasi dan job sebelumnya|Specification and previous job
 Lanjutan dari job|Continues from job
 Interval kontur|Contour interval
@@ -1423,7 +1428,7 @@ Data dihapus|Data deleted
 `.trim().split('\n').map(l => l.split('|')));
 window.POLA_EN = [
   [/^Pilih alat \((\d+) bisa dipilih\)$/, 'Select instrument ($1 available)'], [/^Tidak bisa dipilih \((\d+)\)$/, 'Not available ($1)'], [/^Alat (\S+) sedang digunakan (.+?)(?: untuk job (\S+?))?\.?(?: Pilih alat lain\.)?$/, (m, a, b, c) => `Instrument ${a} is in use by ${b}${c ? ` for job ${c}` : ''}. Choose another.`], [/^Riwayat perubahan: (.+)$/, 'Change history: $1?'], [/^Edit (.+)$/, 'Edit $1?'],
-  [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^([\d.,]+) km dari blok$/, '$1 km from block'], [/^(\d+) job sedang berjalan$/, '$1 jobs in progress'], [/^(\d+) job menunggu dikerjakan$/, '$1 jobs waiting'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
+  [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^([\d.,]+) km dari blok$/, '$1 km from block'], [/^(\d+) job sedang berjalan$/, '$1 jobs in progress'], [/^(\d+) job menunggu dikerjakan$/, '$1 jobs waiting'], [/^(\d+) job yang Anda ikuti$/, '$1 jobs you are on'], [/^(\d+) job menunggu data kerja$/, '$1 jobs waiting for work data'], [/^(\d+) di antaranya sudah mulai diukur\.$/, '$1 of them already being surveyed.'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
   [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
   [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
   [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Job mulai, alat dipakai (.+)$/, 'Job started, instruments in use $1'], [/^Job mulai (.+)$/, 'Job started $1'], [/^Alat diganti (.+)$/, 'Instrument changed $1'], [/^Pengukuran selesai (.+)$/, 'Survey finished $1'], [/^Data mulai diolah (.+)$/, 'Processing started $1'], [/^Perbarui status: (.+)$/, 'Update status: $1'], [/^(\d+) kegiatan tercatat$/, '$1 activities recorded'], [/^(\d+) di lokasi$/, '$1 on site'], [/^(\d+) orang di lokasi$/, '$1 people on site'], [/^(\d+)% · selesai (.+)$/, '$1% · finish $2'], [/^Selesai (\d.+)$/, 'Finish $1'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];
