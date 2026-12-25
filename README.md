@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.8.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.9.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v1.9.0:** pratinjau terrain di Android, juga tanpa sinyal: denah dan 3D, elevasi, lereng, celah data, kontur, dan daftar tempat yang perlu diperiksa sebelum pulang; ekspor DXF berlayer MPD-SVY-STD-01 yang bisa dilampirkan ke kiriman. Mesinnya (`field/www/tin.js`) menghasilkan segitiga dan kontur yang sama dengan server. Pembaca DXF di server kini membaca berkas AutoCAD dan Civil 3D berakhiran baris Windows. Pustaka Delaunator 5.0.1 dan Constrainautor 4.1.0 (ISC) diunduh `field/tools/pustaka.py`. Berkas: `supabase/41_v190.sql`, `field/www/v190.js`.
 
 **Baru di v1.8.0:** data ukur diperiksa QA/QC di HP sebelum dikirim, juga tanpa sinyal, dengan aturan yang sama dengan server (`aturan_qa`, `field/www/qa.js`); data yang tidak lolos hanya bisa dikirim dengan alasan; Excel (XLSX, XLS) diterima dan disalin ke CSV; desimal koma dibaca utuh; aturan kalibrasi alat (Q12) kini terbaca pada versi olah; Kontrol mutu kiriman di Portal dan ruang kendali. SheetJS 0.20.3 diunduh `field/tools/pustaka.py` dengan pemeriksaan SHA-256. Berkas: `supabase/40_v180.sql`, `web/v180.js`, `field/www/v180.js`, `field/www/qa.js`. Command Center dan Tautan lintas divisi untuk Section Head di Android (`field/www/v181.js`); penjelasan singkat saat mouse didekatkan ke setiap tombol, menu, dan isian di Portal (`web/penjelasan.js`).
 

@@ -135,7 +135,10 @@ def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines
 
 def read_dxf(data: bytes) -> dict:
     """Baca DXF: titik 3D (POINT, TEXT tak dipakai), garis 3D sebagai breakline/fitur, 3DFACE sebagai TIN."""
-    doc = ezdxf.read(io.StringIO(data.decode("utf-8", errors="replace")))
+    if data[:22].startswith(b"AutoCAD Binary DXF"):
+        raise ValueError("DXF biner belum didukung. Simpan ulang sebagai DXF ASCII.")
+    # DXF dari AutoCAD dan Civil 3D memakai akhir baris Windows; tanpa penyeragaman isinya terbaca kosong
+    doc = ezdxf.read(io.StringIO(data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")))
     msp = doc.modelspace()
     pts, lines, faces = [], [], []
     for i, e in enumerate(msp.query("POINT")):

@@ -1,5 +1,38 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Terrain|Terrain
+Terrain dan DXF|Terrain and DXF
+Buka CSV, lihat kontur, ekspor DXF|Open a CSV, view contours, export DXF
+Lihat terrain|View terrain
+Denah|Plan
+Paskan|Fit
+Elevasi|Elevation
+Lereng|Slope
+Celah data|Data gaps
+Kontur|Contours
+Garis kode|Code lines
+Segitiga|Triangles
+Lereng rata-rata|Average slope
+Titik di surface|Points in surface
+Titik hanya digambar|Points only drawn
+Breakline|Breaklines
+Periksa sebelum pulang|Check before leaving
+Interval kontur|Contour interval
+Ekspor DXF|Export DXF
+Untuk Civil 3D dan AutoCAD. Layer mengikuti MPD-SVY-STD-01.|For Civil 3D and AutoCAD. Layers follow MPD-SVY-STD-01.
+Titik, nomor, elevasi dan kode|Points, numbers, elevations and codes
+Garis dan poligon menurut kode|Lines and polygons by code
+Simpan atau bagikan DXF|Save or share DXF
+Lampirkan ke kiriman, bagian Gambar|Attach to submission, Drawings section
+DXF memuat koordinat lahan. Bagikan hanya lewat saluran kantor.|The DXF contains land coordinates. Share it only through company channels.
+Ini pratinjau untuk memeriksa kelengkapan di lapangan. Surface dan volume resmi dibuat Data Processing setelah data lolos QA/QC.|This preview is for checking completeness in the field. Data Processing makes the official surface and volumes after the data passes QA/QC.
+Ketuk peta untuk membaca elevasi. Cubit untuk memperbesar.|Tap the map to read elevation. Pinch to zoom.
+Tidak ada tinggi yang menonjol dan tidak ada celah besar.|No outlying heights and no large gaps.
+Cukup rapat|Dense enough
+Di luar surface.|Outside the surface.
+Terrain belum bisa ditampilkan|Terrain cannot be shown yet
+DXF siap|DXF ready
+DXF masuk ke bagian Gambar|DXF added to Drawings
 Tautan lintas divisi|Cross-division link
 Peta job aktif, kesiapan tim, dan peringatan|Active job map, team readiness, and alerts
 Peta job aktif, tim, dan peringatan|Active job map, team, and alerts
