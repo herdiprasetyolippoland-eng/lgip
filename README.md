@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.5.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.6.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v1.6.0:** kode klasifikasi LAC, TOP, MPL, ENG, PROJ, DBS; permintaan lintas divisi lewat satu tautan tanpa akun (`web/permintaan.html`), dirapikan Section Head menjadi Work Order; lama pekerjaan diisi Section Head dan tenggat dihitung darinya; titik kontrol pindah ke menu Database dengan ketelitian, foto, riwayat, lembar deskripsi dan unduhan KML; notifikasi ke aplikasi setiap versi baru. Berkas: `supabase/38_v160.sql`, `web/v160.js`, `field/www/v160.js`.
 
 **Baru di v1.5.0:** titik kontrol (BM, control point, check point) dengan nama dan nilainya di Portal, peta Command Center dan Tools Android; cek alat di titik kontrol sebelum mengukur; koordinat titik hanya masuk server setelah izin IT dicatat Section Head; pemeriksaan batas di laptop tanpa mengunggah; konversi UTM, TM-3 dan lintang bujur; faktor skala grid ke lapangan; penyaring data pribadi; unggah berkas besar yang bisa dilanjutkan; akses baca Head of Masterplanning. Perkiraan koordinat blok tidak lagi disimpan di repositori ini. Berkas: `supabase/37_v150.sql`, `web/v150.js`, `field/www/titik.js`, `field/www/v150.js`.
 
@@ -22,7 +24,7 @@ Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS
 
 **v1.2.1:** pilihan baru Klasifikasi, Type dan Object hanya dibuat Section Head; kawasan baru bisa dibuat dari Tim, Wilayah kerja dan dari formulir blok. Berkas: `supabase/33_v121.sql`.
 
-**Baru di v1.2.0:** job dibentuk dari **Klasifikasi** (6), **Type** (Survey Measurement, Stakeout Measurement) dan **Object** (8), masing-masing bisa ditambah lewat **Muat baru**; aturan olah dan QA/QC dipilih otomatis dari Object dan Type; kode job `WILAYAH-BLOK-KLASIFIKASI-TYPE-OBJECT-TTBBHH-urut`, mis. `LKC-CRESTWD-CON-SO-BWP-261225-01`; Job Studio adalah lanjutan otomatis job lapangan; berkas hasil olah bernama `1.0_`, `1.1_`, `1.2_` + kode job + versi; Repository disusun Wilayah / Kawasan / Blok / Klasifikasi / Tahun / Kode job; Command Center menjadi peta 3D layar penuh (MapLibre GL, OpenFreeMap, citra Esri) dengan lambang job berdenyut menurut status. Berkas: `supabase/32_v120.sql`, `web/v120.js`, `field/www/bersama.js`.
+**Baru di v1.2.0:** job dibentuk dari **Klasifikasi** (6), **Type** (Survey Measurement, Stakeout Measurement) dan **Object** (8), masing-masing bisa ditambah lewat **Muat baru**; aturan olah dan QA/QC dipilih otomatis dari Object dan Type; kode job `WILAYAH-BLOK-KLASIFIKASI-TYPE-OBJECT-TTBBHH-urut`, mis. `LKC-CRESTWD-PROJ-SO-BWP-261225-01`; Job Studio adalah lanjutan otomatis job lapangan; berkas hasil olah bernama `1.0_`, `1.1_`, `1.2_` + kode job + versi; Repository disusun Wilayah / Kawasan / Blok / Klasifikasi / Tahun / Kode job; Command Center menjadi peta 3D layar penuh (MapLibre GL, OpenFreeMap, citra Esri) dengan lambang job berdenyut menurut status. Berkas: `supabase/32_v120.sql`, `web/v120.js`, `field/www/bersama.js`.
 
 **Baru di v1.1.0:** status instrumen Tersedia, Digunakan, Rusak, Dalam perbaikan, Proses kalibrasi; alat yang dipilih PIC untuk satu job **terkunci** dan tidak bisa dipilih PIC lain sampai dikembalikan, diganti, atau job ditutup (diperiksa database, termasuk kiriman tanpa sinyal); keadaan alat dicatat saat Ganti alat dan Job Selesai; halaman **Database, Edit data** untuk Section Head: 20 bagian data induk diubah tanpa membuka Supabase, dengan riwayat perubahan. Jalankan `supabase/31_v110.sql` setelah 30. Berkas: `field/www/v110.js`, `web/v110.js`.
 

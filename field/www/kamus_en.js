@@ -1,5 +1,30 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Permintaan dari divisi lain|Requests from other divisions
+Salin tautan|Copy link
+Atur tautan|Link settings
+Rapikan|Tidy up
+Jadikan Work Order|Turn into Work Order
+Minta keterangan|Ask for details
+Tidak diterima|Not accepted
+Menunggu keterangan|Waiting for details
+Menjadi Work Order|Turned into Work Order
+Lama pekerjaan (hari) *|Duration (days) *
+Perkiraan lama pekerjaan (hari) *|Estimated duration (days) *
+Hari yang dihitung|Days counted
+Dihitung|Counted
+Senin sampai Jumat|Monday to Friday
+Setiap hari|Every day
+Setiap hari, termasuk akhir pekan|Every day, including weekends
+Permintaan|Request
+Catatan untuk peminta|Note to requester
+Blok di wilayah kerja|Block in work area
+Unduh bentuk lain|Download other formats
+Cetak deskripsi|Print description
+Orde atau kelas|Order or class
+Ketelitian|Accuracy
+Dipasang oleh|Installed by
+Ingatkan yang belum memperbarui|Remind those not updated
 Periksa di laptop|Check on laptop
 Konversi koordinat|Convert coordinates
 Konversi|Convert

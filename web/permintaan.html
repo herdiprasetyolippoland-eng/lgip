@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id" translate="no" class="notranslate">
+<head>
+<meta charset="utf-8"><meta name="google" content="notranslate"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permintaan Pekerjaan Survey</title>
+<script src="../config.js"></script>
+<link rel="icon" href="../field/icon-192.png">
+<style>
+:root{--ink:#17211A;--ink2:#4B594E;--line:#C9D2C8;--bg:#E9EDE6;--hijau:#1D4D37;--kuning:#E9B23C;--merah:#A31F2C}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--hijau);color:#fff;padding:22px 20px 58px} header div{max-width:680px;margin:auto} header h1{margin:0;font-size:27px;line-height:1.2;text-wrap:balance} header p{margin:6px 0 0;color:#D8E4DB;max-width:56ch}
+main{max-width:720px;margin:-36px auto 40px;padding:0 20px} section{background:#fff;padding:22px 24px;border-radius:6px;margin-bottom:16px} h2{margin:0 0 4px;font-size:20px}
+label{display:block;font-weight:600;margin:16px 0 5px} label small{font-weight:400;color:var(--ink2)} input,select,textarea{width:100%;font:inherit;color:inherit;padding:10px 12px;border:1px solid #8D9B90;border-radius:5px;background:#fff;min-height:46px} textarea{min-height:120px;resize:vertical} :focus-visible{outline:3px solid var(--kuning);outline-offset:1px}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:0 18px} button{font:inherit;font-weight:600;min-height:48px;padding:0 22px;border:0;border-radius:5px;background:var(--hijau);color:#fff;cursor:pointer} button:disabled{opacity:.55} button.g{background:none;color:var(--hijau);border:1px solid var(--hijau)}
+.ket{color:var(--ink2);font-size:14.5px;margin:4px 0 0} .er{color:var(--merah);font-weight:600;margin:14px 0 0} .st{display:inline-block;padding:3px 10px;border-radius:4px;background:#E4EBE5;font-weight:600;font-size:14.5px} .rw{padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere} .rw b{display:block} .hp{position:absolute;left:-9999px} [hidden]{display:none!important}
+@media(max-width:560px){.dua{grid-template-columns:1fr} section{padding:18px 16px} main{padding:0 12px} button{width:100%}}
+</style>
+</head>
+<body>
+<header><div><h1>Permintaan Pekerjaan Survey</h1><p>Untuk divisi LippoLand yang membutuhkan pengukuran, stake out, peta atau data survey. Tidak perlu akun.</p></div></header>
+<main>
+<section id="tutup" hidden><h2 id="tj">Tautan ini tidak berlaku</h2><p class="ket" id="tk">Tautannya sudah diganti atau tidak lengkap. Minta tautan terbaru kepada Section Head Land Surveyor.</p></section>
+<section id="jadi" hidden role="status"><h2>Permintaan terkirim</h2><p>Nomor permintaan Anda <b id="no"></b>. Section Head Land Surveyor akan memeriksanya. Statusnya tampil di bawah, di peramban ini.</p><button type="button" class="g" id="lagi">Buat permintaan lain</button></section>
+<section id="isi" hidden><form id="f">
+ <div class="dua"><div><label for="divisi">Divisi</label><select id="divisi" name="divisi" required></select></div><div id="dl" hidden><label for="divisi2">Nama divisi</label><input id="divisi2" maxlength="60"></div></div>
+ <div class="dua"><div><label for="nama">Nama Anda</label><input id="nama" name="nama" required maxlength="80" autocomplete="name"></div><div><label for="kontak">Email kantor</label><input id="kontak" name="kontak" type="email" required maxlength="100" autocomplete="email"></div></div>
+ <label for="judul">Pekerjaan yang diminta</label><input id="judul" name="judul" required minlength="5" maxlength="140" placeholder="Misalnya: ukur ulang batas lahan sisi timur">
+ <label for="lokasi">Lokasi</label><input id="lokasi" name="lokasi" required maxlength="200" placeholder="Kawasan, blok, atau patokan terdekat">
+ <label for="uraian">Uraian</label><textarea id="uraian" name="uraian" required maxlength="2000" aria-describedby="ku"></textarea><p class="ket" id="ku">Tulis tujuan, perkiraan luas, dan hasil yang dibutuhkan. Jangan menulis nomor KTP, nama pemilik lahan, atau nomor sertifikat.</p>
+ <div class="dua"><div><label for="butuh_tgl">Dibutuhkan tanggal <small>(boleh kosong)</small></label><input id="butuh_tgl" name="butuh_tgl" type="date"></div><div><label for="tautan">Tautan berkas <small>(boleh kosong)</small></label><input id="tautan" name="tautan" type="url" maxlength="490" placeholder="https:// OneDrive atau SharePoint"></div></div>
+ <div class="hp" aria-hidden="true"><label for="situs">Situs</label><input id="situs" name="situs" tabindex="-1" autocomplete="off"></div>
+ <p class="er" id="er" role="alert" hidden></p><p style="margin:20px 0 0"><button id="kirim">Kirim permintaan</button></p></form></section>
+<section id="daftar" hidden><h2>Permintaan Anda</h2><p class="ket">Tersimpan di peramban ini saja.</p><div id="rw" style="margin-top:12px"></div></section>
+</main>
+<script>
+const $ = i => document.getElementById(i), C = window.LGIP_CONFIG, K = new URLSearchParams(location.hash.slice(1)).get('k') || '', E = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const rpc = async (f, a) => { let r; try { r = await fetch(`${C.SUPABASE_URL}/rest/v1/rpc/${f}`, {method:'POST', headers:{apikey:C.SUPABASE_ANON_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(a)}); } catch (e) { throw new Error('Tidak ada sambungan internet. Isian Anda masih ada, coba kirim lagi.'); } const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.message || 'Permintaan belum terkirim. Coba lagi.'); return j; };
+let R = []; try { R = JSON.parse(localStorage.getItem('lgip.permintaan') || '[]'); } catch (e) { R = []; } const simpan = () => { try { localStorage.setItem('lgip.permintaan', JSON.stringify(R.slice(0, 30))); } catch (e) { /* peramban menolak penyimpanan */ } };
+const ST = {baru:'Menunggu diperiksa', perlu_info:'Perlu keterangan', jadi_wo:'Diterima, menunggu dijadwalkan', dikerjakan:'Sedang dikerjakan', selesai:'Selesai', ditolak:'Tidak diterima'}, tg = d => new Date(d).toLocaleDateString('id-ID', {day:'numeric', month:'long', year:'numeric'});
+const daftar = async () => { if (!R.length) return; $('daftar').hidden = false; const X = await Promise.all(R.map(r => rpc('cek_permintaan', {p_nomor:r.n, p_lacak:r.l}).catch(() => null))); $('rw').innerHTML = R.map((r, i) => { const x = X[i]; return `<div class="rw"><b>${E(x?.judul || r.j)}</b><span class="ket">${E(r.n)}</span><div style="margin-top:6px"><span class="st">${x ? x.ada ? ST[x.status] || E(x.status) : 'Tidak ditemukan' : 'Status belum bisa dibaca'}</span>${x?.status === 'dikerjakan' && x.progres != null ? ` ${Math.round(x.progres)}%` : ''}</div>${x?.wo ? `<div class="ket">Work Order ${E(x.wo)}${x.tenggat ? `, target ${tg(x.tenggat)}` : ''}</div>` : ''}${x?.catatan ? `<div style="margin-top:6px">Catatan: ${E(x.catatan)}</div>` : ''}</div>`; }).join(''); };
+const galat = t => { $('er').textContent = t; $('er').hidden = !t; };
+$('divisi').onchange = () => { const l = $('divisi').value === '__lain'; $('dl').hidden = !l; $('divisi2').required = l; };
+$('lagi').onclick = () => { $('jadi').hidden = true; $('isi').hidden = false; for (const k of ['judul','lokasi','uraian','butuh_tgl','tautan']) $(k).value = ''; $('judul').focus(); };
+$('f').onsubmit = async e => { e.preventDefault(); galat(''); const d = Object.fromEntries(new FormData(e.target)); if (d.divisi === '__lain') d.divisi = $('divisi2').value.trim(); if (/(^|\D)\d{16}(\D|$)/.test(d.judul + ' ' + d.uraian + ' ' + d.lokasi)) return galat('Hapus nomor KTP dari isian.'); const b = $('kirim'); b.disabled = true; b.textContent = 'Mengirim…';
+  try { const h = await rpc('kirim_permintaan', {p_kunci:K, p:d}); R.unshift({n:h.nomor, l:h.lacak, j:d.judul}); simpan(); $('no').textContent = h.nomor; $('isi').hidden = true; $('jadi').hidden = false; scrollTo({top:0}); daftar(); } catch (x) { galat(x.message); } finally { b.disabled = false; b.textContent = 'Kirim permintaan'; } };
+(async () => { try { const r = await rpc('permintaan_buka', {p_kunci:K}); if (r.ok) { $('divisi').innerHTML = '<option value="">Pilih divisi</option>' + r.divisi.map(d => `<option>${E(d)}</option>`).join('') + '<option value="__lain">Divisi lain</option>'; $('isi').hidden = false; } else $('tutup').hidden = false; } catch (e) { $('tj').textContent = 'Formulir belum bisa dibuka'; $('tk').textContent = e.message; $('tutup').hidden = false; } daftar(); })();
+</script>
+</body>
+</html>
