@@ -6,8 +6,16 @@
 import argparse
 import time
 
-from .core import Config, run_one
+import psycopg
+
+from .core import Config, connect, run_one
 from .jobs import HANDLERS
+
+
+def hidup(cfg):
+    """Tanda bahwa mesin olah masih berjalan; dibaca halaman Kesehatan sistem di Portal."""
+    with connect(cfg) as c:
+        c.execute("insert into app_setting (key, value) values ('worker_terakhir', to_jsonb(now()::text)) on conflict (key) do update set value = excluded.value, updated_at = now()")
 
 
 def main():
@@ -20,11 +28,21 @@ def main():
     t0 = time.time()
     if a.job:
         run_one(cfg, HANDLERS, a.job)
+    if a.loop:                                            # server kantor: tidak berhenti, dan menunggu bila database sedang dimatikan
+        tanda = 0
+        while True:
+            try:
+                if time.time() - tanda > 300:
+                    hidup(cfg)
+                    tanda = time.time()
+                if run_one(cfg, HANDLERS):
+                    continue
+            except psycopg.OperationalError as e:
+                print(f"Database belum terjangkau: {type(e).__name__}", flush=True)
+            time.sleep(20)
     while (time.time() - t0) / 60 < a.max_minutes:
         if not run_one(cfg, HANDLERS):
-            if not a.loop:
-                break
-            time.sleep(20)
+            break
     print("Worker selesai.")
 
 

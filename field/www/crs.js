@@ -23,7 +23,7 @@ const CRS14 = (() => {
 })();
 
 // ---------- kode QR ----------
-const DASAR14 = 'https://herdiprasetyolippoland-eng.github.io/lgip/field/', tautan14 = (j, k) => `${DASAR14}#${j}=${encodeURIComponent(k)}`;
+const DASAR14 = window.LGIP_CONFIG.PORTAL_URL + 'field/', tautan14 = (j, k) => `${DASAR14}#${j}=${encodeURIComponent(k)}`;
 const muat14 = (src, ada) => ada() ? Promise.resolve() : new Promise((y, t) => { const s = document.createElement('script'); s.src = src; s.onload = y; s.onerror = () => t(new Error('Komponen kode QR belum termuat. Coba lagi saat ada internet.')); document.head.append(s); });
 const VD14 = location.pathname.includes('/web') ? '../field/vendor/' : 'vendor/', mat14 = async t => { await muat14(VD14 + 'qrcode.js', () => window.qrcode); const q = window.qrcode(0, 'M'); q.addData(t); q.make(); const n = q.getModuleCount(); return {n, gelap:(r, c) => q.isDark(r, c)}; };
 const svg14 = async (t, s = 120) => { const m = await mat14(t), d = []; for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.gelap(r, c)) d.push(`M${c + 4} ${r + 4}h1v1h-1z`); return `<svg viewBox="0 0 ${m.n + 8} ${m.n + 8}" width="${s}" height="${s}" shape-rendering="crispEdges" role="img" aria-label="Kode QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d.join('')}" fill="#000"/></svg>`; };

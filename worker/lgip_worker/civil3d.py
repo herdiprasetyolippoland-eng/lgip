@@ -7,6 +7,8 @@ sebagai TIN surface apa adanya (tanpa triangulasi ulang).
 from __future__ import annotations
 
 import io
+import math
+import re
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
@@ -105,20 +107,50 @@ def read_landxml(data: bytes) -> dict:
     return out
 
 
-def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines=None, text_height: float = 0.5) -> bytes:
-    """DXF R2013 berlapis standar AIA:
-    V-TOPO-PNTS (POINT 3D + label), V-TOPO-MAJR/MINR (kontur LWPOLYLINE ber-elevasi),
-    V-TOPO-BNDY (batas), V-TOPO-TIN (3DFACE), V-TOPO-BRKL (breakline 3D)."""
+# Layer dan warna yang sama dengan DXF dari aplikasi Android (field/www/tin.js), supaya gambar PIC dan gambar server bisa ditumpuk langsung
+DXF_WARNA = [("V-CTRL", 2), ("V-CAD", 4), ("V-ROAD", 30), ("V-DRN", 5), ("V-HYD", 5), ("V-BLDG", 1), ("V-STRC", 40), ("V-UTIL", 6),
+             ("V-VEG", 3), ("V-LC", 3), ("V-CONS", 140)]
+DXF_DASAR = {"V-TOPO-PNTS": 7, "V-TOPO-PNTS-TXT": 8, "V-TOPO-MAJR": 1, "V-TOPO-MINR": 9, "V-TOPO-MAJR-TXT": 1, "V-TOPO-BNDY": 2,
+             "V-TOPO-TIN": 252, "V-TOPO-BRKL": 6}
+
+
+def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines=None, lines=None, layers=None, text_height: float = 0.5) -> bytes:
+    """DXF R2013 berlapis. points = [(no, e, n, z, kode[, deskripsi])], lines = [(kode, [(e, n, z)...])] garis dan poligon menurut kode,
+    layers = {kode dasar: layer CAD} dari kamus MPD-SVY-STD-01. Titik tanpa kode baku masuk V-TOPO-PNTS.
+    V-TOPO-MAJR/MINR (kontur ber-elevasi), V-TOPO-MAJR-TXT (angka kontur indeks), V-TOPO-BNDY (batas), V-TOPO-TIN (3DFACE), V-TOPO-BRKL (breakline 3D)."""
     doc = ezdxf.new("R2013", setup=True)
     msp = doc.modelspace()
-    for name, color in [("V-TOPO-PNTS", 7), ("V-TOPO-PNTS-TXT", 8), ("V-TOPO-MAJR", 1), ("V-TOPO-MINR", 9),
-                        ("V-TOPO-BNDY", 2), ("V-TOPO-TIN", 252), ("V-TOPO-BRKL", 6)]:
+    for name, color in DXF_DASAR.items():
         doc.layers.add(name, color=color)
-    for no, e, n, z, d in points or []:
-        msp.add_point((e, n, z), dxfattribs={"layer": "V-TOPO-PNTS"})
-        msp.add_text(f"{no} {z:.3f}", height=text_height, dxfattribs={"layer": "V-TOPO-PNTS-TXT"}).set_placement((e + 0.3, n + 0.3))
+    layers = layers or {}
+
+    def layer_of(code, default):
+        la = layers.get(re.sub(r"^ab-", "", str(code or "").strip().lower()))
+        if not la:
+            return default
+        if la not in doc.layers:
+            doc.layers.add(la, color=next((c for p, c in DXF_WARNA if la.startswith(p)), 7))
+        return la
+
+    d = 0.6 * text_height
+    for p in points or []:
+        no, e, n, z, code = p[:5]
+        desc = p[5] if len(p) > 5 and p[5] else code or ""
+        msp.add_point((e, n, z or 0), dxfattribs={"layer": layer_of(code, "V-TOPO-PNTS")})
+        msp.add_text(f"{no} {'-' if z is None else format(z, '.3f')} {desc}".strip(), height=text_height,
+                     dxfattribs={"layer": "V-TOPO-PNTS-TXT"}).set_placement((e + d, n + d, z or 0))
+    for code, ln in lines or []:
+        closed = len(ln) > 3 and tuple(ln[0]) == tuple(ln[-1])
+        msp.add_polyline3d([tuple(map(float, q)) for q in (ln[:-1] if closed else ln)], close=closed,
+                           dxfattribs={"layer": layer_of(code, "V-TOPO-BRKL")})
     for z, major, line in contours or []:
         msp.add_lwpolyline([(x, y) for x, y in line], dxfattribs={"layer": "V-TOPO-MAJR" if major else "V-TOPO-MINR", "elevation": float(z)})
+        if major and len(line) > 3:
+            i = len(line) // 2
+            (x0, y0), (x1, y1) = line[i - 1][:2], line[i][:2]
+            r = math.degrees(math.atan2(y1 - y0, x1 - x0))
+            r = r - 180 if r > 90 else r + 180 if r < -90 else r
+            msp.add_text(f"{float(z):g}", height=text_height * 1.2, rotation=r, dxfattribs={"layer": "V-TOPO-MAJR-TXT"}).set_placement((x0, y0, float(z)))
     if boundary is not None:
         msp.add_lwpolyline([(x, y) for x, y in boundary[:, :2]], close=True, dxfattribs={"layer": "V-TOPO-BNDY"})
     if tin is not None:

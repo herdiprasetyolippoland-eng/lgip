@@ -3,7 +3,8 @@
 // Password awal dibuat acak, dikembalikan SEKALI, tidak dicatat; pemilik akun wajib menggantinya saat masuk.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const ORIGINS = ["https://herdiprasetyolippoland-eng.github.io"];
+// alamat Portal yang boleh memanggil. Di server lain cukup isi secret LGIP_ORIGINS, dipisah koma
+const ORIGINS = (Deno.env.get("LGIP_ORIGINS") ?? "https://herdiprasetyolippoland-eng.github.io").split(",").map((x) => x.trim()).filter(Boolean);
 const ROLES = ["surveyor", "asisten_surveyor", "data_processor", "team_leader", "head_geodetic", "executive", "admin"];
 const REGIONAL = ["surveyor", "asisten_surveyor", "data_processor"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

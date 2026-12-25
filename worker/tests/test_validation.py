@@ -45,7 +45,7 @@ def check(name, ok, detail=""):
 
 
 def db():
-    return psycopg.connect(CFG.db_url, autocommit=True, row_factory=dict_row)
+    return psycopg.connect(CFG.db_url, autocommit=True, row_factory=dict_row, options='-c lgip.bypass_guard=on')
 
 
 def as_user(c, uid):
@@ -104,7 +104,7 @@ def plane_points(spike=False):
             if spike and i == 20 and j == 20:
                 z += 3.0
             rows.append((f"P{k}", n, e, z, "PT"))
-    rows[0] = (rows[0][0], rows[0][1], rows[0][2], rows[0][3], "BM")
+    rows[45] = (*rows[45][:4], "BM")   # BM tidak masuk surface (MPD-SVY-STD-01), jadi ditaruh di dalam, bukan di sudut
     return rows
 
 
@@ -207,7 +207,7 @@ def main():
         c.execute("select bucket, storage_path from survey_files where id=%s", (r["result"]["file_id"],))
         fr = c.fetchone()
         z = zipfile.ZipFile(os.path.join(CFG.local_dir, fr["bucket"], fr["storage_path"]))
-        check("Paket Civil 3D berisi CSV, LandXML, DXF, BACA_SAYA", {"titik_PNEZD.csv", "kontur_batas.dxf", "BACA_SAYA.txt"} <= set(z.namelist()),
+        check("Paket Civil 3D berisi CSV, LandXML, DXF, BACA_SAYA", {"titik_PNEZD.csv", "gambar_situasi.dxf", "BACA_SAYA.txt"} <= set(z.namelist()),
               ", ".join(z.namelist()))
         c.execute("select civil3d_status from deliverables where id=%s", (r["result"]["deliverable_id"],))
         check("Deliverable otomatis berstatus 'sent_to_civil3d'", c.fetchone()["civil3d_status"] == "sent_to_civil3d")

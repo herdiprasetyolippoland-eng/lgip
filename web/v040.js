@@ -714,7 +714,7 @@ window.qfUpload = () => {
 // ---------- AKUN (fungsi server lgip-akun) ----------
 async function akunFn(body){
   const {data, error} = await sb.functions.invoke('lgip-akun', {body});
-  if (error) { let m = 'Fungsi akun tidak dapat dihubungi. Pastikan Portal dibuka dari https://herdiprasetyolippoland-eng.github.io/lgip/web/ lalu coba lagi.'; try { m = (await error.context.json()).error || m; } catch(e) {} throw new Error(m); }
+  if (error) { let m = `Fungsi akun tidak dapat dihubungi. Pastikan Portal dibuka dari ${window.LGIP_CONFIG.PORTAL_URL}web/ lalu coba lagi.`; try { m = (await error.context.json()).error || m; } catch(e) {} throw new Error(m); }
   return data;
 }
 function showCred(r, title){

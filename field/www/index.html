@@ -10,7 +10,7 @@
 <link rel="icon" href="icon.svg">
 <script src="config.js"></script>
 <script>/* kebijakan konten: aplikasi hanya boleh memuat dan mengirim ke alamat berikut */
-{ const u = window.LGIP_CONFIG.SUPABASE_URL; document.write(`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: ${u} https://tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob:; connect-src 'self' data: blob: ${u} ${u.replace(/^http/, 'ws')} https://herdiprasetyolippoland-eng.github.io https://api.github.com; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">`); }</script>
+{ const G = window.LGIP_CONFIG, u = G.SUPABASE_URL, lain = [...new Set([G.PORTAL_URL, G.APK_API].filter(Boolean).map(x => new URL(x).origin))].join(' '); document.write(`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: ${u} https://tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob:; connect-src 'self' data: blob: ${u} ${u.replace(/^http/, 'ws')} ${lain}; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">`); }</script>
 <script>try{if(localStorage.getItem('lgip.bahasa')==='en')document.write('<script src="kamus_en.js"><\/script>')}catch(e){}</script>
 <script src="bahasa.js"></script>
 <script src="vendor/supabase.js"></script>
@@ -937,5 +937,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v180.js"></script>
 <script src="v181.js"></script>
 <script src="v190.js"></script>
+<script src="v200.js"></script>
 </body>
 </html>

@@ -1,5 +1,49 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Penampang|Cross section
+Penampang A ke B|Cross section A to B
+Ketuk titik awal (A) di denah.|Tap the start point (A) on the plan.
+Ketuk titik akhir (B).|Tap the end point (B).
+Titik B terlalu dekat dengan A. Ketuk lebih jauh.|Point B is too close to A. Tap further away.
+Garis ini tidak melewati surface. Ketuk dua titik lain.|This line does not cross the surface. Tap two other points.
+Geser jari di atas grafik untuk membaca elevasi.|Slide a finger over the chart to read the elevation.
+Panjang datar|Horizontal length
+Beda tinggi A ke B|Height difference A to B
+Ujung di luar surface|End is outside the surface
+Lereng tercuram|Steepest slope
+Elevasi terendah|Lowest elevation
+Elevasi tertinggi|Highest elevation
+Balik arah|Reverse
+Bagikan gambar|Share image
+Garis baru|New line
+Di luar sebaran titik|Outside the points
+Catatan ekspor|Export log
+Catatan ekspor koordinat|Coordinate export log
+Dibagikan dari HP|Shared from phone
+Dilampirkan ke kiriman|Attached to submission
+Diunduh dari Portal|Downloaded from Portal
+Terrain di HP|Terrain on phone
+Kelengkapan terrain dari HP|Terrain completeness from phone
+Kerapatan titik (m)|Point spacing (m)
+Kerapatan|Spacing
+Sesuai jadwal|On schedule
+Perlu perhatian|Needs attention
+Perlu tindakan|Needs action
+Tanpa Work Order|No Work Order
+Titik terukur|Points measured
+Luas terukur|Area measured
+Surface di HP|Surface on phone
+QA/QC di HP|QA/QC on phone
+QA/QC server|Server QA/QC
+Berkas data|Data files
+Data masuk|Data received
+Waktu|Time
+Perkiraan|Estimate
+progres|progress
+dari PIC|from PIC
+dari laju progres|from progress rate
+mengikuti tenggat|follows the due date
+Job ini tidak berasal dari Work Order.|This job did not come from a Work Order.
 Terrain|Terrain
 Terrain dan DXF|Terrain and DXF
 Buka CSV, lihat kontur, ekspor DXF|Open a CSV, view contours, export DXF

@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v1.9.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.0.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v2.0.0 (versi uji coba 4 Januari 2027):** kartu informasi job di Command Center saat mouse didekatkan ke titiknya: Work Order, status, progres, jadwal, data ukur, dan analisa (`job_info`, `web/v200.js`); penampang melintang di HP; ringkasan terrain ikut kiriman dan tampil di Kontrol mutu serta Ruang Olah; batas jarak titik per klasifikasi job; catatan ekspor koordinat; DXF server memakai layer kode MPD-SVY-STD-01 yang sama dengan HP; semua alamat server ada di satu berkas `config.js`; alat gladi dan pemeriksaan pindah server di `migrasi/`. Berkas: `supabase/42_v200.sql`, `web/v200.js`, `field/www/v200.js`, `migrasi/`.
 
 **Baru di v1.9.0:** pratinjau terrain di Android, juga tanpa sinyal: denah dan 3D, elevasi, lereng, celah data, kontur, dan daftar tempat yang perlu diperiksa sebelum pulang; ekspor DXF berlayer MPD-SVY-STD-01 yang bisa dilampirkan ke kiriman. Mesinnya (`field/www/tin.js`) menghasilkan segitiga dan kontur yang sama dengan server. Pembaca DXF di server kini membaca berkas AutoCAD dan Civil 3D berakhiran baris Windows. Pustaka Delaunator 5.0.1 dan Constrainautor 4.1.0 (ISC) diunduh `field/tools/pustaka.py`. Berkas: `supabase/41_v190.sql`, `field/www/v190.js`.
 

@@ -9,7 +9,7 @@ const hp17 = () => { const u = navigator.userAgent, a = (u.match(/Android ([\d.]
 const K17 = {d:null, form:false};
 const muat17 = async () => { if (navigator.onLine) try { const {data, error} = await sb.rpc('versi_android'); if (!error && data?.versi) { K17.d = data; if (DB.db) await cacheSet('versi17', data); } } catch (e) { console.warn(e); } if (!K17.d && DB.db) K17.d = await cacheGet('versi17') || null; return K17.d; };
 const lama17 = () => !!K17.d && K17.d.aktif !== false && urut14(K17.d.versi) > urut14(CFG.VERSION);
-const url17 = async d => /^https:\/\/github\.com\/herdiprasetyolippoland-eng\/lgip\/releases\//.test(d?.url || '') ? d.url : (await apk81())?.url || '';
+const url17 = async d => (d?.url || '').startsWith(AL20.APK_URL) ? d.url : (await apk81())?.url || '';
 const gembok17 = async () => {
   if (!lama17()) { $('#k17')?.remove(); document.body.classList.remove('k17'); return; }
   if (dirty7 && N7.st.at(-1)?.form) { if (!K17.form) toast(`Versi ${K17.d.versi} tersedia. Selesaikan isian ini, lalu perbarui aplikasi.`); K17.form = true; return; } K17.form = false;

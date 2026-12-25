@@ -57,6 +57,7 @@ reference|Jenis job, klasifikasi, dan ketentuan kerja.
 audit|Catatan siapa mengubah apa dan kapan.
 sistem|Kondisi server, cadangan data, dan versi aplikasi tim.
 flow|Urutan kerja dari permintaan sampai hasil, beserta jumlah job di tiap tahap.
+ekspor20|Siapa mengeluarkan berkas berkoordinat, dari job mana, dan kapan.
 projects|Daftar proyek survey dan progresnya.
 cc_alerts|Hal yang menyimpang dan perlu ditangani, misalnya job terlambat.
 cc_perf|Perbandingan hasil kerja antar tim dan waktu.
@@ -334,6 +335,9 @@ berikutnya|Maju satu langkah.`);
 
 // ---------- isian formulir menurut label ----------
 const KI18 = baca18(`
+kerapatan titik;kerapatan titik (m)|Jarak grid titik ukur yang diminta. Bagian yang lebih renggang ditandai celah data di HP.
+rentang waktu|Memilih berapa hari ke belakang yang ditampilkan.
+cara ekspor|Menyaring menurut cara berkas dikeluarkan.
 email kantor;email untuk masuk|Alamat email yang dipakai untuk masuk ke LGIP.
 kata sandi|Kata sandi akun LGIP Anda.
 kata sandi baru|Kata sandi pengganti. Pakai yang tidak dipakai di tempat lain.
@@ -584,7 +588,7 @@ const KD18 = {jk:'Jenis perhitungan yang dijalankan di server.', mp_l:'Lapisan m
 // ---------- pencari penjelasan ----------
 const label18 = e => { const j = /^(SELECT|INPUT|TEXTAREA)$/.test(e.tagName); if (!j) return e.dataset.l18 || (e.querySelector(':scope > span') && !e.querySelector('small') && e.matches('#nav a') ? e.querySelector(':scope > span').textContent : e.textContent.trim() || e.getAttribute('aria-label') || e.dataset.judul18 || e.title || '');
   const w = e.closest('label'); if (w) return w.textContent; const l = e.id && document.querySelector(`label[for="${CSS.escape(e.id)}"]`); if (l) return l.textContent; const p = e.previousElementSibling?.tagName === 'LABEL' ? e.previousElementSibling : e.parentElement?.querySelector(':scope > label'); return p?.textContent || e.getAttribute('aria-label') || e.placeholder || ''; };
-window.jelas18 = e => { if (!e) return null; if (e.id === 'uB') return 'Akun Anda: ganti kata sandi, tema, bahasa, panduan, dan keluar.'; if (e.dataset.ket) return e.dataset.ket; if (/^wkSow/.test(e.getAttribute('onchange') || '')) { e.closest('label')?.removeAttribute('title'); return `${S.sow.find(s => s.code === e.value)?.name || 'Lingkup kerja ' + e.value}. Dicentang bila menjadi tugas orang ini. Langsung tersimpan.`; } const L = label18(e), k = kunci18(L), on = (e.getAttribute('onclick') || '').replace(/^\s*(event\.\w+\(\);?|closeModal\(\);?|switchApp\('\w+'\);?)+/, '').replace(/^S\.nav=true;/, '');
+window.jelas18 = e => { if (!e || e.matches('.s12')) return null; if (e.id === 'uB') return 'Akun Anda: ganti kata sandi, tema, bahasa, panduan, dan keluar.'; if (e.dataset.ket) return e.dataset.ket; if (/^wkSow/.test(e.getAttribute('onchange') || '')) { e.closest('label')?.removeAttribute('title'); return `${S.sow.find(s => s.code === e.value)?.name || 'Lingkup kerja ' + e.value}. Dicentang bila menjadi tugas orang ini. Langsung tersimpan.`; } const L = label18(e), k = kunci18(L), on = (e.getAttribute('onclick') || '').replace(/^\s*(event\.\w+\(\);?|closeModal\(\);?|switchApp\('\w+'\);?)+/, '').replace(/^S\.nav=true;/, '');
   if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.tagName)) { if (e.type === 'submit' || e.type === 'button') return KT18.get(kunci18(e.value)) || null; const o = e.tagName === 'SELECT' && !e.multiple && KO18.get(kunci18(e.selectedOptions[0]?.textContent)), t = KD18[e.id] || KI18.get(k) || KI18.get(k.split(/ \(/)[0]) || KP18.find(([r]) => r.test(k))?.[1] || (e.type === 'checkbox' && e.closest('.ar1,[id^=ar]') ? 'Bila dimatikan, peringatan ini tidak muncul.' : null) || (/^cari/.test(k) ? 'Ketik sebagian kata, daftar langsung tersaring.' : null); if (!t && !o && e.closest('.toolbar,.dh,.card,.hd16') && e.tagName === 'SELECT') return 'Memilih data yang ditampilkan di halaman ini.'; return t ? t + (o ? `\nPilihan sekarang: ${o}` : '') : o || null; }
   const z = /^L1\.q=.*L1\.z=/.test(on), h = z ? null : e.dataset.k || on.match(/^go\('(\w+)'\)/)?.[1] || on.match(/^setTimeout\(\(\)=>go\('(\w+)'\)/)?.[1]; if (h && KM18.has(h)) return KM18.get(h);
   for (const [r, t] of KF18) if (r.test(on)) return t; if (/^switchApp\('cc'/.test(e.getAttribute('onclick') || '')) return KM18.get('cc_overview'); if (/^switchApp\('portal'/.test(e.getAttribute('onclick') || '') && !on) return 'Kembali ke Portal.';

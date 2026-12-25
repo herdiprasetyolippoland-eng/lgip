@@ -40,24 +40,22 @@ def load_points(job: Job, file_ids: list) -> tuple[np.ndarray, list[str], list[s
     return xyz, [r["point_no"] or "" for r in rows], [r["code"] or "" for r in rows], stages
 
 
-def sop_surface(job: Job, file_ids: list):
-    """Standar MPD-SVY-STD-01: kode 'spot' & 'breakline' masuk surface, 'none' hanya digambar, kode di luar standar ditolak.
-    Garis dibentuk menurut kode + nomor garis: b mulai, e akhir, c tutup, n tidak disambung (busur a/ae didekati garis lurus).
-    Hasil: (kode → status surface, daftar breakline, catatan, nama titik → deskripsi asli)."""
-    dic = {r["code"]: r["surface"] for r in job.q("select code, surface from survey_code_dictionary where active")}
-    rows = job.q("""select easting, northing, elevation, code, line_no, ctrl from survey_points where file_id = any(%s::uuid[]) and easting is not null
-                    and northing is not null and elevation is not null and elevation <> 0 order by id""", (list(map(str, file_ids)),))
-    base = lambda c: re.sub(r"^ab-", "", (c or "").lower())
+_base = lambda c: re.sub(r"^ab-", "", (c or "").lower())
+
+
+def code_lines(rows, pick):
+    """Garis menurut kode + nomor garis: b mulai, e akhir, c tutup, n tidak disambung (busur a/ae didekati garis lurus).
+    Aturan yang sama dipakai aplikasi Android (tin.js). Hasil: ([(kode, [(e, n, z)...])], jumlah titik busur)."""
     out, cur, arcs = [], {}, 0
     for r in rows:
-        if dic.get(base(r["code"])) != "breakline":
+        if not pick(_base(r["code"])):
             continue
         k, ct = (r["code"], r["line_no"]), (r["ctrl"] or "").split()
         if "n" in ct:
             continue
         if "b" in ct:
             if len(cur.get(k, [])) > 1:
-                out.append(cur[k])
+                out.append((k[0], cur[k]))
             cur[k] = []
         elif k not in cur:
             if "c" not in ct:
@@ -69,10 +67,36 @@ def sop_surface(job: Job, file_ids: list):
             cur[k].append(cur[k][0])
         if "e" in ct or "c" in ct:
             if len(cur[k]) > 1:
-                out.append(cur[k])
+                out.append((k[0], cur[k]))
             del cur[k]
-    out += [v for v in cur.values() if len(v) > 1]
-    return dic, base, [np.array(v, float) for v in out], arcs
+    return out + [(k[0], v) for k, v in cur.items() if len(v) > 1], arcs
+
+
+def sop_surface(job: Job, file_ids: list):
+    """Standar MPD-SVY-STD-01: kode 'spot' & 'breakline' masuk surface, 'none' hanya digambar, kode di luar standar ditolak.
+    Hasil: (kode → status surface, fungsi kode dasar, daftar breakline, jumlah busur)."""
+    dic = {r["code"]: r["surface"] for r in job.q("select code, surface from survey_code_dictionary where active")}
+    rows = job.q("""select easting, northing, elevation, code, line_no, ctrl from survey_points where file_id = any(%s::uuid[]) and easting is not null
+                    and northing is not null and elevation is not null and elevation <> 0 order by id""", (list(map(str, file_ids)),))
+    out, arcs = code_lines(rows, lambda c: dic.get(c) == "breakline")
+    return dic, _base, [np.array(v, float) for _, v in out], arcs
+
+
+def dxf_objects(job: Job, file_ids: list) -> dict:
+    """Isi DXF menurut kode: semua titik (termasuk yang hanya digambar, misalnya pohon dan tiang), garis, poligon, dan layer CAD-nya."""
+    dic = {r["code"]: r for r in job.q("select code, geom_type, cad_layer from survey_code_dictionary")}
+    rows = job.q("""select point_no, easting, northing, elevation, code, line_no, ctrl, description from survey_points where file_id = any(%s::uuid[])
+                    and easting is not null and northing is not null and coalesce(code, '') not in ('xx','ab-xx') order by id""", (list(map(str, file_ids)),))
+    ln, _ = code_lines([r for r in rows if r["elevation"]], lambda c: (dic.get(c) or {}).get("geom_type") in ("line", "polygon"))
+    return {"points": [(r["point_no"] or "", r["easting"], r["northing"], r["elevation"], r["code"], r["description"]) for r in rows], "lines": ln,
+            "layers": {k: v["cad_layer"] for k, v in dic.items() if v["cad_layer"]}}
+
+
+def dxf_text_height(tin: T.TIN) -> float:
+    """Tinggi tulisan mengikuti kerapatan titik, sama dengan aplikasi Android."""
+    t = np.asarray(tin.tris)
+    e = np.unique(np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1), axis=0)
+    return float(np.clip(np.median(np.linalg.norm(tin.xyz[e[:, 0], :2] - tin.xyz[e[:, 1], :2], axis=1)) / 8, 0.2, 2.0))
 
 
 def project_boundary_utm(job: Job):
@@ -398,7 +422,7 @@ def handle_transform(job: Job):
 # TERRAIN: surface TIN + seluruh produk Terrain Intelligence
 # ===========================================================================
 def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list, names=None, points_for_export=None,
-                    breaklines=None, boundary_txt="", method="", extra_stats=None):
+                    breaklines=None, boundary_txt="", method="", extra_stats=None, objects=None):
     p = job.params
     sid = str(uuid.uuid4())
     sub = f"surfaces/{sid}"
@@ -444,7 +468,7 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
                                                               data=T.geotiff(np.where(np.isfinite(Z), np.nan_to_num(hs) * 254 + 1, 0).astype("uint8"), tfm, job.epsg, "uint8"),
                                                               product="hillshade_raster", sources=sources, subdir=sub,
                                                               extra_meta={"surface_id": sid})}
-    dxf = civil3d.write_dxf(points=points_for_export, contours=[(z, m, ln) for z, m, ln in cons], boundary=outer,
+    dxf = civil3d.write_dxf(**(objects or {"points": points_for_export}), text_height=dxf_text_height(tin), contours=[(z, m, ln) for z, m, ln in cons], boundary=outer,
                             tin=(tin.xyz, tin.tris) if len(tin.tris) <= int(p.get("dxf_max_faces", 60000)) else None, breaklines=breaklines)
     products["dxf"] = {"file_id": job.register_file(name=f"{_safe(name)}_kontur_tin.dxf", fmt="DXF", data=dxf, product="contours_dxf",
                                                     sources=sources, subdir=sub, extra_meta={"surface_id": sid})}
@@ -536,6 +560,7 @@ def handle_terrain(job: Job):
     name = p.get("name") or f"EG {job.project['code']}"
     sid, st, ncons, nanom = _build_products(job, tin=tin, name=name, kind=p.get("kind", "EG"), sources=files, names=vnames,
                                             points_for_export=pts_export, breaklines=bls, boundary_txt=bnd_txt,
+                                            objects=dxf_objects(job, files) if p.get("include_points", True) else None,
                                             method="TIN Delaunay terbatas + breakline (linear, tanpa smoothing)",
                                             extra_stats={"tahap_sumber": stages, "batas": bnd_txt})
     return {"surface_id": sid, "simpul": len(tin.xyz), "segitiga": len(tin.tris), "kontur": ncons, "anomali": nanom,
@@ -649,7 +674,8 @@ def handle_civil3d_export(job: Job):
             lines.append((float(c["elevation"]), c["is_major"], np.array(ln.coords)))
     bnd = project_boundary_utm(job)
     bnd_arr = np.array(bnd.exterior.coords) if isinstance(bnd, Polygon) else (np.array(bnd.geoms[0].exterior.coords) if bnd is not None else None)
-    dxf = civil3d.write_dxf(contours=lines, boundary=bnd_arr)
+    fids = p.get("point_file_ids") or s["source_file_ids"]
+    dxf = civil3d.write_dxf(**(dxf_objects(job, fids) if fids else {}), text_height=dxf_text_height(tin), contours=lines, boundary=bnd_arr)
     readme = f"""PAKET DATA UNTUK AUTODESK CIVIL 3D — LGIP
 Proyek      : {job.project['code']} {job.project['name']}
 Surface     : {s['name']} ({s['kind']}, tahap {s['stage']})
@@ -657,7 +683,8 @@ CRS         : EPSG:{job.epsg} ({job.project['crs_horizontal']}), datum tinggi {j
 Isi:
   1. titik_PNEZD.csv      → Points > Point Creation Tools > Import Points (format PNEZD comma delimited)
   2. {_safe(s['name'])}.xml → Insert > LandXML (surface TIN + CgPoints, tanpa triangulasi ulang)
-  3. kontur_batas.dxf     → INSERT / XREF (layer V-TOPO-MAJR/MINR, V-TOPO-BNDY)
+  3. gambar_situasi.dxf   → INSERT / XREF. Titik, garis dan poligon pada layer kodenya (MPD-SVY-STD-01),
+                            kontur V-TOPO-MAJR/MINR, batas V-TOPO-BNDY. Layernya sama dengan DXF dari HP
 Setelah desain selesai, ekspor surface desain (FG) ke LandXML 1.2 lalu unggah ke LGIP
 (Repositori Data) dan jalankan "Impor hasil Civil 3D". Perhitungan desain tetap di Civil 3D.
 """
@@ -666,7 +693,7 @@ Setelah desain selesai, ekspor surface desain (FG) ke LandXML 1.2 lalu unggah ke
         z.writestr("BACA_SAYA.txt", readme)
         z.writestr("titik_PNEZD.csv", csv)
         z.writestr(f"{_safe(s['name'])}.xml", lx)
-        z.writestr("kontur_batas.dxf", dxf)
+        z.writestr("gambar_situasi.dxf", dxf)
     fid = job.register_file(name=f"civil3d_{_safe(s['name'])}.zip", fmt="ZIP", data=buf.getvalue(), product="civil3d_package",
                             sources=[s["file_id"]] + list(p.get("point_file_ids") or []), bucket="deliverables", subdir="civil3d",
                             stage="processed")

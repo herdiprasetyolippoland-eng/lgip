@@ -1,0 +1,26 @@
+# Tambahan LGIP di samping Supabase server sendiri. Salin ke folder docker Supabase, lalu:
+#   docker compose -f docker-compose.yml -f compose.lgip.yml up -d
+# Isi .env Supabase dipakai langsung, jadi tidak ada kunci di berkas ini.
+services:
+  lgip-worker:
+    image: lgip-worker
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      LGIP_DB_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:${POSTGRES_PORT}/${POSTGRES_DB}
+      LGIP_STORAGE: supabase
+      SUPABASE_URL: http://api-gw:8000
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      LGIP_WORKER_NAME: server-kantor
+  # Portal, Command Center, formulir permintaan, aplikasi web lapangan, dan unduhan APK
+  lgip-web:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]        # diteruskan proksi HTTPS kantor
+    volumes:
+      - ./lgip/situs:/usr/share/nginx/html/lgip:ro
+      - ./lgip/unduh:/usr/share/nginx/html/unduh:ro
+  functions:
+    environment:
+      LGIP_ORIGINS: ${LGIP_ORIGINS:?Isi alamat Portal, misalnya https://lgip.perusahaan.co.id}
