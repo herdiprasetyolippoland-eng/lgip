@@ -10,6 +10,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
+**Baru di v1.3.2:** Command Center dibuka dengan peta normal 2D; titik blok berwarna per tim (LKC, CKR, GMTD) yang bisa diketuk, kartu blok dengan kisi MGRS, daftar dan pencarian blok, radar di blok yang job-nya sudah dimulai, dan kabar job baru dimulai. Berkas: `web/v132.js`, `web/v120.js`.
+
 **Baru di v1.3.1:** dua tema Portal, Militer dan Putih, dengan latar relief kontur 3D (menu akun atau halaman masuk); Beranda Android Section Head dan Data Processing menampilkan job yang menunggu data kerja; aturan QA/QC Q14 dan Q15 dipastikan aktif di server. Berkas: `supabase/35_v131.sql`, `web/v130.js`, `field/www/v130.js`.
 
 **Baru di v1.3.0:** data kerja PIC (batas, gambar, titik rencana, data existing, spesifikasi) disiapkan Data Processing atau Section Head; berita acara wajib dengan kode unik; hasil wajib Data Processing per object; isu lapangan, area dispute, pembaruan landbank; lima object baru; satu menu untuk Portal dan Command Center, tema sistem militer, menu kiri bisa diperkecil, Titik terkini di semua peta. Berkas: `supabase/34_v130.sql`, `web/v130.js`, `field/www/v130.js`.

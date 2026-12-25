@@ -54,6 +54,19 @@ Lebarkan menu|Expand menu
 Militer|Military
 Putih|White
 Tema tampilan|Display theme
+Peta normal|Normal map
+Blok wilayah kerja|Work area blocks
+Cari nama atau kode blok|Search block name or code
+Lingkaran berisi: ada job aktif|Filled circle: has active jobs
+Job baru dimulai|New job started
+Kisi MGRS|MGRS grid
+Terbitkan job di sini|Issue a job here
+Lokasi dan batas|Location and boundary
+Belum ada job aktif di blok ini.|No active job in this block yet.
+Belum ada job aktif|No active job yet
+Belum diunggah|Not uploaded yet
+tanpa titik|no point
+letak perkiraan|approximate position
 Lihat yang kurang|See what is missing
 PIC belum mulai mengukur.|The PIC has not started surveying.
 Unggah batas, gambar, titik rencana dan data existing di Portal, menu Job, tab Data kerja.|Upload boundaries, drawings, design points and existing data in the Portal, Job menu, Work data tab.
