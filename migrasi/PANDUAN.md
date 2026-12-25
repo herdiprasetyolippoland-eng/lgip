@@ -41,6 +41,7 @@ Batal sebelum dipakai tim: jalankan `buka-lama`. Tidak ada data yang hilang. Fol
 
 ## Setelah pindah
 
+- Skema `arsip_uji` dan `arsip_261224` (salinan data uji lama) tidak ikut dipindah. Simpan lewat cadangan bila masih diperlukan.
 - Halaman *Kesehatan sistem* di Portal harus menunjukkan mesin olah berjalan (tanda setiap 5 menit).
 - Cadangan harian: `pg_dump -Fc` seluruh database dan folder `volumes/storage`, terenkripsi, di mesin lain. Uji pulih sebelum server lama ditutup.
 - Kunci versi image Docker yang lulus uji. Perbarui hanya setelah dicoba di server percobaan.
