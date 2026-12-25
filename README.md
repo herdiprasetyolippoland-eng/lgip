@@ -10,7 +10,9 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
-**Baru di v1.2.1:** pilihan baru Klasifikasi, Type dan Object hanya dibuat Section Head; kawasan baru bisa dibuat dari Tim, Wilayah kerja dan dari formulir blok. Berkas: `supabase/33_v121.sql`.
+**Baru di v1.3.0:** data kerja PIC (batas, gambar, titik rencana, data existing, spesifikasi) disiapkan Data Processing atau Section Head; berita acara wajib dengan kode unik; hasil wajib Data Processing per object; isu lapangan, area dispute, pembaruan landbank; lima object baru; satu menu untuk Portal dan Command Center, tema sistem militer, menu kiri bisa diperkecil, Titik terkini di semua peta. Berkas: `supabase/34_v130.sql`, `web/v130.js`, `field/www/v130.js`.
+
+**v1.2.1:** pilihan baru Klasifikasi, Type dan Object hanya dibuat Section Head; kawasan baru bisa dibuat dari Tim, Wilayah kerja dan dari formulir blok. Berkas: `supabase/33_v121.sql`.
 
 **Baru di v1.2.0:** job dibentuk dari **Klasifikasi** (6), **Type** (Survey Measurement, Stakeout Measurement) dan **Object** (8), masing-masing bisa ditambah lewat **Muat baru**; aturan olah dan QA/QC dipilih otomatis dari Object dan Type; kode job `WILAYAH-BLOK-KLASIFIKASI-TYPE-OBJECT-TTBBHH-urut`, mis. `LKC-CRESTWD-CON-SO-BWP-261225-01`; Job Studio adalah lanjutan otomatis job lapangan; berkas hasil olah bernama `1.0_`, `1.1_`, `1.2_` + kode job + versi; Repository disusun Wilayah / Kawasan / Blok / Klasifikasi / Tahun / Kode job; Command Center menjadi peta 3D layar penuh (MapLibre GL, OpenFreeMap, citra Esri) dengan lambang job berdenyut menurut status. Berkas: `supabase/32_v120.sql`, `web/v120.js`, `field/www/bersama.js`.
 

@@ -88,10 +88,10 @@ window.assignForm = async (id, pre = {}) => {
     const row = {...d}, u = jtOf(aturan12()).target_unit, tv = $('#jb_tv')?.value, pic = $('#jb_p').value;
     if (!studio && u && !id && !(+tv > 0)) throw new Error(`Isi ${UNIT[u].toLowerCase()}.`);
     const ops = await simpan12(), l = await newLoc('#jb_l', $('#jb_r').value);
-    Object.assign(row, {...ops, category:a.category, priority:+d.priority, location_id:l, location_text:null, assigned_to:pic, team_member_ids:[...$('#jb_t').selectedOptions].map(o => o.value).filter(x => x !== pic), target_area_ha:u === 'ha' && +tv ? +tv : null, target_points:u === 'titik' && +tv ? Math.round(+tv) : null});
+    Object.assign(row, {...ops, ...(studio ? {} : tambahan13()), category:a.category, priority:+d.priority, location_id:l, location_text:null, assigned_to:pic, team_member_ids:[...$('#jb_t').selectedOptions].map(o => o.value).filter(x => x !== pic), target_area_ha:u === 'ha' && +tv ? +tv : null, target_points:u === 'titik' && +tv ? Math.round(+tv) : null});
     if (!l) { delete row.location_id; row.location_text = a.location_text; }
     const jid = id || uid(); await run(id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:jid, title:nm12('object', ops.objek) || 'Job', ...row})); const r = await run(sb.from('assignments').select('job_code').eq('id', jid).single());
-    toast(id ? `${r.job_code} diperbarui` : `${r.job_code} terbit — ${studio ? 'Data Processing' : 'Surveyor dan asisten'} diberi tahu`); await loadMaster(); go(['workorders','home','board'].includes(S.page) ? S.page : 'assignments');
+    toast(id ? `${r.job_code} diperbarui` : `${r.job_code} terbit — ${studio ? 'Data Processing' : 'Surveyor dan asisten'} diberi tahu`); await loadMaster(); go(['workorders','home','board','datakerja'].includes(S.page) ? S.page : 'assignments'); if (!id && !studio) setTimeout(() => lengkapi13(jid), 300);
   }, id ? 'Simpan' : 'Terbitkan job');
   const reg = () => +$('#jb_r').value, L = $('#jb_l'), D = $('#f_due_date'), W = $('#f_work_date'), P = $('#jb_p'), T = $('#jb_t'), WO = $('#f_work_order_id'); let due = !!D.value, tv = a.target_area_ha ?? a.target_points ?? '';
   const fill = v => { L.innerHTML = blokOpt(reg(), v); P.innerHTML = `<option value="">— pilih —</option>` + pOpt(reg(), a.assigned_to); T.innerHTML = pOpt(reg(), a.team_member_ids || [], true); L.dispatchEvent(new Event('change')); };

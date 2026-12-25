@@ -1,5 +1,68 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Data kerja|Work data
+Data kerja lengkap|Work data complete
+Data kerja lengkap.|Work data complete.
+Data kerja belum lengkap|Work data incomplete
+Lengkap|Complete
+Batas area|Area boundary
+Gambar rencana|Design drawing
+Data existing|Existing data
+Spesifikasi|Specification
+Wajib, belum ada|Required, missing
+Dari Repository|From Repository
+Ganti versi|Replace version
+Lepas|Detach
+Lengkapi|Complete it
+Kelola data kerja|Manage work data
+Lihat data kerja|View work data
+Buka data kerja|Open work data
+Data kerja PIC|PIC work data
+Hasil yang wajib ada|Required deliverables
+Isu lapangan|Field issues
+Catat isu lapangan|Record field issue
+Tanggapi|Respond
+Tanggapi isu lapangan|Respond to field issue
+Kirim isu|Send issue
+Jenis isu *|Issue type *
+Yang ditemukan *|What was found *
+Belum ditanggapi|Not yet responded
+Belum ada isu.|No issues yet.
+Akses|Access
+Batas tidak sesuai|Boundary mismatch
+Genangan atau longsor|Flooding or landslide
+Utilitas terdampak|Affected utilities
+Bangunan atau tanaman|Buildings or vegetation
+Titik kontrol hilang|Missing control point
+Alasan tetap mulai *|Reason for starting anyway *
+Alasan hasil belum lengkap *|Reason deliverables are incomplete *
+Simpan semua untuk tanpa sinyal|Save all for offline use
+Berita acara job ini|Official report for this job
+Area dispute|Disputed area
+Luas area dispute|Disputed area size
+Luas acuan|Reference area
+Luas hasil ukur|Measured area
+Kurang dari acuan|Below reference
+Lebih dari acuan|Beyond reference
+Hitung ulang|Recalculate
+Hitung selisih luas|Calculate area difference
+Titik terkini|Latest positions
+Posisi saya|My position
+Posisi terakhir tim|Team's last positions
+Perkecil menu|Collapse menu
+Lebarkan menu|Expand menu
+Mode siang|Day mode
+Mode malam|Night mode
+Spesifikasi dan job sebelumnya|Specification and previous job
+Lanjutan dari job|Continues from job
+Interval kontur|Contour interval
+Skala|Scale
+Banding masterplan|Masterplan comparison
+Rekonsiliasi Landbank|Landbank Reconciliation
+Topografi Original|Original Topography
+Infrastruktur Existing|Existing Infrastructure
+Serah Terima Lahan Residensial / Microcell|Residential / Microcell Land Handover
+Serah Terima Lahan Macro Grading|Macro Grading Land Handover
 Type job|Job type
 Object pekerjaan|Work object
 ＋ Muat baru|＋ Add new
