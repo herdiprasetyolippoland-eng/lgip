@@ -33,7 +33,7 @@ showLogin = function (msg) { _loginBase(msg); const c = $('.login'); c.querySele
 })();
 const allowed = k => { for (const a of Object.values(MENU)) for (const [, items] of a) { const x = items.find(i => i[0] === k); if (x) return !x[2] || is(...x[2]); } return true; };
 const _goBase = go;
-go = async function (k) { if (!allowed(k)) { toast('Menu ini hanya untuk Section Head.', true); k = S.app === 'cc' ? 'cc_flow' : 'home'; } await _goBase(k);
+go = async function (k) { if (!allowed(k)) { toast('Menu ini tidak tersedia untuk peran Anda.', true); k = S.app === 'cc' ? 'cc_flow' : 'home'; } await _goBase(k);
   if (!isLead()) document.querySelectorAll('#main .sub, #main .muted').forEach(e => { if (!e.children.length && /\bKPI\b/.test(e.textContent)) e.textContent = e.textContent.replace(/[^.:]*\bKPI\b[^.]*\.?/g, '').trim(); }); };
 const _ccAl = PAGES.cc_alerts;
 PAGES.cc_alerts = async m => { await _ccAl(m); if (isDP()) m.querySelectorAll('button[onclick*="escalate"],button[onclick*="\'resolve\'"]').forEach(b => b.remove()); };

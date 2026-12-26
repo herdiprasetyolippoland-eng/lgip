@@ -10,6 +10,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua pustaka yang dipakai **berlisensi terbuka dan gratis**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, CDT, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, MapLibre, three.js, Capacitor. Daftar lengkap, lisensi dan kewajibannya ada di [`PIHAK_KETIGA.md`](PIHAK_KETIGA.md). Layanan gratis yang dipakai selama uji coba (Supabase Free, GitHub Pages dan Actions, tile peta) punya ketentuan sendiri; batas dan usulannya ada di [`docs/USULAN_UJICOBA_v2.4.1.md`](docs/USULAN_UJICOBA_v2.4.1.md).
 
+**Baru di Portal 27 Desember 2026 (tanpa APK baru, versi tetap 2.4.1):** tema Korporat menjadi bawaan Portal dan Command Center: biru korporat di atas latar terang, huruf Roboto, sapaan berkarakter peran dan kisi pintasan di Beranda, server diperiksa di halaman masuk; relief kontur 3D dan warna status tetap. Tema Putih dan Militer tetap bisa dipilih di menu akun. Berkas: `web/v250.js`, `web/v130.js`.
+
 **Baru di v2.4.1 (perbaikan sebelum uji coba, tanpa fitur baru):** `claim_first_admin` hanya berlaku pada pemasangan baru (`supabase/48_v241.sql`); mesin terrain memakai CDT berlisensi MPL-2.0 sebagai pengganti Triangle, dengan hasil yang sama pada seluruh uji; Portal tidak lagi memuat skrip dari CDN dan memasang kebijakan konten (`web/csp.js`, `web/vendor/`); citra Esri tanpa kunci dilepas dan sumber citra diatur di `config.js` (`CITRA_URL`); mesin olah bisa dijalankan di PC kantor (`worker/jalankan_di_pc.bat`) dan worker GitHub dimatikan lewat variabel `LGIP_WORKER_GITHUB`; berkas data internal dipisah ke paket tersendiri. Rincian: [`docs/PERUBAHAN_v2.4.1.md`](docs/PERUBAHAN_v2.4.1.md).
 
 **Baru di v2.4.0:** prioritas job P1 sampai P4 dihitung dari klasifikasi (`assignments.prio`, `prioritas_klas`) dan mengurutkan job PIC yang tenggatnya sama, di Android, Portal dan notifikasi; Kesehatan sistem membaca pemakaian berkas langsung dari penyimpanan beserta rinciannya (`isi_penyimpanan`) dan memberi tahu Section Head pada 70% dan 90% (`cek_kapasitas`); halaman Android dimuat ulang dengan menarik layar di ujung bawah atau atas.
@@ -473,7 +475,7 @@ Cara menjalankan ulang (butuh PostgreSQL + PostGIS dengan skrip 01–08; uji QFi
 | Ubah register instrumen, kalibrasi, lisensi, personel, kamus | — | ajukan | ✓ + approve | — | — |
 | Validasi titik & surface | — | — | ✓ | — | — |
 | Approve engineering & deliverable | — | — | — | ✓ | — |
-| KPI | — (dinilai) | — (dinilai) | semua + target | semua | semua |
+| KPI (sejak v2.3.0, dibatasi database lewat `kpi_tampil`) | PIC: skor sendiri dan asistennya; Asisten: tidak tampil | skor sendiri | semua + target | semua + KPI Section Head | semua |
 | Job yang diterima | Job Lapangan | Job Studio | menerbitkan keduanya | — | — |
 | Cuti & ketidakhadiran | lihat miliknya | lihat miliknya | catat | lihat | — |
 | Tim & Instrumen (peran, regional, pindah alat) | — | ajukan perubahan register | ✓ | lihat | — |
