@@ -77,4 +77,8 @@
   MENU._semua[0][1].push(['prakiraan26', 'Prakiraan', PERAN26]);
   if (SUB.cc_overview && !SUB.cc_overview.some(x => x[0] === 'prakiraan26')) { const i = SUB.cc_overview.findIndex(x => x[0] === 'cc_perf'); SUB.cc_overview.splice(i < 0 ? SUB.cc_overview.length : i + 1, 0, ['prakiraan26', 'Prakiraan']); }
   PAR.prakiraan26 = 'cc_overview';
+  // Halaman Kendali (peta layar penuh) tidak menampilkan deretan tab, jadi Prakiraan diberi tombol sendiri di dok, di sebelah Analisis.
+  const tb26 = `<button class="an13 pk26b" onclick="S.nav=true;go('prakiraan26');S.nav=false" title="Perkiraan selesai, potensi terlambat, produktivitas"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 3 8-9M15 6h5v5"/></svg>Prakiraan</button>`;
+  let antre26 = 0; const dok26 = () => { antre26 = 0; try { const d = $('#d12'); if (!d || !S.me || !allowed('prakiraan26') || d.querySelector('.pk26b')) return; const a = d.querySelector('.an13'); if (a) a.insertAdjacentHTML('afterend', tb26); } catch (e) { console.warn(e); } };
+  new MutationObserver(() => { if (!antre26) antre26 = requestAnimationFrame(dok26); }).observe(document.body, {childList:true, subtree:true});
 }
