@@ -44,7 +44,7 @@ window.woForm = async id => {
       <div><label>No. memo / email / surat *</label><div style="display:flex;gap:6px"><select id="wo_rk" style="flex:0 0 120px">${[['memo','Memo / surat'],['email','Email'],['wa','WA']].map(([a, l]) => `<option value="${a}" ${a === k ? 'selected' : ''}>${l}</option>`).join('')}</select><input id="wo_rn" value="${esc(k === 'memo' ? w.reference_no || '' : '')}" placeholder="No. memo / surat"></div></div></div>`},
     {n:'title', l:'Judul pekerjaan (sesuai permintaan)', v:w.title, req:1}, {n:'description', l:'Uraian pekerjaan', type:'textarea', v:w.description, rows:3},
     {type:'html', html:`<label>Proyek (daftar wilayah kerja) *</label><select id="wo_lc" required>${blokOpt(null, w.location_id)}</select><div id="wo_lc_b" class="row" style="margin-top:6px"><div><input id="wo_lc_n" placeholder="Nama proyek baru"></div><div><select id="wo_lc_r">${teamOpt(S.me.region_id || 1)}</select></div></div>${w.location_text && !w.location_id ? `<div class="muted" style="font-size:11px">Isian lama: ${esc(w.location_text)}</div>` : ''}`},
-    {type:'row', items:[{n:'priority', l:'Prioritas', type:'select', req:1, v:w.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}, {n:'requested_date', l:'Tanggal permintaan', type:'date', v:w.requested_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:w.due_date}]},
+    {type:'row', items:[{n:'priority', l:'Urgensi permintaan', type:'select', req:1, v:w.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}, {n:'requested_date', l:'Tanggal permintaan', type:'date', v:w.requested_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:w.due_date}]},
   ], async d => {
     const dvN = $('#wo_dv').value === BARU ? $('#wo_dv_n').value.trim() : $('#wo_dv').value, rk = $('#wo_rk').value, ref = rk === 'email' ? 'Email' : rk === 'wa' ? 'WA' : $('#wo_rn').value.trim();
     if (!dvN) throw new Error('Isi nama divisi peminta.'); if (!ref) throw new Error('Isi nomor memo / surat, atau pilih Email / WA.');
@@ -64,11 +64,11 @@ window.woJob = async id => { const w = await run(sb.from('work_orders').select('
 
 // ---------- JOB: diterbitkan Section Head ----------
 window.assignForm = async (id, pre = {}) => {
-  let a = {priority:2, work_date:todayW(), category:'lapangan', team_member_ids:[], ...pre}; if (id) a = await run(sb.from('assignments').select('*').eq('id', id).single());
+  let a = {work_date:todayW(), category:'lapangan', team_member_ids:[], ...pre}; if (id) a = await run(sb.from('assignments').select('*').eq('id', id).single());
   const studio = a.category === 'studio', [wos, lv, sc, pe] = await Promise.all([run(sb.from('work_orders').select('id,code,title,location_id,region_id,due_date,priority,description,status').order('code', {ascending:false}).limit(200)), run(sb.from('leaves').select('profile_id,start_date,end_date,kind').gte('end_date', todayW())),
     run(sb.from('location_scope').select('location_id,personnel_id,duty')), run(sb.from('personnel').select('id,profile_id')), muat12()]), lama = id && !a.objek;
   const wo = wos.filter(w => ['baru','diproses'].includes(w.status) || w.id === a.work_order_id), w0 = wos.find(w => w.id === a.work_order_id);
-  if (!id && w0) { a.location_id = a.location_id || w0.location_id; a.due_date = a.due_date || w0.due_date; a.priority = w0.priority; a.description = a.description || w0.description; }
+  if (!id && w0) { a.location_id = a.location_id || w0.location_id; a.due_date = a.due_date || w0.due_date; a.description = a.description || w0.description; }
   const loc0 = (S.locAll || S.loc).find(l => l.id === a.location_id), reg0 = loc0?.region_id || w0?.region_id || S.projects.find(p => p.id === a.project_id)?.region_id || S.me.region_id || 1;
   const away = u => lv.filter(l => l.profile_id === u).map(l => ` · ${l.kind} ${fmtD(l.start_date)}–${fmtD(l.end_date)}`).join(''), acc = p => pe.find(x => x.id === p)?.profile_id;
   const ppl = roles => S.profiles.filter(u => u.active && roles.includes(u.role)), R = studio ? ['data_processor','surveyor'] : FIELD;
@@ -81,14 +81,14 @@ window.assignForm = async (id, pre = {}) => {
     ...(studio ? [] : [{type:'html', html:`<div id="jb_tg" class="row"><div><label for="jb_tt">Estimasi jumlah titik (opsional)</label><input id="jb_tt" type="number" min="0" step="1" inputmode="numeric" value="${esc(a.target_points ?? '')}"></div><div><label for="jb_ta">Estimasi luas area, ha (opsional)</label><input id="jb_ta" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(a.target_area_ha ?? '')}"></div></div>`}]),
     {type:'html', html:`<div class="row"><div><label>${studio ? 'PIC (Data Processing atau Surveyor)' : 'PIC Surveyor'} *</label><select id="jb_p" required></select></div><div><label>${studio ? 'Anggota lain (opsional)' : 'Asisten / anggota tim (Ctrl+klik untuk banyak)'}</label><select id="jb_t" multiple size="4"></select></div></div><div class="muted" style="font-size:11.5px">${isSH() ? 'PIC dan asisten menerima notifikasi di aplikasi Android begitu job terbit.' : 'PIC dan asisten baru diberi tahu setelah Section Head menyetujui.'}</div>`},
     {n:'description', l:studio ? 'Instruksi pengolahan / keluaran yang diminta' : 'Instruksi lapangan', type:'textarea', rows:2, v:a.description},
-    {type:'row', items:[{n:'work_date', l:'Tanggal mulai', type:'date', v:a.work_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:a.due_date, req:1}, {n:'priority', l:'Prioritas', type:'select', req:1, v:a.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}]},
+    {type:'row', items:[{n:'work_date', l:'Tanggal mulai', type:'date', v:a.work_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:a.due_date, req:1}]},
     {type:'html', html:'<div id="jb_pv" style="background:var(--chip);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12.5px"></div>'},
     ...(id ? [{n:'status', l:'Status', type:'select', req:1, v:a.status, opts:['planned','in_progress','submitted','returned','approved','cancelled'].map(s => [s, STAT[s][0]])}] : [])
   ], async d => {
     if (d.due_date < d.work_date) throw new Error('Tenggat tidak boleh sebelum tanggal mulai.');
     const row = {...d}, tt = +$('#jb_tt')?.value || 0, ta = +$('#jb_ta')?.value || 0, pic = $('#jb_p').value;
     const ops = await simpan12(), l = await newLoc('#jb_l', $('#jb_r').value);
-    Object.assign(row, {...ops, ...(studio ? {} : tambahan13()), category:a.category, priority:+d.priority, location_id:l, location_text:null, assigned_to:pic, team_member_ids:[...$('#jb_t').selectedOptions].map(o => o.value).filter(x => x !== pic), target_area_ha:ta || null, target_points:Math.round(tt) || null});
+    Object.assign(row, {...ops, ...(studio ? {} : tambahan13()), category:a.category, location_id:l, location_text:null, assigned_to:pic, team_member_ids:[...$('#jb_t').selectedOptions].map(o => o.value).filter(x => x !== pic), target_area_ha:ta || null, target_points:Math.round(tt) || null});
     if (!l) { delete row.location_id; row.location_text = a.location_text; }
     if (!id && (pre.usulan || !isSH())) return simpan21(pre, row);
     const jid = id || uid(); await run(id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:jid, title:nm12('object', ops.objek) || 'Job', ...row})); const r = await run(sb.from('assignments').select('job_code').eq('id', jid).single());

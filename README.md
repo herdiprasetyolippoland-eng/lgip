@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.3.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.4.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -10,7 +10,9 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
 
-**Baru di v2.3.0:** tampilan Android biru korporat dengan latar terang, huruf Roboto, kisi pintasan di Beranda, dan empat karakter peran; skor KPI menurut peran di Android (`kpi_tampil`); Sabtu, Minggu dan cuti bersama dihitung libur di tenggat, peringatan dan KPI, termasuk jam (`jam_tanpa_libur`, `mundur_kerja`); alamat server diperiksa sebelum masuk pertama kali, dan HP dapat dipindah ke server lain di domain `SERVER_DOMAIN` (`config.js`) tanpa APK baru. SQL: `46_v230.sql`.
+**Baru di v2.4.0:** prioritas job P1 sampai P4 dihitung dari klasifikasi (`assignments.prio`, `prioritas_klas`) dan mengurutkan job PIC yang tenggatnya sama, di Android, Portal dan notifikasi; Kesehatan sistem membaca pemakaian berkas langsung dari penyimpanan beserta rinciannya (`isi_penyimpanan`) dan memberi tahu Section Head pada 70% dan 90% (`cek_kapasitas`); halaman Android dimuat ulang dengan menarik layar di ujung bawah atau atas.
+
+**Baru di v2.3.0:** tampilan Android biru korporat dengan latar terang, huruf Roboto, kisi pintasan di Beranda, dan empat karakter peran; skor KPI menurut peran di Android (`kpi_tampil`); Sabtu, Minggu dan cuti bersama dihitung libur di tenggat, peringatan dan KPI, termasuk jam (`jam_tanpa_libur`, `mundur_kerja`); alamat server diperiksa sebelum masuk pertama kali, dan HP dapat dipindah ke server lain di domain `SERVER_DOMAIN` (`config.js`) tanpa APK baru. SQL: `47_v240.sql`.
 
 **Baru di v2.2.0:** Head of Masterplanning membaca KPI tim dan KPI Section Head (`kpi_sh`), di Portal dan Android; kalender libur (`ref_libur`) dipakai menghitung tenggat, peringatan laporan harian dan KPI, dengan libur nasional 2027 menurut SKB 3 Menteri dan cuti bersama yang diberlakukan Section Head; job tetap boleh dikerjakan pada hari libur, dan PIC serta asisten yang bekerja diingatkan menukar hari day-off di Proint HRIS (`kerja_libur`). Hak akses per orang yang terpisah dari peran (`ref_hak`, `hak_akses`, `atur_hak`), ditegakkan database dan berlaku langsung di Portal dan Android; tool QA/QC data RAW dengan penyesuaian kode titik ke MPD-SVY-STD-01 (`field/datalama.js`) dan data lama ke Repository oleh Data Processing (`data_lama`, `simpan_data_lama`); menu Portal diringkas sehingga satu fungsi hanya ada di satu tempat; Portal rapi di layar HP; aplikasi Section Head menjadi lima tab; pengingat versi aplikasi hanya di Kesehatan sistem. SQL: `supabase/44_v220.sql`, lalu `supabase/45_v220_akses.sql`.
 
@@ -190,7 +192,7 @@ Database → Extensions → **Enable**:
 - **pg_net**: memicu worker seketika saat pekerjaan dibuat.
 
 ### Langkah 3 — Jalankan 21 skrip SQL (urut, `21_v062.sql` terakhir)
-SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql`, `16_v050.sql`, `17_v051.sql`, `18_v052.sql`, `19_v060.sql`, `20_v061.sql`, `21_v062.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
+SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql`, `16_v050.sql`, `17_v051.sql`, `18_v052.sql`, `19_v060.sql`, `20_v061.sql`, `21_v062.sql`, lalu seterusnya menurut nomor sampai `47_v240.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
 Pesan berawalan `NOTICE` itu normal.
 
 ### Langkah 4 — Pengaturan login

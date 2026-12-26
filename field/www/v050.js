@@ -39,7 +39,7 @@ window.woForm = async () => {
     <label>No. memo / email / surat *</label><div class="row"><select id="w_rk"><option value="memo">Memo / surat</option><option value="Email">Email</option><option value="WA">WA</option></select><input id="w_rn" placeholder="No. memo / surat"></div>
     <label>Judul pekerjaan *</label><input id="w_t" required placeholder="sesuai permintaan"><label>Uraian pekerjaan</label><textarea id="w_d" rows="3"></textarea>
     <label>Proyek (daftar wilayah kerja) *</label><select id="w_l" required>${blokO()}</select><div class="newbox" id="w_lb"><label>Nama proyek baru *</label><input id="w_ln"><label>Tim</label><select id="w_lr">${regO(F.me.region_id || 1)}</select></div>
-    <div class="row"><div><label>Prioritas</label><select id="w_p"><option value="1">Tinggi</option><option value="2" selected>Sedang</option><option value="3">Rendah</option></select></div><div><label>Tenggat</label><input type="date" id="w_due"></div></div>
+    <div class="row"><div><label>Urgensi permintaan</label><select id="w_p"><option value="1">Tinggi</option><option value="2" selected>Sedang</option><option value="3">Rendah</option></select></div><div><label>Tenggat</label><input type="date" id="w_due"></div></div>
     <button type="submit" class="y" style="margin-top:14px">Simpan Work Order</button>${back(LV())}</form>`);
   tgl('#w_dv', '#w_dvb'); tgl('#w_l', '#w_lb'); $('#w_rk').onchange = () => { $('#w_rn').style.display = $('#w_rk').value === 'memo' ? '' : 'none'; };
   $('#wf').onsubmit = async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; try {

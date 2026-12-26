@@ -154,7 +154,7 @@ function wireJob(k, loc, obj, wd, dd, prev){ const K=$('#'+k), D=$('#'+dd), W=$(
     $('#'+prev).innerHTML = `<b>${esc([(t.name||'Jenis').split(' / ')[0], $('#'+loc).value.trim()||'Lokasi', $('#'+obj).value.trim()||'Objek'].join(' · '))}</b>${t.data_required?`<div class="muted">Data yang dikirim: ${esc(t.data_required)}</div>`:''}`; };
   [K,W,$('#'+loc),$('#'+obj)].forEach(e=>e.addEventListener('input',upd)); K.addEventListener('change',upd); upd(); }
 const nextStep = a => a.board && !['selesai','batal'].includes(a.board.step) ? `<div style="margin-top:6px;font-weight:600">→ ${esc(a.board.langkah)}<span class="muted" style="font-weight:500"> · giliran ${esc(a.board.giliran_nama===F.me.full_name?'Anda':a.board.giliran)}</span></div>` : '';
-const codeT = a => `<span class="tag code">${esc(a.job_code||a.projects?.code||'')}</span>`;
+const codeT = a => `${prT(a.prio)}<span class="tag code">${esc(a.job_code||a.projects?.code||'')}</span>`;
 const studioType = k => JOB_TYPES_S.some(x => x[0] === k);
 const sowL = c => (F.sow||[]).find(s=>s.code===c), sowT = c => c ? `<span class="tag" title="${esc(sowL(c)?.name||'')}">SOW ${esc(c)}</span>` : '';
 const sowSel = (id, v) => `<label>Lingkup kerja</label><select id="${id}"><option value="">Otomatis dari jenis</option>${(F.sow||[]).map(s=>`<option value="${s.code}" ${s.code===v?'selected':''}>${s.code} — ${esc(s.name)}</option>`).join('')}</select>`;
@@ -317,7 +317,7 @@ const checks = (name, opts) => opts.map(([v, l]) => `<label class="eq"><input ty
 VIEWS.home = async () => {};   // disusun di v070.js
 function cardA(a){
   const late = a.due_date < today() && a.status!=='submitted' && !a.on_hold;
-  return `<div class="card as p${a.priority}" onclick="openReport('${a.id}')" role="button" tabindex="0">
+  return `<div class="card as q${a.prio || 0}" onclick="openReport('${a.id}')" role="button" tabindex="0">
     <div>${codeT(a)}${stg(a)}${a.status==='returned'?'<span class="tag warn">Dikembalikan</span>':''}${sowT(a.sow_code)}${late?'<span class="tag bad">Terlambat</span>':''}
       ${a.origin==='surveyor'?`<span class="tag ${a.job_approval==='pending'?'warn':a.job_approval==='rejected'?'bad':'ok'}">${a.job_approval==='pending'?'Usulan — menunggu persetujuan':a.job_approval==='rejected'?'Usulan ditolak':'Usulan disetujui'}</span>`:''}
       ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}</div>
@@ -384,7 +384,7 @@ VIEWS.studio = async () => {
   const as = (await cacheGet('assignments')||[]).filter(a => a.category === 'studio' && mineA(a));
   $('#app').innerHTML = `<div class="card soft"><h2>Job Studio</h2><div class="muted">Work Order pengolahan data dari Section Head: olah data, gambar, laporan, pemutakhiran database. Terima job, laporkan progres lewat laporan harian, lalu ajukan selesai.</div>
      <button class="y" style="margin-top:10px" onclick="newJob('studio')">＋ Job studio baru (usulan)</button></div>
-   ${as.map(a => `<div class="card as p${a.priority}">${codeT(a)}<span class="tag">${esc(jt(a.job_type)||'Studio')}</span>${stg(a)}${sowT(a.sow_code)}
+   ${as.map(a => `<div class="card as q${a.prio || 0}">${codeT(a)}<span class="tag">${esc(jt(a.job_type)||'Studio')}</span>${stg(a)}${sowT(a.sow_code)}
        ${a.accepted_at?'':'<span class="tag warn">Belum diterima</span>'}${a.status==='submitted'?'<span class="tag ok">Diajukan selesai</span>':''}${a.job_approval==='pending'?'<span class="tag warn">Usulan — menunggu persetujuan</span>':''}
        ${a.due_date < today() && a.status!=='submitted' && !a.on_hold?'<span class="tag bad">Terlambat</span>':''}
      <div style="font-weight:600;margin-top:6px">${esc(a.title)}</div><div class="muted">${esc(a.description||'')}</div>${a.on_hold?`<div style="font-weight:600;color:var(--crit)">Ditahan: ${esc(a.hold_reason||'')}</div>`:''}
@@ -709,7 +709,7 @@ window.woForm = async () => {
     <label>Uraian</label><textarea id="w_d" rows="2"></textarea>
     <div class="row"><div><label>Jenis</label><select id="w_k">${JOB_TYPES.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
       <div><label>Tim</label><select id="w_r">${F.regions.map(r=>`<option value="${r.id}" ${r.id===F.me.region_id?'selected':''}>${r.code}</option>`).join('')}</select></div></div>${sowSel('w_sow')}
-    <div class="row"><div><label>Prioritas</label><select id="w_p"><option value="1">Tinggi</option><option value="2" selected>Sedang</option><option value="3">Rendah</option></select></div><div><label>Tenggat</label><input type="date" id="w_due"></div></div>
+    <div class="row"><div><label>Urgensi permintaan</label><select id="w_p"><option value="1">Tinggi</option><option value="2" selected>Sedang</option><option value="3">Rendah</option></select></div><div><label>Tenggat</label><input type="date" id="w_due"></div></div>
     <div style="margin-top:14px"><button type="submit" class="y">Simpan Work Order</button></div><div style="margin-top:8px"><button type="button" class="ghost" onclick="goBack()">Batal</button></div></form></div>`;
   $('#wf').onsubmit = async e => { e.preventDefault();
     const {error} = await sb.from('work_orders').insert({source:$('#w_s').value, requesting_division:$('#w_dv').value||null, requester_name:$('#w_rq').value||null, reference_no:$('#w_ref').value||null,
@@ -943,5 +943,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="datalama.js"></script>
 <script src="v220.js"></script>
 <script src="v230.js"></script>
+<script src="v240.js"></script>
 </body>
 </html>

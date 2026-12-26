@@ -23,5 +23,5 @@ window.LGIP_CONFIG = {
   APP_NAME: "Lippoland Geo-Survey Intelligence Platform",
   SERVER_NAMA: "Server LGIP",
   SERVER_DOMAIN: "lippoland.id",
-  VERSION: "2.3.0"
+  VERSION: "2.4.0"
 };

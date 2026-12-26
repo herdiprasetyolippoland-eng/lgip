@@ -1314,6 +1314,16 @@ Poligon|Polygon
 Posisi terakhir|Last position
 Posisi tim|Team position
 Prioritas|Priority
+Urgensi permintaan|Request urgency
+Urgensi|Urgency
+Prioritas otomatis dari klasifikasi.|Priority set automatically from the classification.
+Lepas untuk memuat ulang|Release to refresh
+Tarik lagi untuk memuat ulang|Pull further to refresh
+Memuat ulang…|Refreshing…
+Halaman diperbarui|Page refreshed
+Data diperbarui. Isian Anda tetap di tempatnya.|Data refreshed. Your entries are untouched.
+Tidak ada internet. Yang tampil data tersimpan terakhir.|No internet. Showing the last saved data.
+Job ini|This job
 Produk|Products
 Produk serahan|Deliverables
 Produktivitas|Productivity

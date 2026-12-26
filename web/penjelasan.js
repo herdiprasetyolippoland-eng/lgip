@@ -399,7 +399,8 @@ bulan laporan|Bulan yang dirangkum dalam laporan.
 judul;judul pekerjaan;judul pekerjaan (sesuai permintaan);judul job;judul penugasan;judul produk serahan|Nama singkat pekerjaan yang mudah dikenali tim.
 uraian;uraian pekerjaan;uraian / instruksi;uraian / instruksi lapangan;instruksi lapangan;instruksi|Apa yang harus dikerjakan dan hal khusus yang perlu diperhatikan.
 instruksi pengolahan / keluaran yang diminta|Hasil olahan apa yang diminta dan dalam bentuk apa.
-prioritas|Tinggi untuk yang harus didahulukan.
+prioritas|P1 sampai P4, otomatis dari klasifikasi. Mengurutkan job PIC yang tenggatnya sama.
+urgensi permintaan|Tinggi untuk permintaan yang harus segera dijadikan job.
 klasifikasi job;jenis job|Kelompok pekerjaan. Menentukan data yang harus dikirim dan hasil akhirnya.
 type job|Cara atau metode pengukuran untuk klasifikasi ini.
 object pekerjaan;objek pekerjaan;objek;objek / bagian yang dikerjakan|Benda atau bagian yang diukur, misalnya jalan, saluran, atau kavling.

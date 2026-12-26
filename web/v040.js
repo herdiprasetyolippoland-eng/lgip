@@ -191,7 +191,7 @@ PAGES.workorders = async m => {
      {l:'Peminta', f:r => `${esc((WO_SRC.find(x => x[0] === r.source) || [, r.source])[1])}<div class="muted" style="font-size:11.5px">${esc([r.requesting_division, r.requester_name].filter(Boolean).join(' · '))}${r.reference_no ? ' · ref ' + esc(r.reference_no) : ''}</div>`},
      {l:'Pekerjaan', f:r => `<b>${esc(r.title)}</b><div class="muted" style="font-size:12px">${esc(jobType(r.job_type))}${r.location_text ? ' · ' + esc(r.location_text) : ''} ${sowTag(r.sow_code)}</div>`},
      {l:'Tim', f:r => esc(r.region_code)}, {l:'Proyek', f:r => esc(r.project_code || '—')},
-     {l:'Prioritas', f:r => tag(['', 'Tinggi', 'Sedang', 'Rendah'][r.priority], ['', 'crit', 'warn', 'info'][r.priority])},
+     {l:'Urgensi', f:r => tag(['', 'Tinggi', 'Sedang', 'Rendah'][r.priority], ['', 'crit', 'warn', 'info'][r.priority])},
      {l:'Tenggat', f:r => fmtD(r.due_date)},
      {l:'Job', f:r => r.jobs ? `<a href="#" onclick="woJobs('${r.id}','${esc(r.code)}');return false">${r.jobs} job</a> · ${esc(r.pic_names || '')}<div>${meter(r.progress_pct || 0)}</div>` : '<span class="muted">belum ada</span>'},
      {l:'Status', f:r => st(r.status) + (r.siap_ditutup ? ' ' + tag('Siap ditutup', 'good') : '') + (r.status_note ? `<div class="muted" style="font-size:11.5px">${esc(r.status_note)}</div>` : '')},
@@ -209,7 +209,7 @@ window.woForm = async id => {
     {n:'title', l:'Judul pekerjaan', v:w.title, req:1}, {n:'description', l:'Uraian / lingkup', type:'textarea', v:w.description},
     {type:'row', items:[{n:'job_type', l:'Jenis pekerjaan (lapangan / studio)', type:'select', v:w.job_type, opts:[...JOB_TYPES_L.map(([k, l]) => [k, 'Lapangan — ' + l]), ...JOB_TYPES_S.map(([k, l]) => [k, 'Studio — ' + l])]}, {n:'region_id', l:'Tim regional', type:'select', req:1, v:w.region_id, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`])}]},
     {type:'row', items:[{n:'project_id', l:'Proyek (bila sudah ada)', type:'select', v:w.project_id, opts:projOpts()}, {n:'location_text', l:'Lokasi', v:w.location_text}]}, sowField(w.sow_code),
-    {type:'row', items:[{n:'priority', l:'Prioritas', type:'select', req:1, v:w.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]},
+    {type:'row', items:[{n:'priority', l:'Urgensi permintaan', type:'select', req:1, v:w.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]},
                         {n:'requested_date', l:'Tanggal permintaan', type:'date', v:w.requested_date}, {n:'due_date', l:'Tenggat', type:'date', v:w.due_date}]},
   ], async d => {
     const row = {...d, priority:+d.priority, region_id:+d.region_id};
@@ -245,7 +245,7 @@ PAGES.assignments = async (m, fixedCat) => {
   if (fs === 'aktif') q = q.in('status', ['planned','in_progress','submitted','returned']);
   if (cat) q = q.eq('category', cat);
   if (fixedCat === 'studio') q = q.eq('assigned_to', S.me.id);
-  const [rows, wos, stg] = await Promise.all([run(q.limit(400)), run(sb.from('work_orders').select('id,code')), run(sb.from('v_job_stage').select('id,stage_code,stage_name,progress_pct'))]);
+  const [rows, wos, stg] = await Promise.all([run(q.limit(400)).then(x => x.sort(ur24)), run(sb.from('work_orders').select('id,code')), run(sb.from('v_job_stage').select('id,stage_code,stage_name,progress_pct'))]);
   const sg = id => stg.find(x => x.id === id) || {};
   const woc = id => wos.find(w => w.id === id)?.code;
   const today = todayW(), mine = r => r.assigned_to === S.me.id || (r.team_member_ids || []).includes(S.me.id);
@@ -265,7 +265,7 @@ PAGES.assignments = async (m, fixedCat) => {
         ${r.status === 'submitted' ? `<div style="font-size:11.5px;color:var(--good)">Diajukan selesai ${fmtDT(r.submitted_at)}${r.submit_note ? ' — ' + esc(r.submit_note) : ''}</div>` : ''}`},
      {l:'PIC · tim', f:r => esc(userName(r.assigned_to)) + (r.team_member_ids?.length ? `<div class="muted" style="font-size:11px">+ ${r.team_member_ids.map(userName).join(', ')}</div>` : '')},
      {l:'Diterima', f:r => r.accepted_at ? `<span class="muted" style="font-size:12px">${fmtDT(r.accepted_at)}</span>` : tag('Belum', 'warn')},
-     {l:'Prioritas', f:r => tag(['', 'Tinggi', 'Sedang', 'Rendah'][r.priority], ['', 'crit', 'warn', 'info'][r.priority])},
+     {l:'Prioritas', f:r => prT(r.prio)},
      {l:'Tenggat', f:r => fmtD(r.due_date) + (r.due_date < today && ['planned','in_progress','returned'].includes(r.status) ? ' ' + tag('Terlambat', 'crit') : '')},
      {l:'Tahap', f:r => { const g = sg(r.id); return tag(`${g.stage_code || ''} ${g.stage_name || ''}`, stageKind(g.stage_code)) + (r.status === 'returned' ? tag('Dikembalikan', 'serious') : '') + (r.on_hold ? `<div class="muted" style="font-size:11.5px">Hold sejak ${fmtDT(r.hold_at)}: ${esc(r.hold_reason)}</div>` : ''); }},
      {l:'Progres', f:r => meter(sg(r.id).progress_pct || 0) + (r.progress_pct ? `<div class="muted" style="font-size:11px">Laporan PIC ${num(r.progress_pct)}%</div>` : '')},
