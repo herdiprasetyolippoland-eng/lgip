@@ -1,6 +1,6 @@
 """Uji v1.4.0: CRS otomatis, zona salah, register berita acara, versi, laporan bulanan, hak akses (rollback)."""
 import os, hashlib
-src = open(os.path.join(os.path.dirname(__file__), "test_v061.py")).read(); exec(compile(src[:src.index('S1 = lambda')], 'h', 'exec'))
+src = open(os.path.join(os.path.dirname(__file__), "arsip", "test_v061.py")).read(); exec(compile(src[:src.index('S1 = lambda')], 'h', 'exec'))
 from pyproj import Transformer
 H = []
 def cek(n, x, k=''): H.append(bool(x)); print('LULUS' if x else 'GAGAL', n, '' if x else k)

@@ -1,6 +1,6 @@
 """Uji v1.3.1: matriks hak akses peran x wilayah untuk fungsi dan tabel v1.3.x, dan QA/QC Q14 Q15 (rollback)."""
 import os
-src = open(os.path.join(os.path.dirname(__file__), "test_v061.py")).read(); exec(compile(src[:src.index('S1 = lambda')], 'h', 'exec'))
+src = open(os.path.join(os.path.dirname(__file__), "arsip", "test_v061.py")).read(); exec(compile(src[:src.index('S1 = lambda')], 'h', 'exec'))
 H = []
 def cek(n, x): H.append(x); print('LULUS' if x else 'GAGAL', n)
 def coba(u, s, a=()):

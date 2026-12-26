@@ -1,6 +1,6 @@
 """Uji v1.6.0: kode klasifikasi, permintaan lintas divisi, lama pekerjaan, titik kontrol lengkap, notifikasi versi (rollback)."""
 import os, datetime as dt
-src = open(os.path.join(os.path.dirname(__file__), "test_v061.py")).read(); exec(compile(src[:src.index('S1 = lambda')], 'h', 'exec'))
+src = open(os.path.join(os.path.dirname(__file__), "arsip", "test_v061.py")).read(); exec(compile(src[:src.index('S1 = lambda')], 'h', 'exec'))
 H = []
 def cek(n, x, k=''): H.append(bool(x)); print('LULUS' if x else 'GAGAL', n, '' if x else k)
 def gagal(u, s, a=()):

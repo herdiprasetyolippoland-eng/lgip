@@ -74,6 +74,15 @@ check("Dasar ditandai standar selama job selesai belum 20", all(p["dasar"] == "s
 as_user(U["sh"]); w = one("insert into work_orders(title,requesting_division,requester_name,reference_no,location_id,due_date) values ('WO uji','LAC','B','W26',%s,%s) returning id", (L["CRESTWD"], H(-1))); sup(); q("set local lgip.bypass_guard='on'"); q("update assignments set work_order_id=%s where id in (%s,%s)", (w, a, b)); q("set local lgip.bypass_guard='off'")
 R = PR(); W = [x for x in R["wo"] if x["judul"] == "WO uji"]; check("Work Order: perkiraan dari job terlama, ditandai terlambat", len(W) == 1 and W[0]["job_aktif"] == 2 and W[0]["risiko"] == "telat" and W[0]["selesai"] >= JB(R, b)["selesai"], W)
 
+# --- 5b. target tidak wajib; job selesai memakai angka laporan hasil akhir
+g = job("topografi", "Blok G tanpa target", H(8)); R = PR(); x = JB(R, g); check("Job tanpa target tetap punya perkiraan dari durasi baku", x["target"] is None and x["dasar"] == "standar" and x["selesai"] is not None, x)
+as_user(U["dpk1"]); q("select setujui_data(%s,'bersyarat','Uji: berkas pendukung menyusul')", (a,)); rp = uuid.uuid4(); q("insert into processing_reports(id,project_id,assignment_id,handover_ids,file_ids,summary,issues,points_processed,area_ha,submitted_by,periksa) values (%s,%s,%s,%s,'{}','akhir','tanpa berkas, uji',31,0.91,%s,'lolos')", (rp, pj(a), a, [h1], U["dpk1"]))
+as_user(U["sh"]); r = one("select realisasi_job(%s)", (a,)); check("Laporan belum disetujui: belum menjadi sumber", r["sumber"] == "olah" and r["laporan"]["disetujui"] is None, r["laporan"])
+m = fails("select decide('processing_report',%s,'approved',null)", (rp,)); r = one("select realisasi_job(%s)", (a,)); check("Laporan disetujui tetapi belum dipublikasikan: masih memakai hasil olah", r["sumber"] == "olah" and r["laporan"]["disetujui"] is not None, r["laporan"])
+as_user(U["dpk1"]); m2 = fails("select publikasikan(%s)", (a,)); m = m or m2; sup(); st = one("select status::text from assignments where id=%s", (a,)); as_user(U["sh"]); r = one("select realisasi_job(%s)", (a,))
+check("Job selesai (dipublikasikan ke Repository): realisasi dari laporan hasil akhir yang disetujui", m == "" and st == "approved" and r["sumber"] == "laporan" and abs(r["nilai"] - 0.91) < 0.001 and r["laporan"]["titik"] == 31, (m, m2, st, r["sumber"], r["laporan"])); R = PR()
+check("Job selesai keluar dari daftar aktif dan masuk hitungan riwayat", str(a) not in [j["id"] for j in R["job"]] and R["job_selesai"] >= 1, R["job_selesai"])
+
 # --- 6. akses dan sifat hanya-baca
 for u, n in (("svk", "PIC pemilik job"), ("svc", "PIC wilayah lain"), ("dpk1", "Data Processing wilayahnya"), ("khafidin", "Data Processing wilayah lain")):
     as_user(U[u]); check(f"{n}: prakiraan ditolak", "Section Head" in fails("select prakiraan()")); check(f"{n}: rincian realisasi ditolak", "Section Head" in fails("select realisasi_job(%s)", (a,)))

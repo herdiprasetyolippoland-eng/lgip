@@ -8,7 +8,7 @@
   const P26 = {D:null, tim:'', buka:null};
   const PERAN26 = ['team_leader','admin'];   // hanya Section Head; database menolak peran lain
   const RS26 = {telat:['Berpotensi terlambat','crit'], rawan:['Rawan','warn'], aman:['Aman','good'], tanpa_tenggat:['Tanpa tenggat','info']};
-  const SB26 = {olah:'hasil olah', kirim:'kiriman PIC', ketik:'laporan harian'};
+  const SB26 = {laporan:'laporan hasil akhir', olah:'hasil olah', kirim:'kiriman PIC', ketik:'laporan harian'};
   const DS26 = {laju:'dari laju job ini', standar:'dari durasi baku', diajukan:'sudah diajukan selesai'};
   const tg26 = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('id-ID', {day:'2-digit', month:'short'}) : '—';
   const ag26 = (v, d = 2) => v == null ? '—' : (+v).toLocaleString('id-ID', {maximumFractionDigits:d});
@@ -51,7 +51,7 @@
     <div class="st26"><div><b>${J.length}</b><small>Job aktif</small></div><div class="k26"><b>${n('telat')}</b><small>Berpotensi terlambat</small></div><div class="w26"><b>${n('rawan')}</b><small>Rawan bila hujan atau laju turun</small></div><div class="g26"><b>${n('aman')}</b><small>Aman</small></div><div><b>${D.ringkas.hujan14 ?? 0}</b><small>Hari hujan, 14 hari terakhir</small></div></div>
     <div class="card"><h2 style="margin-top:0">Perkiraan selesai dan potensi terlambat</h2>
       ${J.length ? `<table class="tb26"><thead><tr><th>Job</th><th>Realisasi</th><th>Laju</th><th>Perkiraan selesai</th><th>Tenggat</th><th>Status dan sebab</th></tr></thead><tbody>${J.map(baris26).join('')}</tbody></table>` : '<div class="ks26">Tidak ada job aktif.</div>'}
-      <div class="ct26">Realisasi memakai hasil olah bila sudah ada, lalu kiriman PIC, lalu angka laporan harian. Luas dihitung dari poligon terluar sebaran titik, jadi untuk area yang bentuknya berlekuk angkanya sedikit lebih besar dari luas sebenarnya. Klik baris untuk rincian per hari.</div></div>
+      <div class="ct26">Job yang sudah selesai memakai angka laporan hasil akhir. Job berjalan memakai hasil olah bila sudah ada, lalu kiriman PIC, lalu angka laporan harian. Target pada job tidak wajib; tanpa target, perkiraan memakai durasi baku. Luas dihitung dari poligon terluar sebaran titik, jadi untuk area yang bentuknya berlekuk angkanya sedikit lebih besar dari luas sebenarnya. Klik baris untuk rincian per hari.</div></div>
     <div class="card"><h2 style="margin-top:0">Work Order</h2>
       ${W.length ? `<table class="tb26"><thead><tr><th>Work Order</th><th>Job aktif</th><th>Perkiraan selesai</th><th>Tenggat</th><th>Status</th></tr></thead><tbody>${W.map(w => { const [l, k] = RS26[w.risiko] || ['—', 'info']; return `<tr><td><div class="jd26">${esc(w.judul || '')}</div><div class="kd26">${esc(w.kode)}</div></td><td>${w.job_aktif} dari ${w.job}</td><td><b>${tg26(w.selesai)}</b><div class="kc26">paling lambat ${tg26(w.lambat)}</div></td><td>${tg26(w.tenggat)}</td><td>${pil26(k, l)}</td></tr>`; }).join('')}</tbody></table>` : '<div class="ks26">Belum ada Work Order dengan job aktif.</div>'}
       <div class="ct26">Perkiraan Work Order mengikuti job yang paling lama selesainya.</div></div>
@@ -69,6 +69,7 @@
       <table class="tb26"><thead><tr><th>Sumber</th><th class="right">Titik</th><th class="right">Luas (ha)</th><th>Keterangan</th></tr></thead><tbody>
         <tr><td>Kiriman PIC</td><td class="right">${ag26(r.kirim.titik, 0)}</td><td class="right">${ag26(r.kirim.luas_ha)}</td><td>${r.kirim.berkas} berkas ukur</td></tr>
         <tr><td>Hasil olah</td><td class="right">${ag26(r.olah.titik, 0)}</td><td class="right">${ag26(r.olah.luas_ha)}</td><td>${r.olah.berkas ? `${r.olah.berkas} berkas, QA/QC ${esc(r.olah.qa || 'belum diperiksa')}` : 'belum diolah'}</td></tr>
+        ${r.laporan?.disetujui ? `<tr><td>Laporan hasil akhir</td><td class="right">${ag26(r.laporan.titik, 0)}</td><td class="right">${ag26(r.laporan.luas_ha)}</td><td>disetujui ${tg26(String(r.laporan.disetujui).slice(0, 10))}</td></tr>` : ''}
         <tr><td>Laporan harian (ketikan)</td><td class="right">${ag26(r.ketik.titik, 0)}</td><td class="right">${ag26(r.ketik.luas_ha)}</td><td>pembanding</td></tr></tbody></table>
       <h2>Per hari</h2>${r.harian.length ? `<table class="tb26"><thead><tr><th>Tanggal</th><th class="right">Titik terkirim</th><th class="right">Titik ketikan</th><th class="right">Luas ketikan</th><th>Cuaca</th></tr></thead><tbody>${r.harian.map(h => `<tr><td>${tg26(h.tgl)}</td><td class="right">${ag26(h.titik_kirim, 0)}</td><td class="right">${ag26(h.titik_ketik, 0)}</td><td class="right">${ag26(h.luas_ketik)}</td><td>${h.hujan ? pil26('warn', h.cuaca && h.cuaca !== 'Cerah' && h.cuaca !== 'Berawan' ? h.cuaca : 'Kendala cuaca') : esc(h.cuaca || '—')}${h.dari_catatan ? ' <span class="kc26">dari catatan</span>' : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="ks26">Belum ada data harian.</div>'}
       <div style="text-align:right;margin-top:12px"><button onclick="closeModal()">Tutup</button></div>`; $('#modal').style.display = 'flex'; };

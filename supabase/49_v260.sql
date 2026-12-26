@@ -40,9 +40,11 @@ language sql stable security definer set search_path = public as $$
          coalesce(c.teks, false) and not (coalesce(c.r >= 3, false) or coalesce(c.kat, false))
     from h left join kirim k using (tgl) left join ketik t using (tgl) left join cu c using (tgl) where h.tgl is not null order by 1 $$;
 
--- realisasi satu job: terkirim PIC, hasil olah, dan ketikan laporan harian (tanpa pemeriksaan akses; dipakai fungsi lain)
+-- realisasi satu job: terkirim PIC, hasil olah, ketikan laporan harian, dan laporan hasil akhir (tanpa pemeriksaan akses; dipakai fungsi lain).
+-- Job yang SUDAH SELESAI memakai angka laporan hasil akhir yang disetujui; job berjalan memakai hasil olah, kiriman PIC, lalu ketikan.
+-- Target luas atau titik pada job tidak wajib: tanpa target, perkiraan selesai memakai durasi baku jenis pekerjaannya.
 create or replace function realisasi_inti(p uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare a assignments%rowtype; sat text; k_t int; k_ha numeric; k_b int; o_t int; o_ha numeric; o_b int; o_qa text; t_t int; t_ha numeric; nilai numeric; sumber text; begin
+declare a assignments%rowtype; sat text; k_t int; k_ha numeric; k_b int; o_t int; o_ha numeric; o_b int; o_qa text; t_t int; t_ha numeric; l_t int; l_ha numeric; l_at timestamptz; nilai numeric; sumber text; begin
   select * into a from assignments where id = p; if not found then return null; end if;
   select target_unit into sat from ref_job_type where key = a.job_type;
   -- terkirim PIC: berkas mentah yang tidak dikembalikan
@@ -56,7 +58,11 @@ declare a assignments%rowtype; sat text; k_t int; k_ha numeric; k_b int; o_t int
   select case when bool_or(x.result = 'fail') then 'gagal' when bool_or(x.result = 'conditional') then 'bersyarat' when bool_or(x.result = 'pass') then 'lolos' end into o_qa
     from (select distinct on (q.file_id) q.result from qaqc_runs q join survey_files f on f.id = q.file_id where f.assignment_id = p and f.stage <> 'raw' order by q.file_id, q.run_at desc) x;
   select coalesce(sum(points_collected), 0), coalesce(sum(area_ha), 0) into t_t, t_ha from field_reports where assignment_id = p and user_id = a.assigned_to;
-  if sat = 'ha' then
+  -- laporan hasil akhir: laporan olah terakhir yang disetujui Section Head
+  select points_processed, area_ha, reviewed_at into l_t, l_ha, l_at from processing_reports where assignment_id = p and status = 'approved' order by reviewed_at desc nulls last, submitted_at desc limit 1;
+  if a.status = 'approved' and sat = 'ha' and l_ha > 0 then nilai := l_ha; sumber := 'laporan';
+  elsif a.status = 'approved' and coalesce(sat, 'titik') <> 'ha' and l_t > 0 then nilai := l_t; sumber := 'laporan';
+  elsif sat = 'ha' then
     if o_t >= 3 then nilai := o_ha; sumber := 'olah'; elsif k_t >= 3 then nilai := k_ha; sumber := 'kirim'; else nilai := t_ha; sumber := 'ketik'; end if;
   else
     if o_t > 0 then nilai := o_t; sumber := 'olah'; elsif k_t > 0 then nilai := k_t; sumber := 'kirim'; else nilai := t_t; sumber := 'ketik'; end if;
@@ -64,7 +70,8 @@ declare a assignments%rowtype; sat text; k_t int; k_ha numeric; k_b int; o_t int
   return jsonb_build_object('satuan', sat, 'nilai', round(coalesce(nilai, 0), 2), 'sumber', sumber,
     'kirim', jsonb_build_object('titik', k_t, 'luas_ha', round(k_ha, 2), 'berkas', k_b),
     'olah',  jsonb_build_object('titik', o_t, 'luas_ha', round(o_ha, 2), 'berkas', o_b, 'qa', o_qa),
-    'ketik', jsonb_build_object('titik', t_t, 'luas_ha', round(t_ha, 2))); end $$;
+    'ketik', jsonb_build_object('titik', t_t, 'luas_ha', round(t_ha, 2)),
+    'laporan', jsonb_build_object('titik', l_t, 'luas_ha', l_ha, 'disetujui', l_at)); end $$;
 
 -- realisasi satu job, dengan rincian harian dan cuaca (Portal: rincian job)
 create or replace function realisasi_job(p uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
