@@ -267,7 +267,8 @@ async function boot(){
   switchApp(((location.hash==='#cc' && is(...CC_ROLES)) || is('executive','head_geodetic')) ? 'cc' : 'portal');
 }
 async function claimAdmin(){ const r = await run(sb.rpc('claim_first_admin')); toast(r); setTimeout(()=>location.reload(),1200); }
-sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.me) boot(); if(ev==='SIGNED_OUT') showLogin(); });
+// S.mulai: boot sedang berjalan. Tanpa ini, tanda SIGNED_IN yang datang saat sesi dipulihkan menjalankan boot kedua dan semua data dimuat dua kali.
+sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.me && !S.mulai) boot(); if(ev==='SIGNED_OUT') showLogin(); });
 
 async function loadMaster(){
   const [r,p,u,d,sw,js,rl] = await Promise.all([
@@ -948,7 +949,7 @@ PAGES.cc_decision = async m => {
      <button class="sm" onclick="navigator.clipboard.writeText($('#sumTxt').textContent);toast('Disalin — tempel ke email / Teams')">Salin ringkasan</button></div>`;
 };
 
-window.addEventListener('DOMContentLoaded', () => boot());
+window.addEventListener('DOMContentLoaded', () => { S.mulai = true; Promise.resolve(boot()).finally(() => { S.mulai = false; }); });
 </script>
 <script src="stage34.js"></script>
 <script src="v030.js"></script>
