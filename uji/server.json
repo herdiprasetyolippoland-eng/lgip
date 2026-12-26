@@ -1,0 +1,8 @@
+{
+  "_catatan": "Lingkungan UJI (proyek Supabase LGIP-UJI). Hanya kunci publik (peran anon) yang boleh ada di sini. Bukan data kerja.",
+  "SUPABASE_URL": "https://iwlacljhmlzsbfumvsms.supabase.co",
+  "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3bGFjbGpobWx6c2JmdW12c21zIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzMDUwMjcsImV4cCI6MjExMzg4MTAyN30.MVmLWsVFdjXBW0D3P8fzTL4xppqNBQp15HS5QXlE7DE",
+  "PORTAL_URL": "https://herdiprasetyolippoland-eng.github.io/lgip/uji/",
+  "APP_NAME": "LGIP UJI (bukan data kerja)",
+  "SERVER_NAMA": "Server UJI"
+}

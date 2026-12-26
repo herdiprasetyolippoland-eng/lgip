@@ -30,6 +30,8 @@ jobs:
           sed -i -E "s/(<script src=\"[^\"?]+\.js)\"/\1?v=$V\"/g" site/web/index.html site/web/permintaan.html
           sed -i "s/^const CACHE = '[^']*'/const CACHE = 'lgip-field-$V'/" site/field/sw.js
           grep -c "?v=$V" site/web/index.html
+          # Salinan untuk lingkungan UJI (proyek Supabase LGIP-UJI) di alamat .../uji/, dengan pita penanda
+          python3 uji/susun.py site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
