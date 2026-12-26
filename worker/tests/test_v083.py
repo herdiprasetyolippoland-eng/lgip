@@ -1,0 +1,20 @@
+"""LGIP v0.8.3 — kode 0.2 dan 0.3, chat Section Head dengan semua anggota, Section Head sebagai administrator."""
+import sys, uuid, json, psycopg
+exec(open(__file__.replace("test_v083", "test_v062")).read().split('JOB = "insert')[0])
+JOB = "insert into assignments(id,title,object_name,job_type,category,assigned_to,team_member_ids,location_id,work_date,due_date,target_area_ha,accepted_at) values (%s,'B',%s,'topografi','lapangan',%s,%s,%s,current_date,current_date+3,1,now()) returning 1"
+j = uuid.uuid4(); as_user(U["sh"]); q(JOB, (j, "B1", U["svk"], [U["ask"]], L["CRESTWD"])); K = one("select job_code from assignments where id=%s", (j,)); pid = one("select project_id from assignments where id=%s", (j,)); sup(); q("select set_config('lgip.bypass_guard','on',true)")
+def ho(*f): h = uuid.uuid4(); return q("insert into data_handovers(id,project_id,assignment_id,from_user,photo_paths) values (%s,%s,%s,%s,%s) returning id,photo_names", (h, pid, j, U["svk"], [f"x/{h}/{n}" for n in f]))[0]
+a = ho("A.JPG", "b.jpg"); check("Foto pertama 0.3_kode, kedua -02", a["photo_names"] == [f"0.3_{K}.jpg", f"0.3_{K}-02.jpg"], a); check("Kiriman kedua melanjutkan nomor", ho("c.png")["photo_names"] == [f"0.3_{K}-03.png"])
+r = uuid.uuid4(); q("insert into field_reports(id,client_id,assignment_id,user_id,report_date,activities) values (%s,%s,%s,%s,current_date,'x') returning 1", (r, r, j, U["svk"])); check("Foto laporan harian memakai urutan yang sama", q("insert into field_photos(client_id,report_id,storage_path) values (gen_random_uuid(),%s,'y/z.jpeg') returning std_name", (r,))[0]["std_name"] == f"0.3_{K}-04.jpeg")
+i = uuid.uuid4(); check("Berkas foto ikut urutan", q("insert into survey_files(id,project_id,assignment_id,handover_id,file_name,format,storage_path,stage,peran) values (%s,%s,%s,%s,'d.jpg','LAINNYA','q/d.jpg','raw','ukur') returning std_name", (i, pid, j, a["id"]))[0]["std_name"] == f"0.3_{K}-05.jpg")
+i = uuid.uuid4(); check("Berita acara 0.2", q("insert into survey_files(id,project_id,assignment_id,handover_id,file_name,format,storage_path,stage,peran) values (%s,%s,%s,%s,'ba.pdf','PDF','q/ba.pdf','raw','berita_acara') returning std_name", (i, pid, j, a["id"]))[0]["std_name"] == f"0.2_{K}.pdf")
+q("update data_handovers set photo_paths = photo_paths || array['x/baru.jpg'] where id=%s returning 1", (a["id"],)); check("Nama lama tetap saat foto ditambah", one("select photo_names from data_handovers where id=%s", (a["id"],)) == [f"0.3_{K}.jpg", f"0.3_{K}-02.jpg", f"0.3_{K}-06.jpg"])
+as_user(U["svk"]); check("Daftar foto job", len(one("select foto_job(%s)", (j,))) == 5); as_user(U["svk2"]); check("PIC lain tidak melihat foto", one("select foto_job(%s)", (j,)) is None)
+tulis = lambda u, r, t: (as_user(U[u]), fails("insert into chat_messages(id,pic_id,user_id,body) values (gen_random_uuid(),%s,%s,%s)", (U[r], U[u], t)))[1]
+for x in ("svk","svk2","svc","ask","dpk1","dpk2"): check(f"Section Head chat dengan {x}", tulis("sh", x, "halo") == ""); check(f"{x} membalas di ruangnya", tulis(x, x, "siap") == "")
+for u, r in (("svk","ask"),("ask","svk"),("svk","svk2"),("dpk1","dpk2"),("dpk1","ask"),("svk","dpk1"),("hm","ask"),("hm","sh")): check(f"{u} ditolak di ruang {r}", tulis(u, r, "x") != "")
+check("Data Processing tetap di ruang PIC wilayahnya", tulis("dpk1", "svk", "x") == ""); check("Section Head tidak punya ruang sendiri", tulis("sh", "sh", "x") != "")
+as_user(U["ask"]); R = one("select chat_ruang()"); check("Asisten hanya satu ruang", len(R) == 1 and R[0]["baru"] == 1, R); check("Judul notifikasi asisten", one("select title from notifications where kind='chat'") == "Chat Section Head")
+as_user(U["sh"]); check("Section Head berhak administrator", one("select has_role('admin')") is True and one("select my_role()::text") in ("team_leader","admin")); check("Section Head boleh mengatur regional", fails("update regions set coverage=coverage where id=1") == "")
+for u in ("dpk1","svk","hm"): as_user(U[u]); check(f"{u} bukan administrator", one("select has_role('admin')") is False)
+c.rollback(); print("HASIL v0.8.3: %d/%d uji lulus" % (N[0], sum(N))); sys.exit(N[1] > 0)

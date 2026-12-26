@@ -17,4 +17,5 @@ if peran != "anon": sys.exit(f"Kunci di config.js berperan {peran}. Hanya kunci 
 PY
 mkdir -p "$T/field"; cp index.html config.js "$T/"; cp -r web "$T/"; cp -r field/www/. "$T/field/"; cp config.js "$T/field/config.js"
 python3 field/tools/pustaka.py "$T/field/vendor"
+python3 field/tools/pustaka.py "$T/web/vendor" portal
 echo "Situs siap di $T"

@@ -13,24 +13,174 @@ from __future__ import annotations
 import io
 import json
 import math
+import re
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.tri as mtri  # noqa: E402
 import numpy as np  # noqa: E402
 import rasterio  # noqa: E402
-import triangle as tr  # noqa: E402
+import pythoncdt as cdt  # noqa: E402  (CDT, MPL-2.0; pengganti Shewchuk Triangle yang tidak bebas untuk produk komersial)
 from matplotlib import colormaps  # noqa: E402
 from PIL import Image  # noqa: E402
 from rasterio.transform import from_origin  # noqa: E402
 from rasterio.warp import Resampling, calculate_default_transform, reproject, transform_bounds  # noqa: E402
 from scipy import ndimage  # noqa: E402
+import shapely  # noqa: E402
 from shapely import contains_xy  # noqa: E402
 from shapely.geometry import Polygon  # noqa: E402
 
 SLOPE_CLASSES = [(0, 2, "Datar (0–2%)"), (2, 8, "Landai (2–8%)"), (8, 15, "Agak curam (8–15%)"),
                  (15, 25, "Curam (15–25%)"), (25, 40, "Sangat curam (25–40%)"), (40, 1e9, "Terjal (>40%)")]
 ASPECT_NAMES = ["Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Daya", "Barat", "Barat Laut"]
+
+
+# ---------------------------------------------------------------------------
+# Delaunay terbatas
+# ---------------------------------------------------------------------------
+def pecah_breakline(v: np.ndarray, seg: np.ndarray, tol: float = 1e-6, rapat: float = 0.001):
+    """Menyiapkan breakline agar tidak ada yang bersilangan, sama dengan `pecah` di mesin terrain HP
+    (field/www/tin.js): breakline yang melewati titik lain dipecah di titik itu, dan dua breakline yang
+    bersilangan dipecah di titik potongnya. Tinggi titik potong diambil dari breakline yang lebih dulu
+    ada di daftar. Titik potong yang jatuh pada titik yang sudah ada (≤ `rapat`) memakai titik itu.
+    v: n×3 dalam koordinat lokal. Mengembalikan (v baru, seg baru, jumlah titik potong baru,
+    jumlah persilangan yang tingginya berbeda > 5 cm)."""
+    seg = np.asarray(seg, int).reshape(-1, 2)
+    if not len(seg):
+        return v, seg, 0, 0
+    m, n0 = len(seg), len(v)
+    A, B = v[seg[:, 0]], v[seg[:, 1]]
+    d = B[:, :2] - A[:, :2]
+    L2 = (d ** 2).sum(1)
+    L = np.sqrt(L2)
+    garis = shapely.linestrings(np.stack([A[:, :2], B[:, :2]], axis=1))
+    potong = [[] for _ in range(m)]                       # per segmen: (t, indeks simpul)
+    # 1. titik lain yang tepat berada pada segmen
+    q, i = shapely.STRtree(shapely.points(v[:, :2])).query(garis, predicate="dwithin", distance=tol)
+    if len(q):
+        w = v[i, :2] - A[q, :2]
+        t = (w * d[q]).sum(1) / L2[q]
+        jarak = np.abs(w[:, 0] * d[q, 1] - w[:, 1] * d[q, 0]) / L[q]
+        ok = (i != seg[q, 0]) & (i != seg[q, 1]) & (t > 0) & (t < 1) & (jarak < tol)
+        for qq, tt, ii in zip(q[ok].tolist(), t[ok].tolist(), i[ok].tolist()):
+            potong[qq].append((tt, ii))
+    # 2. segmen yang bersilangan: r lebih dulu daripada q
+    q, r = shapely.STRtree(garis).query(garis, predicate="intersects")
+    ok = r < q
+    q, r = q[ok], r[ok]
+    ok = (seg[q, 0] != seg[r, 0]) & (seg[q, 0] != seg[r, 1]) & (seg[q, 1] != seg[r, 0]) & (seg[q, 1] != seg[r, 1])
+    q, r = q[ok], r[ok]
+    baru, beda, tambah = 0, 0, []
+    if len(q):
+        urut = np.lexsort((r, q))
+        q, r = q[urut], r[urut]
+        u, w_ = d[q], d[r]
+        den = u[:, 0] * w_[:, 1] - u[:, 1] * w_[:, 0]
+        ea = A[r, :2] - A[q, :2]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (ea[:, 0] * w_[:, 1] - ea[:, 1] * w_[:, 0]) / den
+            k = (ea[:, 0] * u[:, 1] - ea[:, 1] * u[:, 0]) / den
+        ok = (den != 0) & (t > 1e-9) & (t < 1 - 1e-9) & (k > 1e-9) & (k < 1 - 1e-9)
+        q, r, t, k = q[ok], r[ok], t[ok], k[ok]
+        px = A[q, 0] + t * d[q, 0]
+        py = A[q, 1] + t * d[q, 1]
+        z1 = A[q, 2] + t * (B[q, 2] - A[q, 2])
+        z2 = A[r, 2] + k * (B[r, 2] - A[r, 2])
+        kunci = {(a, b): idx for idx, (a, b) in enumerate(np.round(v[:, :2] / rapat).astype(np.int64).tolist())}
+        for qq, rr, tt, kk, x, y, za, zb in zip(q.tolist(), r.tolist(), t.tolist(), k.tolist(), px.tolist(), py.tolist(), z1.tolist(), z2.tolist()):
+            key = (round(x / rapat), round(y / rapat))
+            idx = kunci.get(key)
+            if idx is None:
+                idx = n0 + len(tambah)
+                kunci[key] = idx
+                tambah.append((x, y, zb))
+                baru += 1
+            if abs(za - zb) > 0.05:
+                beda += 1
+            if idx not in (seg[qq, 0], seg[qq, 1]):
+                potong[qq].append((tt, idx))
+            if idx not in (seg[rr, 0], seg[rr, 1]):
+                potong[rr].append((kk, idx))
+    if tambah:
+        v = np.vstack([v, np.array(tambah, float)])
+    out, sudah = [], set()
+    for (a, b), pt in zip(seg.tolist(), potong):
+        p = a
+        for _, ii in sorted(pt):
+            if ii != p:
+                e = (p, ii) if p < ii else (ii, p)
+                if e not in sudah:
+                    sudah.add(e)
+                    out.append((p, ii))
+            p = ii
+        if p != b:
+            e = (p, b) if p < b else (b, p)
+            if e not in sudah:
+                sudah.add(e)
+                out.append((p, b))
+    return v, np.array(out, int).reshape(-1, 2), baru, beda
+
+
+def delaunay_terbatas(v: np.ndarray, seg: np.ndarray, info: dict | None = None):
+    """Triangulasi Delaunay terbatas atas titik v (n×3: E, N, Z) dengan sisi wajib seg (m×2 indeks).
+
+    Memakai CDT (github.com/artem-ogre/CDT, MPL-2.0) lewat pythoncdt; hasilnya menutup convex hull.
+    Breakline lebih dulu disiapkan `pecah_breakline`, sehingga hasilnya sama dengan mesin terrain HP.
+    Mengembalikan (V, F): simpul k×3 (k ≥ n, n simpul pertama = v) dan segitiga j×3.
+    """
+    v = np.asarray(v, float)
+    seg = np.asarray(seg, int).reshape(-1, 2)
+    n = len(v)
+    asal = np.floor(v[0, :2]) if n else np.zeros(2)
+    lok = v.copy()
+    lok[:, :2] -= asal                                    # koordinat lokal: hitungan lebih teliti daripada di angka UTM
+    if n < 3 or np.linalg.matrix_rank(lok[:, :2] - lok[0, :2], tol=1e-9) < 2:
+        raise ValueError("Semua titik berada pada satu garis, jadi surface belum bisa dibentuk")
+    lok, seg2, baru, beda = pecah_breakline(lok, seg)
+    gagal = 0
+    while True:
+        t = cdt.Triangulation(cdt.VertexInsertionOrder.AUTO, cdt.IntersectingConstraintEdges.TRY_RESOLVE, 0.0)
+        t.insert_vertices(np.ascontiguousarray(lok[:, :2], dtype=np.float64))
+        try:
+            if len(seg2):
+                t.insert_edges(np.ascontiguousarray(seg2, dtype=np.uint32))
+            break
+        except RuntimeError as e:                         # breakline yang tidak bisa dipasang dilewati, seperti di HP
+            m = re.search(r"edges \((\d+), (\d+)\) and \((\d+), (\d+)\)", str(e))
+            if not m or gagal >= 50:
+                raise ValueError("Breakline tidak bisa dipasang ke surface. Periksa breakline yang bertumpuk atau bersilangan sangat rapat.") from e
+            a, b = sorted((int(m.group(1)), int(m.group(2))))
+            buang = (np.minimum(seg2[:, 0], seg2[:, 1]) == a) & (np.maximum(seg2[:, 0], seg2[:, 1]) == b)
+            if not buang.any():
+                raise ValueError("Breakline tidak bisa dipasang ke surface. Periksa breakline yang bertumpuk atau bersilangan sangat rapat.") from e
+            seg2 = seg2[~buang]
+            gagal += 1
+    t.erase_super_triangle()
+    va = t.vertices_array()
+    F = np.array(t.triangles_array()["vertices"], dtype=int).reshape(-1, 3)
+    if not len(F):
+        raise ValueError("Surface belum bisa dibentuk dari titik yang ada")
+    if len(va) < len(lok) or not (np.array_equal(va["x"][:len(lok)], lok[:, 0]) and np.array_equal(va["y"][:len(lok)], lok[:, 1])):
+        raise RuntimeError("Urutan simpul hasil triangulasi berubah")
+    V = np.empty((len(va), 3))
+    V[:, 0], V[:, 1] = va["x"] + asal[0], va["y"] + asal[1]
+    V[:len(lok), 2] = lok[:, 2]
+    V[:n, :2] = v[:, :2]                                  # titik masukan dikembalikan persis
+    if len(V) > len(lok):                                 # titik potong yang masih ditambahkan pustaka: tinggi dari breakline terdekat yang lebih dulu
+        A, B = lok[seg[:, 0]], lok[seg[:, 1]]
+        d = B[:, :2] - A[:, :2]
+        L2 = np.maximum((d ** 2).sum(1), 1e-300)
+        for i in range(len(lok), len(V)):
+            w = np.array([va["x"][i], va["y"][i]]) - A[:, :2]
+            u = np.clip((w * d).sum(1) / L2, 0.0, 1.0)
+            jarak = np.linalg.norm(w - u[:, None] * d, axis=1)
+            dekat = np.flatnonzero(jarak <= 1e-6)
+            k = int(dekat[0]) if len(dekat) else int(jarak.argmin())
+            V[i, 2] = A[k, 2] + u[k] * (B[k, 2] - A[k, 2])
+    if info is not None:
+        info["silang_beda_tinggi"] = int(beda)
+        info["breakline_dilewati"] = int(gagal)
+    return V, F
 
 
 # ---------------------------------------------------------------------------
@@ -47,8 +197,8 @@ class TIN:
     @classmethod
     def build(cls, xyz: np.ndarray, breaklines: list[np.ndarray] | None = None, boundary: Polygon | None = None,
               max_edge: float | None = None, dedupe_tol: float = 0.001):
-        """Delaunay terbatas (Shewchuk Triangle, switch 'p': PSLG tanpa titik tambahan kecuali
-        di perpotongan breakline). Titik dengan XY sama (≤ 1 mm) diambil yang pertama."""
+        """Delaunay terbatas (pustaka CDT): breakline menjadi sisi TIN, tanpa titik tambahan kecuali
+        di perpotongan breakline. Titik dengan XY sama (≤ 1 mm) diambil yang pertama."""
         info = {}
         pts = [np.asarray(xyz, float)]
         segs = []
@@ -69,12 +219,7 @@ class TIN:
         s = np.array([(inv[a], inv[b]) for a, b in segs if inv[a] != inv[b]], int).reshape(-1, 2)
         if len(v) < 3:
             raise ValueError("Titik terlalu sedikit untuk membentuk surface")
-        A = {"vertices": v[:, :2], "vertex_attributes": v[:, 2:3]}
-        if len(s):
-            A["segments"] = s
-        T = tr.triangulate(A, "pc" if len(s) else "")   # p: PSLG, c: tutup convex hull
-        V = np.column_stack([T["vertices"], T["vertex_attributes"][:, 0]])
-        F = T["triangles"]
+        V, F = delaunay_terbatas(v, s, info)
         info["titik_steiner"] = int(len(V) - len(v))
         # pangkas segitiga di luar batas / sisi terlalu panjang (tepi cembung)
         keep = np.ones(len(F), bool)

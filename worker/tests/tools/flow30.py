@@ -1,0 +1,56 @@
+# v2.4.0: prioritas P1 sampai P4, urutan tenggat sama, tarik untuk muat ulang, isi penyimpanan
+import t as tt, p as pp, subprocess, sys, re
+from playwright.sync_api import sync_playwright
+G=[]
+def ok(n,v,x=''): print('ok   ' if v else 'GAGAL',n,'' if v else x,flush=True); G.append(bool(v))
+def Q(s): return subprocess.run(['bash','/tmp/q.sh','app70',s],capture_output=True,text=True).stdout.strip()
+def AS(u,s): return subprocess.run(['bash','/tmp/as.sh','app70',u,s],capture_output=True,text=True)
+ok('peta prioritas',Q("select string_agg(kode||prioritas_klas(kode),',' order by kode) from ref_job_opsi where grup='klasifikasi'")=='DBS2,ENG3,LAC1,MPL1,PROJ4,TOP2')
+ok('semua job berprioritas',Q("select count(*) from assignments where prio is null")=='0')
+D=Q("select due_date from assignments where assigned_to=(select id from profiles where full_name='Surya Pratama') limit 1"); W=Q("select email from auth.users where id=(select id from profiles where full_name='Surya Pratama')").split('@')[0]; print(W,D)
+B=Q("select id from assignments where assigned_to=(select id from profiles where full_name='Surya Pratama') and prio=2")
+ok('urutan di database',Q(f"select urutan_tenggat('{B}')")=='kerjakan ke-1 dari 3 job bertenggat sama')
+ok('klien tidak bisa memanggil urutan dan isi penyimpanan','denied' in AS(W,f"select urutan_tenggat('{B}')").stderr and 'denied' in AS('sh','select isi_penyimpanan()').stderr and 'denied' in AS('sh','select cek_kapasitas()').stderr)
+ok('prio tidak bisa ditulis',"generated" in AS('sh',f"update assignments set prio=1 where id='{B}'").stderr)
+ok('mengubah klasifikasi mengubah prioritas',Q(f"begin; update assignments set klas='PROJ' where id='{B}'; select 'P'||prio from assignments where id='{B}'; rollback").split('\n')[2]=='P4')
+Q("alter table storage.objects add column if not exists metadata jsonb"); Q("""insert into storage.objects(bucket_id,name,metadata) values ('reference','geoid/uji.ecw','{"size":750000000}'),('processed','p/input/a/x.dwg','{"size":2097152}'),('field-photos','p/x.jpg','{"size":300000}')""")
+Q("delete from notifications where kind='kapasitas'; delete from app_setting where key='kapasitas_level'"); Q("select cek_kapasitas()"); Q("select cek_kapasitas()")
+ok('pemberitahuan 70% sekali, hanya Section Head',Q("select count(*)||max(p.role::text)||max(n.title) from notifications n join profiles p on p.id=n.user_id where kind='kapasitas'")=='1team_leaderPenyimpanan berkas terpakai 72%',Q("select title from notifications where kind='kapasitas'"))
+class T:
+    def __init__(z,s): z.s=s; z.c=s.c.new_cdp_session(s.p)
+    def tarik(z,y0,y1,x=200,lepas=True,n=12):
+        e=lambda k,y:z.c.send('Input.dispatchTouchEvent',{'type':k,'touchPoints':[] if k=='touchEnd' else [{'x':x,'y':y}]})
+        e('touchStart',y0)
+        for i in range(1,n+1): e('touchMove',y0+(y1-y0)*i/n); z.s.p.wait_for_timeout(16)
+        if lepas: e('touchEnd',y1)
+with sync_playwright() as pw:
+    br=pw.chromium.launch(args=['--no-sandbox'])
+    s=tt.S(br,W); s.js("window.__n=0;{const f=refreshData;refreshData=window.refreshData=function(){__n++;return f()}}"); s.js("F.jc='lapangan';F.js='semua';show('tasks')"); s.idle()
+    k=s.p.locator('#app .card.as'); x=[k.nth(i).inner_text() for i in range(k.count())]; ok('kartu urut P2, P4, P4',[re.search(r'P\d',a).group() for a in x]==['P2','P4','P4'],x); ok('keterangan urutan','Kerjakan ke-1 dari 3' in x[0] and 'Kerjakan ke-3 dari 3' in x[2],x)
+    s.p.screenshot(path='/tmp/e2e/v24_tasks.png')
+    t=T(s); s.js("__n=0"); s.js("scrollTo(0,300)"); s.p.wait_for_timeout(200); t.tarik(700,200); s.p.wait_for_timeout(900); ok('menggulir biasa tidak memuat ulang',s.js('__n')==0)
+    s.js("scrollTo(0,99999)"); s.p.wait_for_timeout(300); y=s.js('scrollY'); t.tarik(700,640); s.p.wait_for_timeout(500); ok('tarikan pendek tidak memuat ulang',s.js('__n')==0)
+    t.tarik(700,560,lepas=False); ok('petunjuk lepas',s.p.inner_text('#tr24')=='Lepas untuk memuat ulang',s.p.inner_text('#tr24')); s.p.screenshot(path='/tmp/e2e/v24_tarik.png'); t.c.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); s.p.wait_for_timeout(2500); ok('tarik di ujung bawah memuat ulang',s.js('__n')>=1); ok('tetap di layar yang sama',s.js("N7.st.at(-1).tab")=='tasks' and abs(s.js('scrollY')-y)<60,(s.js('scrollY'),y)); ok('petunjuk hilang',s.js("document.getElementById('tr24').className")=='')
+    s.js("scrollTo(0,0);__n=0"); s.p.wait_for_timeout(300); t.tarik(200,360); s.p.wait_for_timeout(2500); ok('tarik di ujung atas memuat ulang',s.js('__n')>=1)
+    # isian tidak hilang
+    s.js("openReport ? 0 : 0"); s.js(f"sendFor('{B}')"); s.idle(); s.js("(()=>{const f=document.createElement('textarea');f.id='uji24';f.value='isian saya';document.querySelector('#app').append(f)})()"); s.js("scrollTo(0,99999);__n=0"); s.p.wait_for_timeout(300); t.tarik(700,560,x=30); s.p.wait_for_timeout(2500); ok('formulir: isian tetap, data diperbarui',s.js("document.getElementById('uji24')?.value")=='isian saya' and s.js('__n')>=1,s.js('__n'))
+    s.js("show('home')"); s.idle(); h=s.txt(); ok('Beranda: langkah berikutnya P2',re.search(r'Langkah berikutnya\s+P2',h),h[:500]); s.p.screenshot(path='/tmp/e2e/v24_home.png',full_page=True)
+    s.js("scrollTo(0,99999)"); s.c.set_offline(True); s.js("__n=0"); s.p.wait_for_timeout(300); t.tarik(700,560); s.p.wait_for_timeout(900); ok('tanpa internet: pesan, layar tetap',s.js('__n')==0 and 'Tidak ada internet' in s.p.inner_text('#toast')); s.c.set_offline(False)
+    ok('HP PIC tanpa galat',not s.err,s.err)
+    a=tt.S(br,'sh'); a.js("jobForm(null,'lapangan')"); a.idle(); a.p.wait_for_timeout(1500)
+    u=Q("select id from profiles where full_name='Surya Pratama'"); a.js(f"(()=>{{const s=(q,v)=>{{const e=$(q);e.value=v;e.dispatchEvent(new Event('change',{{bubbles:true}}))}};s('#p12_klas','LAC');s('#b_pic','{u}');s('#b_dd','{D}')}})()"); a.p.wait_for_timeout(600); z=a.p.inner_text('#pr24'); ok('formulir job HP: P1 dan urutan',z.startswith('P1') and '3 job lain PIC ini' in z and re.search(r'P1 Job ini',z),z); a.p.locator('#pr24').scroll_into_view_if_needed(); a.p.screenshot(path='/tmp/e2e/v24_form.png')
+    a.js("F.jc='lapangan';F.js='semua';show('wo')"); a.idle(); a.p.wait_for_timeout(600); L=a.js("[...document.querySelectorAll('#app .card[onclick]')].map(e=>e.innerText.match(/P\\d/)?.[0])"); ok('daftar job Section Head berlabel',len(L)>3 and all(L),L); ok('HP SH tanpa galat',not a.err,a.err)
+    w=pp.P(br,'sh'); w.go('sistem'); w.p.wait_for_timeout(2500); h=w.p.inner_text('main') if w.p.locator('main').count() else w.p.inner_text('body'); ok('Kesehatan: berkas sebenarnya','718 MB dari 1.000 MB' in h or '717 MB dari 1.000 MB' in h or '71,' in h,h[:900]); ok('rincian per jenis',all(k in h for k in ['Isi penyimpanan berkas','Model geoid','Data kerja job','Foto lapangan']),h[-1500:]); w.shot('v24_sistem')
+    for k in ('board','assignments','room','overview','kendali'):
+        try: w.go(k); w.p.wait_for_timeout(900)
+        except Exception as e: print(k,str(e)[:80])
+        if k in('board','assignments','room'): ok('Portal '+k+' berlabel',w.p.locator('.pr24').count()>2,w.p.locator('.pr24').count())
+        w.shot('v24_'+k,False)
+    w.js("assignForm(null,{category:'lapangan'})"); w.p.wait_for_timeout(1800); w.js(f"(()=>{{const s=(q,v)=>{{const e=$(q);e.value=v;e.dispatchEvent(new Event('change',{{bubbles:true}}));e.dispatchEvent(new Event('input',{{bubbles:true}}))}};s('#p12_klas','ENG');s('#jb_p','{u}');s('#f_due_date','{D}')}})()"); w.p.wait_for_timeout(600); z=w.p.inner_text('#b16'); ok('formulir job Portal',re.search(r'P3 Prioritas otomatis',z) and '1. ' not in z and 'P3 Job ini' in z,z); ok('pilihan prioritas manual hilang',w.p.locator('#f_priority').count()==0); w.p.locator('#b16').scroll_into_view_if_needed(); w.shot('v24_wform',False)
+    v=pp.P(br,'dpk1'); v.go('jobs_studio'); v.p.wait_for_timeout(1200); ok('Job Studio DP berlabel',v.p.locator('.pr24').count()>1,v.p.locator('.pr24').count()); ok('Portal DP tanpa galat',not v.err,v.err)
+    # terbitkan sungguhan lewat Portal
+    w.js("closeModal()"); n0=Q("select count(*) from assignments"); Lc=Q("select location_id from assignments where id='%s'"%B)
+    w.js(f"(async()=>{{const {{error}}=await sb.from('assignments').insert({{title:'Uji prioritas',category:'lapangan',klas:'LAC',tipe:'SM',objek:'RKL',location_id:'{Lc}',assigned_to:'{u}',work_date:todayW(),due_date:'{D}'}});window.__e=error?.message||''}})()"); w.p.wait_for_timeout(1500); ok('job baru terbit',w.js('__e')=='' and int(Q("select count(*) from assignments"))==int(n0)+1,w.js('__e'))
+    b=Q(f"select body from notifications where user_id='{u}' and kind='job_baru' order by created_at desc limit 1"); ok('notifikasi menyebut prioritas dan urutan','prioritas P1' in b and 'kerjakan ke-1 dari 4' in b,b)
+    ok('Portal tanpa galat',not w.err,w.err)
+print(sum(G),'/',len(G))

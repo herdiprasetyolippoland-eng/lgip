@@ -18,6 +18,10 @@ concurrency:
   cancel-in-progress: false
 jobs:
   work:
+    # Bila mesin olah sudah berjalan di PC atau server kantor (worker/jalankan_di_pc.bat atau migrasi/),
+    # matikan yang ini tanpa mengubah kode: Settings › Secrets and variables › Actions › Variables ›
+    # LGIP_WORKER_GITHUB = mati
+    if: vars.LGIP_WORKER_GITHUB != 'mati'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

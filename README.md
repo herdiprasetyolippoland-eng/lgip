@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.4.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.4.1
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -8,7 +8,9 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Command Center** | Monitoring, alert & eskalasi, decision support | Section Head, Head, Executive | Web (satu aplikasi dengan Portal) |
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
-Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+Semua pustaka yang dipakai **berlisensi terbuka dan gratis**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, CDT, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, MapLibre, three.js, Capacitor. Daftar lengkap, lisensi dan kewajibannya ada di [`PIHAK_KETIGA.md`](PIHAK_KETIGA.md). Layanan gratis yang dipakai selama uji coba (Supabase Free, GitHub Pages dan Actions, tile peta) punya ketentuan sendiri; batas dan usulannya ada di [`docs/USULAN_UJICOBA_v2.4.1.md`](docs/USULAN_UJICOBA_v2.4.1.md).
+
+**Baru di v2.4.1 (perbaikan sebelum uji coba, tanpa fitur baru):** `claim_first_admin` hanya berlaku pada pemasangan baru (`supabase/48_v241.sql`); mesin terrain memakai CDT berlisensi MPL-2.0 sebagai pengganti Triangle, dengan hasil yang sama pada seluruh uji; Portal tidak lagi memuat skrip dari CDN dan memasang kebijakan konten (`web/csp.js`, `web/vendor/`); citra Esri tanpa kunci dilepas dan sumber citra diatur di `config.js` (`CITRA_URL`); mesin olah bisa dijalankan di PC kantor (`worker/jalankan_di_pc.bat`) dan worker GitHub dimatikan lewat variabel `LGIP_WORKER_GITHUB`; berkas data internal dipisah ke paket tersendiri. Rincian: [`docs/PERUBAHAN_v2.4.1.md`](docs/PERUBAHAN_v2.4.1.md).
 
 **Baru di v2.4.0:** prioritas job P1 sampai P4 dihitung dari klasifikasi (`assignments.prio`, `prioritas_klas`) dan mengurutkan job PIC yang tenggatnya sama, di Android, Portal dan notifikasi; Kesehatan sistem membaca pemakaian berkas langsung dari penyimpanan beserta rinciannya (`isi_penyimpanan`) dan memberi tahu Section Head pada 70% dan 90% (`cek_kapasitas`); halaman Android dimuat ulang dengan menarik layar di ujung bawah atau atas.
 
@@ -152,7 +154,8 @@ Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS
 ### Isi paket
 
 ```
-config.js                          ← SATU-SATUNYA file yang Anda ubah (URL & anon key)
+config.js                          ← SATU-SATUNYA file yang Anda ubah (URL & anon key, sumber citra)
+PIHAK_KETIGA.md                    ← pustaka pihak ketiga, lisensi dan kewajibannya
 index.html                         ← halaman depan
 supabase/01_schema.sql             ← tabel inti, tahap data, proteksi RAW, audit
 supabase/02_security.sql           ← RLS, wewenang approval, storage
@@ -191,9 +194,11 @@ Database → Extensions → **Enable**:
 - **pg_cron**: pemindaian alert tiap 15 menit.
 - **pg_net**: memicu worker seketika saat pekerjaan dibuat.
 
-### Langkah 3 — Jalankan 21 skrip SQL (urut, `21_v062.sql` terakhir)
-SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql`, `16_v050.sql`, `17_v051.sql`, `18_v052.sql`, `19_v060.sql`, `20_v061.sql`, `21_v062.sql`, lalu seterusnya menurut nomor sampai `47_v240.sql` (06 dan 11 berisi data internal; tidak ada di repo publik).
+### Langkah 3 — Jalankan skrip SQL berurutan, dari `01_schema.sql` sampai `48_v241.sql`
+SQL Editor → New query → tempel → **Run**, berurutan: `01_schema.sql`, `02_security.sql`, `03_engine.sql`, `04_stage34.sql`, `05_v030.sql`, `06_seed_register.sql`, `07_v040.sql`, `08_v041.sql`, `09_v043.sql`, `10_v045.sql`, `11_data_register.sql`, `12_v046.sql`, `13_v048.sql`, `14_v048_cepat.sql`, `15_v049.sql`, `16_v050.sql`, `17_v051.sql`, `18_v052.sql`, `19_v060.sql`, `20_v061.sql`, `21_v062.sql`, lalu seterusnya menurut nomor sampai `48_v241.sql`. Skrip 06 dan 11 berisi data internal: adanya di paket internal (`LGIP-v2.4.1-internal.zip`), bukan di repo publik.
 Pesan berawalan `NOTICE` itu normal.
+
+> Cara ini untuk proyek di supabase.com. Untuk Supabase di server sendiri, jangan menjalankan skrip satu per satu; ikuti `migrasi/PANDUAN.md`.
 
 ### Langkah 4 — Pengaturan login
 - Authentication → Sign In / Providers → matikan **Allow new users to sign up**.
@@ -205,7 +210,8 @@ Project Settings → API: **Project URL**, **anon public key**, dan **service_ro
 
 ### Langkah 6 — Unggah kode ke GitHub
 1. Buat akun GitHub, lalu buat repository **`lgip`** (*Public*; penjelasan di bagian 6).
-2. **Add file → Upload files**, lalu seret seluruh isi paket, termasuk folder `.github` dan `worker`.
+2. **Add file → Upload files**, lalu seret seluruh isi paket publik (`LGIP-v2.4.1.zip`), termasuk folder `.github` dan `worker`. Situs GitHub menerima paling banyak 100 berkas sekali unggah, jadi unggah per folder.
+   **Jangan mengunggah isi paket internal** (`06_seed_register.sql`, `11_data_register.sql`, `mulai_baru*.sql`, `uji_langsung.sql`): berkas itu memuat nama, NIK dan email personel. `.gitignore` tidak menyaring unggahan lewat situs.
    Bila folder `.github` tidak terunggah: **Add file → Create new file**, beri nama `.github/workflows/worker.yml` (dan dua workflow lainnya), lalu tempel isinya.
 3. Edit `config.js` → isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` → Commit.
 
@@ -277,7 +283,7 @@ laporan+GPS       DXF/LandXML/LAS         CRS/geoid · versi processed     valid
 | **Impor hasil Civil 3D** | LandXML 1.2 / DXF 3DFACE | Surface FG (segitiga asli, tanpa triangulasi ulang) + cek CRS, batas, Δz terhadap EG + volume otomatis; deliverable "kembali dari Civil 3D" |
 
 ### Terrain Intelligence (06)
-- **Surface**: Delaunay terbatas (*constrained*) dengan breakline, interpolasi linear, tanpa smoothing, sama dengan prinsip TIN surface Civil 3D. Titik ber-XY ganda (≤ 1 mm) dibuang. Kode yang bukan permukaan tanah (default `PHN, TL, BGN`) dapat dikecualikan.
+- **Surface**: Delaunay terbatas (*constrained*, pustaka CDT) dengan breakline, interpolasi linear, tanpa smoothing, sama dengan prinsip TIN surface Civil 3D. Titik ber-XY ganda (≤ 1 mm) dibuang. Kode yang bukan permukaan tanah (default `PHN, TL, BGN`) dapat dikecualikan.
 - **Kontur** ditarik dari segitiga TIN (bukan raster), lalu potongannya disambung per elevasi.
 - **Luas 2D/3D, kelas lereng, dan aspek** dihitung eksak per segitiga.
   Kelas lereng: datar 0–2 %, landai 2–8 %, agak curam 8–15 %, curam 15–25 %, sangat curam 25–40 %, terjal > 40 %.
@@ -446,6 +452,8 @@ Ciri bersama:
 Cara menjalankan ulang (butuh PostgreSQL + PostGIS dengan skrip 01–08; uji QField butuh `python3.12` ber-PyQGIS):
 `LGIP_DB_URL=... LGIP_STORAGE=local LGIP_LOCAL_STORAGE=./storage python worker/tests/test_validation.py`
 
+**Uji v2.4.1** (`worker/tests/test_v241.py`): lisensi dan sumber luar, mesin terrain CDT diperiksa mandiri (breakline menjadi sisi TIN, syarat Delaunay, luas menutup convex hull, tinggi titik potong), pengaman admin pertama, uji petik hak akses v2.1 sampai v2.4, dan pengaman katalog (RLS di semua tabel, tamu tanpa hak, `search_path` tetap). Uji lama yang menyentuh terrain (`test_validation.py` 37/37, `test_v190.py` 22/22, `test_v200.py` 11/11) memberi hasil yang sama sebelum dan sesudah penggantian pustaka.
+
 **Kesetaraan dengan Civil 3D.**
 - Volume terhadap **elevasi rencana datar** dihitung eksak per segitiga, setara metode TIN volume.
 - Volume **surface ke surface** memakai grid di pusat sel. Pada uji di atas selisihnya 0 %; untuk terrain nyata, perkecil sel (mis. 0,25 m) bila butuh konvergensi lebih rapat.
@@ -471,7 +479,8 @@ Cara menjalankan ulang (butuh PostgreSQL + PostGIS dengan skrip 01–08; uji QFi
 | Tim & Instrumen (peran, regional, pindah alat) | — | ajukan perubahan register | ✓ | lihat | — |
 | Command Center | — | lihat | penuh | penuh | lihat + komentar |
 
----|---|---|---|---|---|
+| Data dan pengolahan | PIC Surveyor / Asisten | Data Processing | Section Head | Head | Executive |
+|---|---|---|---|---|---|
 | Field App, laporan & foto | ✓ | ✓ | — | — | — |
 | Unggah RAW | ✓ | ✓ | ✓ | — | — |
 | Pengolahan (worker), QA/QC | — | ✓ | ✓ | — | — |
@@ -505,10 +514,13 @@ Cara menjalankan ulang (butuh PostgreSQL + PostGIS dengan skrip 01–08; uji QFi
 | 4 | Terrain intelligence 2D/3D, analisis spasial, integrasi Civil 3D, monitoring masterplan | ✅ v0.2.0 |
 | — | Register Instrumen, integrasi alat ↔ data ukur ↔ QA/QC, QField–GeoPackage, tema Geodetic Datum | ✅ v0.3.0 |
 | — | Alur kerja berbasis peran (WO, job usulan, rotasi, serah terima, laporan olah & harian DP, perubahan data ber-approval, KPI), aplikasi Android per peran | ✅ v0.4.0 |
+| — | v0.4.1 sampai v2.4.0: lihat daftar "Baru di …" di awal dokumen ini | ✅ |
+| — | Perbaikan sebelum uji coba: keamanan, lisensi pustaka, sumber peta | ✅ v2.4.1 |
 | 5 | Analitik Command Center lanjutan, laporan PDF harian/mingguan/bulanan otomatis | berikutnya |
 | 6 | Otomasi AI (klasifikasi kode, ringkasan laporan), decision support lanjutan, integrasi Microsoft 365 | berikutnya |
 
-Riwayat versi:
+Riwayat versi (v0.4.3 ke atas ada di daftar "Baru di …" di awal dokumen):
+- **2.4.1** (26 Des 2026) — perbaikan sebelum uji coba 4 Januari 2027; rincian di `docs/PERUBAHAN_v2.4.1.md`.
 - **0.4.2** (22 Des 2026) — Job Lapangan (PIC) vs Job Studio (Data Processing) di Portal & Android; KPI hanya untuk penilai; Cuti & Ketidakhadiran dicatat Section Head dan dipakai KPI, alert, penugasan.
 - **0.4.1** (22 Des 2026) — Tim & Instrumen untuk Section Head; "Mulai baru" di setiap pilihan Android; KPI ditutup untuk Data Processing; Tahap A review: job selesai, WO siap ditutup, satu jalur unggah data, tanggal per regional (WIB/WITA), rekomendasi alat dari Register, worker per jam, istilah seragam.
 - **0.4.0** (22 Des 2026) — Alur kerja berbasis peran Section Head / Data Processing / PIC Surveyor & Asisten di Portal, Command Center (9 Alur Kerja & KPI) dan Android (tab sesuai peran saat login); Work Order; job usulan & approval; rotasi tim lintas regional; serah terima data; laporan olah & harian DP; perubahan data ber-approval; KPI kegiatan & personel; alert A13–A19; proyek RUTIN per regional; label peran Section Head.

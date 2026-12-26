@@ -1,0 +1,50 @@
+# v2.2.0: KPI Head of Masterplanning, kalender libur, pengingat tukar day-off. Jalankan setelah reset.sh
+import subprocess, sys, datetime as dt
+sys.path.insert(0,'/tmp/e2e')
+from p import *; import t as tt
+R=[]
+def sql(x): return subprocess.run(['bash','/tmp/q.sh','app70',x],capture_output=True,text=True).stdout.strip()
+def sebagai(u,x): r=subprocess.run(['bash','/tmp/as2.sh','app70',u,x],capture_output=True,text=True); return (r.stdout+r.stderr).replace('COMMIT','').strip()
+def ok(n,c,x=''): R.append(bool(c)); print('OK ' if c else 'XX ',n,'' if c else str(x)[:600],flush=True)
+subprocess.run(['bash','-c',"sed 's/rollback/commit/' /tmp/as.sh > /tmp/as2.sh"])
+T=dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date(); td=T.isoformat(); besok=(T+dt.timedelta(1)).isoformat()
+uid=lambda u: sql(f"select id from profiles where email='{u}@uji.id'")
+nt=lambda u: int(sql(f"select count(*) from notifications where kind='tukar_libur' and user_id='{uid(u)}'"))
+# ---- database
+ok('18 libur nasional 2027 berlaku', sql("select count(*) from ref_libur where aktif and jenis='nasional' and tanggal>='2027-01-01'")=='18'); ok('8 cuti bersama 2027 belum berlaku', sql("select count(*) from ref_libur where not aktif and jenis='cuti_bersama'")=='8')
+ok('Tenggat 3 hari dari 4 Jan 2027 = 7 Jan', sql("select hari_kerja_ke('2027-01-04',3)")=='2027-01-07'); ok('Setiap hari: 6 Jan', sql("select hari_kerja_ke('2027-01-04',3,true)")=='2027-01-06'); ok('Lebaran: 5 hari dari 5 Mar', sql("select hari_kerja_ke('2027-03-05',5)")=='2027-03-16',sql("select hari_kerja_ke('2027-03-05',5)"))
+for u in ('dpk1','svk','ask'): ok(f'{u}: KPI SH tertutup','hanya untuk' in sebagai(u,"select kpi_sh(current_date)")); ok(f'{u}: skor tim kosong',sebagai(u,"select count(*) from v_kpi_person_month")=='0'); ok(f'{u}: tidak bisa ubah kalender','row-level' in sebagai(u,"insert into ref_libur(tanggal,nama) values('2027-07-07','coba')")); sebagai(u,"update ref_libur set aktif=false"); 
+ok('Kalender utuh', sql("select count(*) from ref_libur where aktif")=='19'); ok('HM tidak bisa ubah kalender','row-level' in sebagai('hm',"insert into ref_libur(tanggal,nama) values('2027-07-07','coba')")); sebagai('hm',"update kpi_targets set target=1 where key='sh_respon_jam'"); ok('HM tidak bisa ubah target',sql("select target from kpi_targets where key='sh_respon_jam'")=='24')
+ok('HM: baris KPI tim', int(sebagai('hm',"select count(*) from v_kpi_person_month") or 0)>0)
+job=sql("select a.id from assignments a join profiles p on p.id=a.assigned_to where p.email='svk@uji.id' and a.job_approval='approved' and a.category='lapangan' and a.status in ('planned','in_progress') limit 1")
+if not job: job=sql("select a.id from assignments a where a.category='lapangan' and a.job_approval='approved' and a.status in ('planned','in_progress') limit 1")
+pic=sql(f"select split_part(p.email,'@',1) from assignments a join profiles p on p.id=a.assigned_to where a.id='{job}'"); ast=sql(f"select split_part(p.email,'@',1) from assignments a join profiles p on p.id=any(a.team_member_ids) where a.id='{job}' and p.role='asisten_surveyor' limit 1")
+if not ast: ast=sql(f"select split_part(p.email,'@',1) from profiles p join projects q on q.region_id=p.region_id join assignments a on a.project_id=q.id where a.id='{job}' and p.role='asisten_surveyor' limit 1"); sql(f"update assignments set team_member_ids=array['{uid(ast)}']::uuid[] where id='{job}'")
+print('job',job,pic,ast); al=sql("select id from equipment limit 1")
+cat=lambda u,j,k: sebagai(u,"select catat_aktivitas(jsonb_build_object('id',gen_random_uuid(),'assignment_id','%s','jenis','%s','kegiatan','%s','alat',jsonb_build_array('%s')))"%(job,j,k,al))
+x=cat(pic,'kegiatan','Persiapan alat'); ok('Hari biasa: tanpa pengingat',nt(pic)==0,x)
+sql(f"insert into ref_libur(tanggal,nama,jenis) values('{td}','Libur Uji','perusahaan') on conflict(tanggal) do update set aktif=true,nama='Libur Uji'")
+x=cat(pic,'mulai','Mulai ukur'); ok('PIC bekerja di hari libur: job tetap jalan',sql(f"select status from assignments where id='{job}'")=='in_progress',x); ok('PIC diingatkan',nt(pic)==1); ok('Asisten diingatkan (bila ikut)',nt(ast)==1); cat(pic,'status','Lanjut ukur'); ok('Sekali saja per hari',nt(pic)==1 and nt(ast)==1)
+print(sql(f"select title||' | '||body from notifications where kind='tukar_libur' order by user_id")); ok('Data Processing tidak diingatkan',sql("select count(*) from kerja_libur k join profiles p on p.id=k.user_id where p.role='data_processor'")=='0')
+cat(ast,'kegiatan','Pegang prisma'); ok('Asisten mencatat sendiri: tandanya berubah',sql(f"select tercatat from kerja_libur where user_id='{uid(ast)}'")=='t'); ok('Asisten tidak diingatkan dua kali',nt(ast)==1)
+sql("update assignments set work_date=current_date-3, due_date=current_date+5, status='in_progress' where id='%s'"%job); sql(f"delete from ref_libur where tanggal='{(T-dt.timedelta(1)).isoformat()}'"); 
+ok('KPI SH membaca nilai',sebagai('hm',"select kpi_sh(current_date)->>'target_jam'")=='24')
+with sync_playwright() as pw:
+    br=pw.chromium.launch(args=['--no-sandbox'])
+    h=P(br,'hm',1440,900); W=h.p.wait_for_timeout; W(800); ok('HM: menu KPI',h.p.locator('#nav a[data-k=kpi]').count()==1,h.p.inner_text('#nav')); h.p.click('#nav a[data-k=kpi]'); W(2500); m=h.p.inner_text('#main'); ok('HM: skor Section Head',h.p.locator('#sh22').is_visible() and 'Hendra' in m,m[:500]); ok('HM: skor tim','Data Processing' in m and 'PIC Surveyor' in m); ok('HM: tidak bisa atur target','Atur target KPI' not in m); h.shot('v22_hm_kpi'); ok('HM: tanpa tab lain',h.p.locator('#main .subtab').count()==0)
+    h.go('leaves'); W(800); ok('HM: halaman lain tetap tertutup',h.js('S.page')=='cc_overview',h.js('S.page')); h.shot('v22_hm_cc',False)
+    s=P(br,'sh',1440,900); w=s.p.wait_for_timeout; ok('SH: menu kiri tetap',s.p.locator('#nav a[data-k=kpi]').count()==0); s.go('kpi'); w(2000); ok('SH: kartu skor',s.p.locator('#sh22').is_visible()); s.shot('v22_sh_kpi'); s.go('bulanan'); w(900); ok('SH: laporan bulanan terbuka',s.js('S.page')=='bulanan')
+    s.go('libur'); w(1500); m=s.p.inner_text('#main'); ok('SH: kalender','Isra Mikraj' in m and 'Bekerja di hari libur' in m and 'Libur Uji' in m,m[:400]); s.shot('v22_sh_libur'); s.p.click('text=Berlakukan semua'); w(1500); ok('Cuti bersama diberlakukan',sql("select count(*) from ref_libur where aktif and jenis='cuti_bersama'")=='8'); ok('Tenggat ikut berubah',sql("select hari_kerja_ke('2027-03-05',5)")=='2027-03-19',sql("select hari_kerja_ke('2027-03-05',5)"))
+    sql("update ref_libur set aktif=false where jenis='cuti_bersama'"); s.go('libur'); w(900); s.p.click('text=+ Hari libur'); w(400); s.p.fill('#f_tanggal','2027-07-07'); s.p.fill('#f_nama','Ulang tahun perusahaan'); s.p.click('#modalBox button[type=submit]'); w(1500); ok('Libur perusahaan tersimpan',sql("select nama from ref_libur where tanggal='2027-07-07'")=='Ulang tahun perusahaan',s.p.inner_text('body')[-300:]); s.p.locator('tr',has_text='Ulang tahun').locator('button',has_text='Hapus').click(); w(1500); ok('Libur perusahaan terhapus',sql("select count(*) from ref_libur where tanggal='2027-07-07'")=='0')
+    s.p.locator('#kl22 input[type=checkbox]').click(); w(900); ok('Akhir pekan ikut',sql("select setting_on('tukar_akhir_pekan')")=='t',sql("select value from app_setting where key='tukar_akhir_pekan'"))
+    s.js("assignForm(null,{category:'lapangan'})"); w(2500); s.p.fill('#f_work_date','2027-01-04'); s.p.fill('#d16','3'); w(500); ok('Form Portal: tenggat 7 Jan',s.p.input_value('#f_due_date')=='2027-01-07',s.p.input_value('#f_due_date')); ok('Form Portal: libur disebut','Isra Mikraj' in s.p.inner_text('#b22')); s.p.locator('#b22').scroll_into_view_if_needed(); s.shot('v22_form',False); s.p.select_option('#p16','1'); w(400); ok('Setiap hari: 6 Jan',s.p.input_value('#f_due_date')=='2027-01-06' and 'ikut dihitung' in s.p.inner_text('#b22'))
+    d=P(br,'dpk1',1440,900); d.go('libur'); d.p.wait_for_timeout(1000); m=d.p.inner_text('#main'); ok('DP: kalender baca saja','Isra Mikraj' in m and 'Bekerja di hari libur' not in m and d.p.locator('#main input[type=checkbox]').count()==0,m[:300]); d.go('kpi'); d.p.wait_for_timeout(800); ok('DP: KPI tertutup',d.js('S.page')!='kpi')
+    # HP
+    a=tt.S(br,pic); A=a.p.wait_for_timeout; A(2500); a.js("show('home')"); A(1500); ok('HP PIC: hari ini libur',a.p.locator('#hl22').count()==1); a.shot('v22_hp_pic'); a.js("bukaN8('tukar_libur')"); A(1500); ok('HP PIC: daftar',"Libur Uji" in a.txt() and 'Proint' in a.txt(),a.txt()[:300]); a.shot('v22_hp_libur'); a.js("show('notif')"); A(1200); ok('HP PIC: notifikasi','Tukar hari day-off' in a.txt()); a.shot('v22_hp_notif')
+    a.c.set_offline(True); a.js("show('home')"); A(1500); ok('HP tanpa sinyal: tetap tampil',a.p.locator('#hl22').count()==1); a.c.set_offline(False)
+    b=tt.S(br,ast); b.p.wait_for_timeout(2000); b.js("show('home')"); b.p.wait_for_timeout(1200); ok('HP asisten: hari ini libur',b.p.locator('#hl22').count()==1)
+    k=tt.S(br,'hm'); K=k.p.wait_for_timeout; K(1500); k.js("show('team')"); K(2500); ok('HP HM: skor Section Head',k.p.locator('#sh22').count()==1 and 'Skor Section Head' in k.txt(),k.txt()[:300]); k.shot('v22_hp_hm')
+    g=tt.S(br,'sh'); G=g.p.wait_for_timeout; G(1500); g.js("jobForm(null,'lapangan')"); G(2500); g.p.fill('#b_wd','2027-01-04'); g.p.fill('#b_d16','3'); G(500); ok('HP form: tenggat 7 Jan',g.p.input_value('#b_dd')=='2027-01-07',g.p.input_value('#b_dd')); ok('HP form: libur disebut','Isra Mikraj' in g.p.inner_text('#b_l22')); g.p.locator('#b_l22').scroll_into_view_if_needed(); g.shot('v22_hp_form')
+    q=tt.S(br,'dpk1'); q.p.wait_for_timeout(1500); q.js("show('dphome')"); q.p.wait_for_timeout(1200); ok('HP DP: tanpa pengingat, tanpa skor',q.p.locator('#hl22,#sh22').count()==0)
+    e=[z.err for z in (h,s,d,a,b,k,g,q)]; ok('Tanpa galat',not [y for y in sum(e,[]) if 'INTERNET' not in y and 'Failed to fetch' not in y],e)
+print(f'HASIL {sum(R)}/{len(R)}')

@@ -3,3 +3,24 @@ field/android/
 field/www/config.js
 *.apk
 worker/storage/
+
+# Data internal: nama personel, NIK, email, nomor seri alat, dan skrip pengosongan data.
+# Berkas ini hanya ada di paket internal (LGIP-vX-internal.zip) dan tidak boleh masuk repo publik.
+# Catatan: .gitignore hanya berlaku bila mengunggah dengan git. Unggahan seret-dan-lepas di situs GitHub
+# TIDAK menyaringnya, jadi jangan menaruh berkas ini di folder yang diunggah.
+supabase/06_seed_register.sql
+supabase/11_data_register.sql
+supabase/mulai_baru*.sql
+supabase/uji_langsung.sql
+
+# Rahasia dan kunci
+.env
+*.env
+worker/lgip.env
+*.jks
+*.keystore
+*.p12
+
+# Hasil kerja lokal
+__pycache__/
+*.pyc

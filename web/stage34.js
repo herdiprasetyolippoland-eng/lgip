@@ -295,7 +295,7 @@ window.map_clearDiff = () => { if (S._diff) S._tmap.removeLayer(S._diff); S._dif
 
 // ---------- model 3D (three.js) ----------
 function loadThree() { return window.THREE ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script');
-  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
+  sc.src = 'vendor/three.min.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); }); }
 window.view3d = async sid => {
   const s = await run(sb.from('surfaces').select('name,products').eq('id', sid).single());
   const url = await signed(s.products.grid3d); if (!url) return toast('Model 3D belum tersedia', true);

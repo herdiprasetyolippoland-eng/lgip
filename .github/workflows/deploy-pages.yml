@@ -24,6 +24,7 @@ jobs:
           cp -r field/www/* site/field/
           cp config.js site/field/config.js
           python3 field/tools/pustaka.py site/field/vendor
+          python3 field/tools/pustaka.py site/web/vendor portal
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }

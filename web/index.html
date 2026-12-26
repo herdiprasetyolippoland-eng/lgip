@@ -5,15 +5,16 @@
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LGIP — Geospatial Portal & Command Center</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
 <script src="../config.js"></script>
+<script src="csp.js"></script>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/leaflet.draw.css">
 <script>if (location.protocol === 'file:' && !window.MOCK_ROLE) location.replace(window.LGIP_CONFIG.PORTAL_URL + 'web/');</script>
 <script>try{if(localStorage.getItem('lgip.bahasa')==='en')document.write('<script src="../field/kamus_en.js"><\/script>')}catch(e){}</script>
 <script src="../field/bahasa.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/leaflet.draw.js"></script>
+<script src="../field/vendor/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -363,10 +364,10 @@ function setupRealtime(){
 // MAP HELPERS
 // =====================================================================
 function makeMap(el){
-  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
-  const img = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'});
-  const m = L.map(el,{layers:[img]}).setView([-6.25,106.62],11);
-  m._base = L.control.layers({'Citra satelit':img,'OpenStreetMap':osm},{},{collapsed:true}).addTo(m);
+  const C = window.LGIP_CITRA, osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'});
+  const img = L.tileLayer(C.url,{maxZoom:20,maxNativeZoom:C.maxzoom,attribution:C.atribusi});   // sumber citra diatur di config.js (CITRA_URL)
+  const m = L.map(el,{layers:[C.ada ? img : osm]}).setView([-6.25,106.62],11);
+  m._base = L.control.layers(C.ada ? {'Citra satelit':img,'OpenStreetMap':osm} : {'OpenStreetMap':osm},{},{collapsed:true}).addTo(m);
   return m;
 }
 function fitTo(m, layer){ try{ const b = layer.getBounds(); if(b.isValid()) m.fitBounds(b.pad(.1)); }catch(e){} }
