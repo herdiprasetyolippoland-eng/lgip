@@ -13,7 +13,14 @@
 -- Jalankan di Supabase: SQL Editor -> New query -> tempel -> Run
 -- =====================================================================
 
-create extension if not exists postgis;
+-- Proyek Supabase baru punya event trigger ensure_rls yang otomatis menyalakan RLS pada tabel baru di skema public.
+-- Trigger itu menggagalkan pemasangan PostGIS ("must be owner of table spatial_ref_sys"), jadi dimatikan sebentar.
+-- LGIP butuh PostGIS di skema public, karena fungsi-fungsinya memakai search_path = public.
+do $$ declare ada boolean := exists (select 1 from pg_event_trigger where evtname = 'ensure_rls' and evtenabled <> 'D'); begin
+  if exists (select 1 from pg_extension where extname = 'postgis') then return; end if;
+  if ada then execute 'alter event trigger ensure_rls disable'; end if;
+  create extension if not exists postgis with schema public;
+  if ada then execute 'alter event trigger ensure_rls enable'; end if; end $$;
 create extension if not exists pgcrypto;
 
 -- ---------------------------------------------------------------------
