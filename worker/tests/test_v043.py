@@ -39,7 +39,8 @@ sup(); bad = q("""select relname from pg_class c join pg_namespace n on n.oid=re
 check("Tanpa login: tidak ada hak tabel/view LGIP", not bad, bad)
 bad = q("""select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid=pronamespace where nspname='public' and prokind='f'
   and has_function_privilege('anon',p.oid,'execute') and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')""")
-check("Tanpa login: tidak ada fungsi LGIP yang bisa dipanggil", not bad, bad)
+buka = {r["f"] for r in bad} if bad and isinstance(bad[0], dict) else set(bad)
+check("Tanpa login: hanya 7 fungsi pintu masuk yang bisa dipanggil (versi dan formulir permintaan)", buka == {'versi_angka(text)','versi_android()','jaga_versi()','cek_permintaan(text,text)','prioritas_klas(text)','permintaan_buka(text)','kirim_permintaan(text,jsonb)'}, buka)
 as_user(H)
 q("insert into personnel(code,full_name,region_id,position,email) values ('P98','Budi',%s,'surveyor','SV@uji.id')", (kwc,))
 p = q("select * from personnel where code='P98'")[0]

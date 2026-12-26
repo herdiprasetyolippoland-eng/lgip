@@ -62,7 +62,7 @@ as_user(X); r = {x["code"]: x for x in q("select * from v_sow_summary")}; check(
 sup(); bad = q("""select relname from pg_class c join pg_namespace n on n.oid=relnamespace where nspname='public' and relkind in ('r','v')
   and relname not in ('spatial_ref_sys','geometry_columns','geography_columns') and has_table_privilege('anon',c.oid,'select,insert,update,delete')"""); check("Tanpa login: tidak ada hak tabel/view", not bad, bad)
 bad = q("""select p.oid::regprocedure::text f from pg_proc p join pg_namespace n on n.oid=pronamespace where nspname='public' and prokind='f'
-  and has_function_privilege('anon',p.oid,'execute') and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')"""); check("Tanpa login: tidak ada fungsi", not bad, bad)
+  and has_function_privilege('anon',p.oid,'execute') and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')"""); buka = {r["f"] for r in bad} if bad and isinstance(bad[0], dict) else set(bad); check("Tanpa login: hanya 7 fungsi pintu masuk (versi dan formulir permintaan)", buka == {'versi_angka(text)','versi_android()','jaga_versi()','cek_permintaan(text,text)','prioritas_klas(text)','permintaan_buka(text)','kirim_permintaan(text,jsonb)'}, buka)
 c.rollback()
 ok = sum(r["lulus"] for r in R); print(f"HASIL v0.4.5: {ok}/{len(R)} uji lulus")
 if os.getenv("LGIP_TEST_REPORT"): json.dump(R, open(os.environ["LGIP_TEST_REPORT"], "w"), indent=1, ensure_ascii=False)

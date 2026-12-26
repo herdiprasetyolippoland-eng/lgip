@@ -4,7 +4,7 @@ src = open(os.path.join(os.path.dirname(__file__), "test_v051.py")).read().split
 exec(src)
 as_user(U["sh"])
 q("select set_scope(%s,'pic',%s)", (L["CRESTWD"], [P["svk"]])); q("select set_scope(%s,'pic',%s)", (L["SICC"], [P["svc"]]))
-J["f"] = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,assigned_to,location_id,target_points,due_date,work_date) values (%s,'f','Kavling K6-11','stake_out',%s,%s,3,'2026-12-30','2026-12-29')", (J["f"], U["svk"], L["CRESTWD"]))
+J["f"] = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,assigned_to,location_id,target_points,due_date,work_date) values (%s,'f','Kavling K6-11','stake_out',%s,%s,3,'2026-12-30','2026-12-29')", (J["f"], U["svk"], L["CRESTWD"])); terima()
 sup(); q("insert into survey_files(project_id,file_name,format,storage_path,stage) select project_id,'d.csv','CSV','raw/d.csv','raw' from ref_location where code='HWBPWK'"); q("insert into storage.objects(bucket_id,name) values ('raw-survey','raw/d.csv')"); GP = one("select id from projects where code='GMTD-LINTAS'"); S1 = lambda s, a=None: sorted(str(list(r.values())[0]) for r in q(s, a))
 q("insert into equipment(code,kind,region_id) values ('INS-CKR-GNSS-77','GNSS',%s),('INS-LKC-GNSS-77','GNSS',%s)", (reg["CKR"], reg["LKC"]))
 rg = lambda t, c="region_id": S1(f"select distinct r.code from {t} x join regions r on r.id = x.{c}")

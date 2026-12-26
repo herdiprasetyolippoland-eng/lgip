@@ -18,6 +18,9 @@
 //                         (2 juta tile gratis per bulan; batasi kunci ke alamat Portal). Contoh, periksa
 //                         alamat terbarunya di dokumentasi Esri:
 //                         https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=KUNCI
+//                       - Sentinel-2 cloudless 2016 dari EOX (CC BY 4.0, gratis, tanpa kunci; yang terpasang
+//                         sekarang). Ketelitian 10 m per piksel dan tahun 2016: cukup untuk konteks kawasan,
+//                         TIDAK untuk melihat bangunan atau batas bidang. Lapisan 2018 ke atas hanya nonkomersial.
 //                       - tile orthophoto atau drone milik sendiri
 //                       Rincian lisensi: PIHAK_KETIGA.md
 //   CITRA_ATRIBUSI    : tulisan sumber citra yang wajib tampil di peta, mis. "Esri, Maxar, Earthstar Geographics"
@@ -33,9 +36,9 @@ window.LGIP_CONFIG = {
   APP_NAME: "Lippoland Geo-Survey Intelligence Platform",
   SERVER_NAMA: "Server LGIP",
   SERVER_DOMAIN: "lippoland.id",
-  CITRA_URL: "",
-  CITRA_ATRIBUSI: "",
-  CITRA_MAXZOOM: "19",
+  CITRA_URL: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
+  CITRA_ATRIBUSI: "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
+  CITRA_MAXZOOM: "14",
   VERSION: "2.4.1"
 };
 // Sumber citra yang dipakai semua peta (Portal, Command Center, Android). Jangan diubah; atur lewat CITRA_* di atas.

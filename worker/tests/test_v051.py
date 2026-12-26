@@ -21,9 +21,12 @@ for k, r, g in (("sh","team_leader","LKC"),("dpk1","data_processor","LKC"),("kha
 q("set local lgip.bypass_guard='off'"); L = {r["code"]: r["id"] for r in q("select id,code from ref_location")}
 G = one("select code from ref_location where region_id=%s and kind<>'umum' order by sort limit 1", (reg["GMTD"],))
 for b, k in (("CRESTWD","dpk1"),("CCREST","dpk2"),("SICC","khafidin"),("HWBPWK","khafidin"),(G,"andreas")): q("insert into location_scope(location_id,personnel_id,duty) values (%s,%s,'dp')", (L[b], P[k]))
+def terima():   # sejak v0.8.0 job harus diterima PIC sebelum data bisa dikirim
+    sup(); q("set local lgip.bypass_guard='on'"); q("update assignments set accepted_at=now() where accepted_at is null"); q("set local lgip.bypass_guard='off'")
 J = {}; as_user(U["sh"])
 for n, b, to in (("a","CRESTWD","svk"),("b","CCREST","svk"),("c","SICC","svc"),("d","HWBPWK","svc"),("e",G,"svk")):
     J[n] = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,assigned_to,location_id,target_area_ha,due_date) values (%s,%s,%s,'topografi',%s,%s,1,'2026-12-30')", (J[n], n, n, U[to], L[b]))
+terima(); as_user(U["sh"])
 q("insert into work_orders(title,requesting_division,requester_name,reference_no,location_id) values ('wo a','LAC','B','WA',%s),('wo c','LAC','B','WA',%s)", (L["CRESTWD"], L["SICC"]))
 F = {}; sup(); q("grant usage on schema storage to authenticated"); q("grant select on storage.objects to authenticated")
 for n, to in (("a","svk"),("b","svk"),("c","svc")):

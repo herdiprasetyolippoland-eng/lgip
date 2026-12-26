@@ -57,11 +57,11 @@ Semua berkas di `web/vendor/` dan tiga berkas Android diunduh `field/tools/pusta
 | OpenStreetMap (`tile.openstreetmap.org`) | Peta jalan | Data: ODbL. Server tile: Tile Usage Policy OSMF | Atribusi "© OpenStreetMap" tampil; bukan pemakaian berat; tidak mengunduh tile untuk dipakai tanpa sinyal |
 | OpenFreeMap (`tiles.openfreemap.org`) | Peta vektor Command Center | Gratis tanpa kunci; data © OpenMapTiles © OpenStreetMap | Atribusi tampil |
 | Terrain Tiles (AWS Open Data, `s3.amazonaws.com/elevation-tiles-prod`) | Relief 3D Command Center | Data terbuka gabungan beberapa sumber | Atribusi tampil. Hanya untuk orientasi, bukan elevasi kerja |
-| Citra satelit | Latar citra | **Tidak ada bawaan sejak v2.4.1.** Diisi di `config.js` (`CITRA_URL`) | Pakai sumber yang lisensinya dipegang; isi `CITRA_ATRIBUSI` |
+| Citra satelit | Latar citra | **Sentinel-2 cloudless 2016 (EOX), CC BY 4.0**, tanpa kunci, diisi di `config.js` (`CITRA_URL`) | Atribusi wajib tampil (`CITRA_ATRIBUSI`); 10 m per piksel, tahun 2016 |
 | Google Fonts (IBM Plex, Saira, Roboto) | Huruf | SIL OFL 1.1 / Apache-2.0 | – |
 | INAGeoid2020 (BIG) | Koreksi tinggi | Diunggah pengguna | Ikuti ketentuan BIG |
 
 ### Pilihan citra satelit
 - **Esri World Imagery dengan kunci.** Akun ArcGIS Location Platform gratis dan memberi 2 juta tile per bulan. Buat API key khusus basemap, batasi ke alamat Portal, lalu isi `CITRA_URL`. Alamat tile tanpa kunci (`server.arcgisonline.com`) yang dipakai sampai v2.4.0 tidak lagi dipakai, karena ketentuan Esri mensyaratkan perangkat lunak Esri atau langganan.
 - **Orthophoto atau foto drone milik sendiri** yang disajikan sebagai tile XYZ. Paling tepat untuk pekerjaan survey karena tanggal dan ketelitiannya diketahui.
-- **Sentinel-2 cloudless 2016 (EOX)**. Datanya CC BY 4.0, tetapi resolusinya 10 m dan layanan tile EOX diperuntukkan pemakaian non-komersial. Untuk perusahaan, hubungi EOX lebih dulu.
+- **Sentinel-2 cloudless 2016 (EOX)**, yang terpasang sejak 27 Desember 2026. Halaman lisensi EOX (cloudless.eox.at) menyebut lapisan 2016 berlisensi CC BY 4.0 dan alamat layanannya boleh dipakai langsung di aplikasi dengan atribusi; syarat nonkomersial hanya untuk lapisan 2018 sampai 2025. Tulisan lama EOX menyebut layanan tile-nya untuk pemakaian nonkomersial, jadi sebelum dipakai tetap di luar uji coba, minta konfirmasi tertulis ke EOX atau ganti dengan orthophoto sendiri. Ketelitiannya 10 m per piksel: untuk konteks kawasan, bukan untuk melihat bangunan atau batas bidang.

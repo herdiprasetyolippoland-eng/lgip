@@ -6,7 +6,7 @@ exec(src)
 S1 = lambda s, a=None: [list(r.values())[0] for r in q(s, a)]
 as_user(U["sh"]); q("select set_scope(%s,'pic',%s)", (L["CRESTWD"], [P["svk"]]))
 def job(typ, to="svk", loc="CRESTWD", cat="lapangan", obj="Uji", **k):
-    as_user(U["sh"]); i = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,category,assigned_to,location_id,due_date) values (%s,%s,%s,%s,%s,%s,%s,'2026-12-30')", (i, obj, obj, typ, cat, U[to], L[loc])); return i
+    as_user(U["sh"]); i = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,category,assigned_to,location_id,due_date) values (%s,%s,%s,%s,%s,%s,%s,'2026-12-30')", (i, obj, obj, typ, cat, U[to], L[loc])); terima(); return i
 pj = lambda j: one("select project_id from assignments where id=%s", (j,))
 def kirim(j, nama, pts, peran="ukur", by="svk"):
     as_user(U[by]); h = uuid.uuid4(); q("insert into data_handovers(id,client_id,project_id,assignment_id,from_user) values (%s,%s,%s,%s,%s)", (h, h, pj(j), j, U[by]))
