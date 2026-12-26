@@ -4,26 +4,27 @@
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A0F16">
+<meta name="theme-color" content="#0A3D7E">
 <title>LGIP</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <script src="config.js"></script>
 <script>/* kebijakan konten: aplikasi hanya boleh memuat dan mengirim ke alamat berikut */
-{ const G = window.LGIP_CONFIG, u = G.SUPABASE_URL, lain = [...new Set([G.PORTAL_URL, G.APK_API].filter(Boolean).map(x => new URL(x).origin))].join(' '); document.write(`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: ${u} https://tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob:; connect-src 'self' data: blob: ${u} ${u.replace(/^http/, 'ws')} ${lain}; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">`); }</script>
+{ const G = window.LGIP_CONFIG, D = G.SERVER_DOMAIN; try { const s = JSON.parse(localStorage.getItem('lgip_server') || 'null'), h = s?.url && s.key ? new URL(s.url) : null; if (h && h.protocol === 'https:' && D && (h.host === D || h.host.endsWith('.' + D))) { window.LGIP_ASLI = {url:G.SUPABASE_URL}; G.SUPABASE_URL = h.origin; G.SUPABASE_ANON_KEY = s.key; } } catch (e) {}
+  const u = G.SUPABASE_URL, lain = [D ? `https://*.${D}` : '', window.LGIP_ASLI?.url || '', ...new Set([G.PORTAL_URL, G.APK_API].filter(Boolean).map(x => new URL(x).origin))].filter(Boolean).join(' '); document.write(`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: ${u} https://tile.openstreetmap.org https://server.arcgisonline.com; media-src 'self' blob:; connect-src 'self' data: blob: ${u} ${u.replace(/^http/, 'ws')} ${lain}; worker-src 'self' blob:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'">`); }</script>
 <script>try{if(localStorage.getItem('lgip.bahasa')==='en')document.write('<script src="kamus_en.js"><\/script>')}catch(e){}</script>
 <script src="bahasa.js"></script>
 <script src="vendor/supabase.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
 <script src="vendor/leaflet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 /* Tema FIELD SUNLIGHT — kontras tinggi untuk terik matahari, tombol ≥ 52 px */
 :root{--bg:#FFFFFF;--panel:#FFFFFF;--line:#0A0F16;--soft:#F2F4F7;--ink:#0A0F16;--ink2:#26313F;--ink3:#4A5566;--amber:#F2B632;
-  --good:#0F7A4F;--warn:#8A5A00;--crit:#B42332;--navy:#0A0F16;--mono:"IBM Plex Mono",ui-monospace,monospace}
+  --good:#0F7A4F;--warn:#8A5A00;--crit:#B42332;--navy:#0A0F16;--mono:"Roboto Mono",ui-monospace,monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,Roboto,sans-serif;font-size:16px;padding-bottom:84px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Roboto,"Open Sans",system-ui,sans-serif;font-size:16px;padding-bottom:84px}
 header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 14px) 16px 12px;display:flex;align-items:center;gap:14px}
 header b{flex:1;font-size:18.5px;line-height:1.16;letter-spacing:-.01em} header small{display:block;color:#D5DCE5;font-weight:500;font-size:clamp(10.5px,2.93vw,13px);line-height:1.25;letter-spacing:-.005em;margin-top:4px;white-space:nowrap}
 .who{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:max(8px,calc(env(safe-area-inset-top) + 4px)) 16px 9px;font-size:13.5px;font-weight:600;position:sticky;top:0;z-index:6;border-top:1px solid #2A3442} .who span:first-child{flex:1}
@@ -160,7 +161,7 @@ const sowSel = (id, v) => `<label>Lingkup kerja</label><select id="${id}"><optio
 const stg = a => a.on_hold ? `<span class="tag bad">90 Hold</span>` : a.stage ? `<span class="tag">${esc(a.stage.stage_code)} ${esc(a.stage.stage_name)}</span>` : `<span class="tag">${({planned:'Direncanakan',in_progress:'Berjalan',returned:'Dikembalikan',submitted:'Diajukan'})[a.status]||a.status}</span>`;
 const holdB = a => a.assigned_to===F.me.id && ['planned','in_progress','returned'].includes(a.status) && a.job_approval!=='rejected' ? `<button class="ghost" style="margin:4px 0 12px" onclick="holdJob('${a.id}')">${a.on_hold?'Lanjutkan job':'Tahan job (Hold)'}</button>` : '';
 const jt = k => (JOB_TYPES.find(x => x[0] === k) || [k, ''])[1];
-const ST = {dikirim:['Menunggu diterima DP','warn'], diterima:['Diterima — diolah',''], dikembalikan:['Dikembalikan','bad'], dilaporkan:['Dilaporkan ke Section Head',''], selesai:['Selesai','ok'],
+const ST = {dikirim:['Menunggu diterima','warn'], diterima:['Sedang diolah',''], dikembalikan:['Dikembalikan','bad'], dilaporkan:['Dilaporkan ke Section Head',''], selesai:['Selesai','ok'],
   submitted:['Menunggu review',''], approved:['Disetujui','ok'], returned:['Dikembalikan','bad'], pending:['Menunggu persetujuan','warn'], rejected:['Ditolak','bad']};
 const stTag = s => { const x = ST[s] || [s, '']; return `<span class="tag ${x[1]}">${esc(x[0])}</span>`; };
 const group = () => GROUP(F.me.role);
@@ -941,5 +942,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v210.js"></script>
 <script src="datalama.js"></script>
 <script src="v220.js"></script>
+<script src="v230.js"></script>
 </body>
 </html>

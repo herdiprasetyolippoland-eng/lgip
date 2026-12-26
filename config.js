@@ -10,6 +10,8 @@
 //                       HP hanya mau mengunduh pembaruan dari alamat ini
 //   APK_API           : daftar rilis GitHub. Kosongkan bila APK ada di server
 //                       sendiri; alamat unduhannya dibaca dari database
+//   SERVER_NAMA       : nama server di layar masuk Android
+//   SERVER_DOMAIN     : domain kantor yang boleh diisi sebagai server lain di HP
 // JANGAN PERNAH menaruh service_role key di sini.
 // =====================================================================
 window.LGIP_CONFIG = {
@@ -19,5 +21,7 @@ window.LGIP_CONFIG = {
   APK_URL: "https://github.com/herdiprasetyolippoland-eng/lgip/releases/",
   APK_API: "https://api.github.com/repos/herdiprasetyolippoland-eng/lgip/releases/latest",
   APP_NAME: "Lippoland Geo-Survey Intelligence Platform",
-  VERSION: "2.2.0"
+  SERVER_NAMA: "Server LGIP",
+  SERVER_DOMAIN: "lippoland.id",
+  VERSION: "2.3.0"
 };

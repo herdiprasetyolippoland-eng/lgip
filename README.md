@@ -1,4 +1,4 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.2.0
+# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.3.0
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -9,6 +9,8 @@ Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT L
 | **Geospatial Field Application** | Aktivitas surveyor di lapangan, bisa offline | Surveyor, Asisten Surveyor | Android APK + PWA |
 
 Semua komponen **open source dan tanpa lisensi**: Supabase (PostgreSQL + PostGIS), Python (NumPy, SciPy, Triangle, Rasterio, GDAL, pyproj, Shapely, GeoPandas, ezdxf, laspy), Leaflet, three.js, Capacitor, GitHub Actions/Pages.
+
+**Baru di v2.3.0:** tampilan Android biru korporat dengan latar terang, huruf Roboto, kisi pintasan di Beranda, dan empat karakter peran; skor KPI menurut peran di Android (`kpi_tampil`); Sabtu, Minggu dan cuti bersama dihitung libur di tenggat, peringatan dan KPI, termasuk jam (`jam_tanpa_libur`, `mundur_kerja`); alamat server diperiksa sebelum masuk pertama kali, dan HP dapat dipindah ke server lain di domain `SERVER_DOMAIN` (`config.js`) tanpa APK baru. SQL: `46_v230.sql`.
 
 **Baru di v2.2.0:** Head of Masterplanning membaca KPI tim dan KPI Section Head (`kpi_sh`), di Portal dan Android; kalender libur (`ref_libur`) dipakai menghitung tenggat, peringatan laporan harian dan KPI, dengan libur nasional 2027 menurut SKB 3 Menteri dan cuti bersama yang diberlakukan Section Head; job tetap boleh dikerjakan pada hari libur, dan PIC serta asisten yang bekerja diingatkan menukar hari day-off di Proint HRIS (`kerja_libur`). Hak akses per orang yang terpisah dari peran (`ref_hak`, `hak_akses`, `atur_hak`), ditegakkan database dan berlaku langsung di Portal dan Android; tool QA/QC data RAW dengan penyesuaian kode titik ke MPD-SVY-STD-01 (`field/datalama.js`) dan data lama ke Repository oleh Data Processing (`data_lama`, `simpan_data_lama`); menu Portal diringkas sehingga satu fungsi hanya ada di satu tempat; Portal rapi di layar HP; aplikasi Section Head menjadi lima tab; pengingat versi aplikasi hanya di Kesehatan sistem. SQL: `supabase/44_v220.sql`, lalu `supabase/45_v220_akses.sql`.
 

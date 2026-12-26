@@ -748,6 +748,50 @@ Rata-rata skor tim|Average team score
 Belum ada keputusan yang dinilai bulan ini|No scored decisions this month
 KPI tim|Team KPI
 KPI tim dan Section Head|Team and Section Head KPI
+KPI saya|My KPI
+KPI saya dan asisten|My KPI and assistants
+Rincian KPI|KPI details
+Skor semua anggota|Scores of all members
+Semua modul|All modules
+QA/QC data|Data QA/QC
+Cuti, libur|Leave, holidays
+Hubungkan ke server|Connect to server
+Langkah 1 dari 2. Cukup sekali di HP ini, sebelum masuk dengan email kantor.|Step 1 of 2. Only once on this phone, before signing in with your office email.
+Alamat server|Server address
+Kunci publik server|Server public key
+Diberikan Section Head atau IT bila alamatnya berbeda.|Provided by the Section Head or IT if the address is different.
+Periksa dan lanjutkan|Check and continue
+Memeriksa sambungan|Checking connection
+Isi kunci publik server.|Enter the server public key.
+Server tidak menjawab. Periksa alamatnya.|The server did not respond. Check the address.
+HP belum terhubung ke internet.|The phone is not connected to the internet.
+Kunci server tidak cocok.|The server key does not match.
+Ini kunci layanan, bukan kunci publik. Jangan dipakai di HP.|This is a service key, not a public key. Do not use it on a phone.
+Ubah server|Change server
+Kembali ke server bawaan|Back to the default server
+Senior Surveyor, Section Head|Senior Surveyor, Section Head
+belum dinilai|not rated yet
+dari 100|out of 100
+sama dengan bulan lalu|same as last month
+Belum ada data|No data yet
+Rata-rata tim|Team average
+Asisten di tim job Anda|Assistants on your job team
+Belum ada asisten di tim job Anda pada bulan ini.|No assistants on your job team this month.
+Skor bulan ini belum pernah dibuka di HP ini. Hubungkan internet dulu.|This month's score has not been opened on this phone. Connect to the internet first.
+Skor dihitung otomatis dari laporan, kiriman data, dan ketepatan job. Sabtu, Minggu, dan hari libur tidak dihitung.|Scores are calculated automatically from reports, data deliveries and on-time jobs. Saturdays, Sundays and holidays are not counted.
+Laporan harian terisi|Daily reports filled in
+Laporan disetujui tanpa revisi|Reports approved without revision
+Data dikirim paling lambat H+1|Data sent by the next working day
+Job selesai sebelum tenggat|Jobs finished before the deadline
+Waktu menerima job|Time to accept a job
+Instruksi selesai tepat waktu|Instructions finished on time
+Instruksi diterima tanpa pengulangan|Instructions accepted without rework
+Waktu menerima data lapangan|Time to receive field data
+Waktu mengolah dan melaporkan|Time to process and report
+Laporan olah disetujui tanpa revisi|Processing reports approved without revision
+Hasil olah lulus QA/QC|Processed results passing QA/QC
+Job Studio selesai sebelum tenggat|Studio jobs finished before the deadline
+Waktu menerima Job Studio|Time to accept a studio job
 Libur nasional|National holiday
 Cuti bersama|Collective leave
 Libur perusahaan|Company holiday
