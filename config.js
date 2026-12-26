@@ -25,6 +25,9 @@
 //                       Rincian lisensi: PIHAK_KETIGA.md
 //   CITRA_ATRIBUSI    : tulisan sumber citra yang wajib tampil di peta, mis. "Esri, Maxar, Earthstar Geographics"
 //   CITRA_MAXZOOM     : zoom terdalam yang disediakan sumber citra
+//   VERSION           : versi Portal. Untuk APK Android, angka ketiga diganti nomor build saat APK dibuat
+//                       (mis. 2.7.43), sehingga tiap APK punya versi sendiri dan kunci versi bisa meminta HP memperbarui.
+//                       Naikkan dua angka pertama bila ada perubahan besar.
 // JANGAN PERNAH menaruh service_role key di sini.
 // =====================================================================
 window.LGIP_CONFIG = {
@@ -39,7 +42,7 @@ window.LGIP_CONFIG = {
   CITRA_URL: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
   CITRA_ATRIBUSI: "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
   CITRA_MAXZOOM: "14",
-  VERSION: "2.4.1"
+  VERSION: "2.7.0"
 };
 // Sumber citra yang dipakai semua peta (Portal, Command Center, Android). Jangan diubah; atur lewat CITRA_* di atas.
 window.LGIP_CITRA = (function (c) {

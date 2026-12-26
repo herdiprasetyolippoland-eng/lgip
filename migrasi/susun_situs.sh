@@ -18,4 +18,8 @@ PY
 mkdir -p "$T/field"; cp index.html config.js "$T/"; cp -r web "$T/"; cp -r field/www/. "$T/field/"; cp config.js "$T/field/config.js"
 python3 field/tools/pustaka.py "$T/field/vendor"
 python3 field/tools/pustaka.py "$T/web/vendor" portal
+# alamat berkas skrip diberi nomor rilis, supaya browser tidak memakai skrip lama setelah situs dipasang ulang
+V=$(date +%y%m%d%H%M)
+sed -i -E "s/(<script src=\"[^\"?]+\.js)\"/\1?v=$V\"/g" "$T/web/index.html" "$T/web/permintaan.html"
+sed -i "s/^const CACHE = '[^']*'/const CACHE = 'lgip-field-$V'/" "$T/field/sw.js"
 echo "Situs siap di $T"

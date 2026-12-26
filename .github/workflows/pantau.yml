@@ -1,0 +1,27 @@
+# Pemeriksaan berkala LGIP: Portal, server, database, mesin olah, jadwal otomatis, kapasitas, dan aturan akses.
+# Bila ada yang gagal, workflow ini gagal dan GitHub mengirim email ke pemilik repositori
+# (GitHub › Settings › Notifications › Actions: "Send notifications for failed workflows only").
+# Hanya membaca. Memakai secret LGIP_DB_URL yang sama dengan mesin olah.
+name: Pantau LGIP
+on:
+  schedule:
+    - cron: '17 * * * *'      # tiap jam
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pantau
+  cancel-in-progress: true
+jobs:
+  pantau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LGIP_DB_URL: ${{ secrets.LGIP_DB_URL }}
+      LGIP_WORKER_GITHUB: ${{ vars.LGIP_WORKER_GITHUB }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Periksa
+        run: |
+          command -v psql >/dev/null || sudo apt-get install -y -q postgresql-client >/dev/null
+          python3 .github/pantau.py
