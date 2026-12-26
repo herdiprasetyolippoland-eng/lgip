@@ -27,7 +27,7 @@ const sowField = v => ({n:'sow_code', l:'Lingkup kerja (kosong = otomatis dari j
 const stageKind = c => ({'70':'good','80':'good','90':'crit','99':'info','60':'warn'})[c] || 'info';
 const jobType = k => (JOB_TYPES.find(x => x[0] === k) || [k, k || '—'])[1];
 const WO_SRC = [['masterplanning','Divisi Masterplanning'],['divisi_lain','Divisi lain'],['internal','Internal tim survey']];
-const ENT = {field_report:['Laporan harian lapangan','reports'], assignment:['Penyelesaian job','assignments'], job_proposal:['Job baru usulan surveyor','assignments'],
+const ENT = {field_report:['Laporan harian lapangan','reports'], assignment:['Penyelesaian job','assignments'], job_proposal:['Job baru usulan surveyor','assignments'], usulan_job:['Usulan job dari Data Processing','approvals'],
   processing_report:['Laporan olah data','preports'], dp_daily_report:['Laporan harian Data Processing','dpdaily'], change_request:['Perubahan data','changes'],
   survey_file:['Validasi berkas','repo'], deliverable:['Produk serahan','deliverables'], qaqc_run:['QA/QC','qaqc']};
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));

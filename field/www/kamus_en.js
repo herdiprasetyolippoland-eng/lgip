@@ -689,6 +689,30 @@ Blok / proyek|Block / project
 Blok baru|New block
 # blok|# blocks
 # blok tanpa PIC|# blocks without a PIC
+Ajukan job baru|Request a new job
+Ajukan job lapangan|Request a field job
+Ajukan tanpa pengukuran lapangan|Request without field survey
+Ajukan job tanpa pengukuran lapangan|Request a job without field survey
+Ajukan job|Request a job
+Ubah usulan|Edit request
+Dasar pekerjaan *|Basis of work *
+Dasar pekerjaan|Basis of work
+Dasar|Basis
+Ditarik|Withdrawn
+Tarik|Withdraw
+Perbaiki|Fix
+Perbaiki dan ajukan lagi|Fix and send again
+Periksa dan ubah|Check and edit
+Setujui dan terbitkan|Approve and issue
+Cara kerja|Method
+Belum memasang|Not installed
+Versi terakhir|Latest version
+Versi aplikasi tim|Team app versions
+Salin pesan ajakan|Copy invitation
+Izin mengajukan job baru|Permission to request jobs
+Job terbit setelah disetujui Section Head. Sampai saat itu PIC belum melihatnya.|The job is issued after the Section Head approves it. Until then the PIC cannot see it.
+Tidak ada usulan yang menunggu.|No requests waiting.
+Usulan job baru|New job requests
 # blok tanpa Data Processing|# blocks without Data Processing
 Blok terdaftar|Registered blocks
 Bobot|Weight
