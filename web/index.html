@@ -267,8 +267,9 @@ async function boot(){
   switchApp(((location.hash==='#cc' && is(...CC_ROLES)) || is('executive','head_geodetic')) ? 'cc' : 'portal');
 }
 async function claimAdmin(){ const r = await run(sb.rpc('claim_first_admin')); toast(r); setTimeout(()=>location.reload(),1200); }
-// S.mulai: boot sedang berjalan. Tanpa ini, tanda SIGNED_IN yang datang saat sesi dipulihkan menjalankan boot kedua dan semua data dimuat dua kali.
-sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.me && !S.mulai) boot(); if(ev==='SIGNED_OUT') showLogin(); });
+// Boot hanya sekali. Tanda SIGNED_IN saat sesi dipulihkan bisa datang SEBELUM halaman selesai dibaca; dulu ia menjalankan boot lebih awal
+// (sebelum skrip v0xx membungkusnya), lalu DOMContentLoaded menjalankan boot kedua, sehingga semua data dimuat dua kali.
+sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_IN' && !S.me && !S.mulai && document.readyState !== 'loading') boot(); if(ev==='SIGNED_OUT') showLogin(); });
 
 async function loadMaster(){
   const [r,p,u,d,sw,js,rl] = await Promise.all([

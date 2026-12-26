@@ -1,5 +1,5 @@
 // LGIP Field service worker — cache aplikasi agar bisa dibuka tanpa sinyal
-const CACHE = 'lgip-field-v2.4.1';
+const CACHE = 'lgip-field-v2.4.1-b';
 const SHELL = ['./', './index.html', './v049.js', './v050.js', './laporan.js', './v060.js', './v070.js', './v080.js', './bersama.js', './bahasa.js', './kamus_en.js', './v081.js', './ba.js', './v090.js', './v091.js', './v100.js', './v110.js', './v130.js', './crs.js', './v140.js', './titik.js', './v150.js', './v160.js', './v170.js', './qa.js', './v180.js', './v181.js', './v190.js', './v200.js', './v210.js', './datalama.js', './v220.js', './v230.js', './v240.js', './tin.js', './vendor/delaunator.js', './vendor/constrainautor.js', './vendor/xlsx.js', './vendor/qrcode.js', './vendor/jsqr.js', './config.js', './vendor/supabase.js', './vendor/leaflet.js', './vendor/leaflet.css', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
