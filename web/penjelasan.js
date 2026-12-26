@@ -47,7 +47,18 @@ repo|Semua berkas yang tersimpan, dari data mentah sampai hasil.
 team|Anggota tim per regional beserta tugasnya.
 wilayah|Pembagian blok kepada PIC Surveyor dan Data Processing.
 equipment|Daftar alat ukur: pemegang, kondisi, dan masa kalibrasi.
-kpi|Capaian kinerja kegiatan dan personel. Hanya untuk penilai.
+kpi|Skor tim dan skor Section Head. Hanya untuk Section Head dan Head of Masterplanning.
+akses22|Peran dan izin tiap orang. Perubahannya langsung berlaku di Portal dan Android.
+lama22|Memeriksa data ukur mentah, menyesuaikan kode titik, dan memasukkan data lama ke Repository.
+cuti22|Catatan cuti dan kalender hari libur.
+riwayat22|Siapa mengubah data dan siapa mengekspor koordinat.
+mutu22|Hasil QA/QC dari HP dan dari server.
+alat22|Daftar alat, status, kalibrasi dan pemakaiannya.
+analisis22|Analisis spasial dan perbandingan dengan masterplan.
+peta22|Peta proyek dan layer acuan.
+libur|Hari libur yang dipakai untuk tenggat, peringatan dan KPI.
++ hari libur|Menambah hari libur, misalnya libur perusahaan.
+berlakukan semua|Menghitung semua cuti bersama tahun ini sebagai hari libur.
 leaves|Catatan cuti dan ketidakhadiran anggota tim.
 data11|Memperbaiki data dasar: wilayah, blok, proyek, alat, dan personel.
 titik15|Daftar BM, titik kontrol, dan titik cek.

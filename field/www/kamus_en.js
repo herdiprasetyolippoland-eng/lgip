@@ -689,6 +689,77 @@ Blok / proyek|Block / project
 Blok baru|New block
 # blok|# blocks
 # blok tanpa PIC|# blocks without a PIC
+Hak akses|Access rights
+Hak akses Anda diperbarui|Your access rights were updated
+Kelola|Manage
+Tim|Team
+Tim dan sistem|Team and system
+QA/QC data RAW|RAW data QA/QC
+Periksa data dan sesuaikan kode|Check data and align point codes
+Sesuaikan kode, simpan data lama|Align codes, store legacy data
+Cuti dan libur|Leave and holidays
+Kesehatan sistem|System health
+Peringatan dan versi aplikasi|Alerts and app version
+Permintaan divisi|Division requests
+Jadikan Work Order|Turn into a Work Order
+Olah data|Data processing
+Buat job lapangan|Create field job
+Perlu perhatian|Needs attention
+Izin|Permissions
+Peran, tim, dan akun|Role, team and account
+Akun aktif|Active account
+Catat ketidakhadiran|Record absence
+Sedang dan akan cuti|Current and upcoming leave
+1. Data RAW dan blok|1. RAW data and block
+2. Kode titik|2. Point codes
+Blok pekerjaan|Work block
+Sistem koordinat data|Data coordinate system
+Pilih kode standar|Choose a standard code
+Unduh CSV sesuai standar|Download standard CSV
+Unduh laporan QA/QC|Download QA/QC report
+Simpan data lama ke Repository|Store legacy data in the Repository
+3. Simpan data lama ke Repository|3. Store legacy data in the Repository
+Simpan ke Repository|Save to Repository
+Nama pekerjaan *|Work name *
+Tanggal ukur *|Survey date *
+Diukur oleh|Surveyed by
+Asal arsip|Archive source
+Data lama|Legacy data
+Data induk|Master data
+Daftar alat|Instrument list
+Pemakaian|Usage
+Cocokkan batas|Boundary check
+Mutu data|Data quality
+Blok dan batas|Blocks and boundaries
+Peta dan layer|Map and layers
+Simpan peran|Save role
+Kembalikan ke bawaan peran|Reset to role default
+Kalender libur|Holiday calendar
+Hari libur berikutnya|Upcoming holidays
+Bekerja di hari libur|Working on a holiday
+Bila tetap bekerja, ajukan tukar hari day-off di Proint HRIS.|If you still work, request a day-off swap in Proint HRIS.
+Pekerjaan tetap bisa dicatat seperti biasa. Hari liburnya diganti dengan mengajukan tukar hari day-off di Proint HRIS.|You can record work as usual. Request a day-off swap in Proint HRIS to replace the holiday.
+Senin sampai Jumat, tanpa hari libur|Monday to Friday, excluding holidays
+Skor Section Head bulan ini|Section Head score this month
+Skor Section Head|Section Head score
+Rata-rata waktu memutuskan|Average decision time
+Menunggu sekarang|Waiting now
+Rata-rata skor tim|Average team score
+Belum ada keputusan yang dinilai bulan ini|No scored decisions this month
+KPI tim|Team KPI
+KPI tim dan Section Head|Team and Section Head KPI
+Libur nasional|National holiday
+Cuti bersama|Collective leave
+Libur perusahaan|Company holiday
+Hari libur|Holiday
+Hari libur baru|New holiday
+Ubah hari libur|Edit holiday
+Nama hari libur|Holiday name
+Berlaku|In effect
+Berlakukan semua|Apply all
+Ingatkan juga untuk kerja hari Sabtu dan Minggu|Also remind for Saturday and Sunday work
+Mencatat kegiatan sendiri|Recorded own activity
+Anggota tim job yang dikerjakan PIC|Team member of a job worked by the PIC
 Ajukan job baru|Request a new job
 Ajukan job lapangan|Request a field job
 Ajukan tanpa pengukuran lapangan|Request without field survey

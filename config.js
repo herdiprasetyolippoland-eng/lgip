@@ -19,5 +19,5 @@ window.LGIP_CONFIG = {
   APK_URL: "https://github.com/herdiprasetyolippoland-eng/lgip/releases/",
   APK_API: "https://api.github.com/repos/herdiprasetyolippoland-eng/lgip/releases/latest",
   APP_NAME: "Lippoland Geo-Survey Intelligence Platform",
-  VERSION: "2.1.0"
+  VERSION: "2.2.0"
 };

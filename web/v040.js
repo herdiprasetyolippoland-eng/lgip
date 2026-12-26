@@ -816,7 +816,7 @@ window.moveEq = id => {
                         {n:'holder', l:'Penanggung jawab (Data Processing tim tujuan)', type:'select', hint:'Kosong = otomatis Data Processing tim tujuan', opts:pers.filter(p => p.active && p.position === 'data_processor').map(p => [p.id, `${p.code} — ${p.full_name} (${regCode(p.region_id)})`])}]},
     {n:'note', l:'Keterangan / no. berita acara serah terima alat', req:1}
   ], async d => { const n = await run(sb.rpc('transfer_equipment', {p_ids:d.ids, p_region:+d.region_id, p_holder:d.holder, p_note:d.note}));
-    toast(`${n} alat dipindahkan & tercatat`); go('team'); }, 'Pindahkan');
+    toast(`${n} alat dipindahkan & tercatat`); go('equipment'); }, 'Pindahkan');
 };
 
 // ---------- CUTI & KETIDAKHADIRAN (diisi Section Head) ----------

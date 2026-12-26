@@ -159,7 +159,7 @@ window.psEdit = async id => {
     const res = await saveData('personnel', id, d);
     if (canHr && res === 'saved' && (no || '') !== (nik || '')) { const pid = id || (await run(sb.from('personnel').select('id').eq('code', d.code).single())).id;
       await run(sb.from('personnel_hr').upsert({personnel_id:pid, employee_no:no || null})); }
-    S._regTab = 'personel'; go('equipment'); });
+    go('team'); });
 };
 
 // =====================================================================
