@@ -33,7 +33,7 @@ for v, alat in enumerate([[], [str(eq)], [str(eq)]]):
     sup(); q("update assignments set kerja = coalesce(kerja,'{}') || jsonb_build_object('alat', %s::jsonb) where id=%s", (json.dumps(alat), i));
     if v == 2: q("update equipment_calibrations set valid_until=%s where equipment_id=%s", (h - dt.timedelta(1), eq))
     as_user(U['svk']); A = w("select aturan_qa()"); J = A['job'][str(i)]; T = [dict(zip(('nama', 'e', 'n', 'z', 'epsg'), r)) for r in q("select nama,e::float8,n::float8,z::float8,epsg from titik_kontrol where aktif and region_id=%s", (reg,))]; m = {'alat': 'X', 'urut': 'PNEZD', 'tgl': str(h)}
-    O = json.loads(subprocess.run(['node', os.environ.get('LGIP_PAR', '/tmp/par/n.js')], input=json.dumps({'R': A, 'J': J, 'T': T, 'kasus': [{'csv': k, 'm': m} for k in KS]}), capture_output=True, text=True, check=True).stdout)
+    O = json.loads(subprocess.run(['node', os.environ.get('LGIP_PAR', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools', 'n.js'))], input=json.dumps({'R': A, 'J': J, 'T': T, 'kasus': [{'csv': k, 'm': m} for k in KS]}), capture_output=True, text=True, check=True).stdout)
     for k, o in enumerate(O):
         sup(); f = uuid.uuid4(); q("insert into survey_files(id,project_id,assignment_id,file_name,format,storage_path,stage,instrument,column_order,survey_date) values (%s,%s,%s,%s,'CSV',%s,'raw','X',%s,%s)", (f, pid, i, f'k{v}{k}.csv', f'u/{f}', o['u'], h))
         for p in o['P']: q("insert into survey_points(project_id,file_id,stage,point_no,easting,northing,elevation,code,description) values (%s,%s,'raw',%s,%s,%s,%s,%s,%s)", (pid, f, p['point_no'], p['easting'], p['northing'], p['elevation'], p['code'], p['description']))

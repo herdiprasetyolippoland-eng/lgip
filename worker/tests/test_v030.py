@@ -55,12 +55,12 @@ def main():
     c = conn.cursor()
     # ---------- data dasar ----------
     c.execute("""insert into auth.users (id,email) values (%s,'tl@v3'),(%s,'dp@v3'),(%s,'sv@v3') on conflict do nothing""", (TL, DP, SV))
-    kwc = c.execute("select id from regions where code='KWC'").fetchone()["id"]
+    kwc = c.execute("select id from regions where code='LKC'").fetchone()["id"]
     c.execute("update profiles set active=true, role='team_leader' where id=%s", (TL,))
     c.execute("update profiles set active=true, role='data_processor', region_id=%s where id=%s", (kwc, DP))
     c.execute("update profiles set active=true, role='surveyor', region_id=%s where id=%s", (kwc, SV))
     c.execute("""insert into projects (id, code, name, region_id, status, utm_epsg, boundary, start_date, due_date)
-                 values (%s,'KWC-2026-901','Uji QField',%s,'active',32748, st_multi(st_transform(st_makeenvelope(670000,9300000,670300,9300300,32748),4326)),
+                 values (%s,'LKC-2026-901','Uji QField',%s,'active',32748, st_multi(st_transform(st_makeenvelope(670000,9300000,670300,9300300,32748),4326)),
                          current_date-3, current_date+20) on conflict do nothing""", (PID, kwc))
     c.execute("""insert into assignments (id, project_id, title, assigned_to, due_date, area)
                  values (%s,%s,'Topo blok uji',%s,current_date+5, st_multi(st_transform(st_makeenvelope(670050,9300050,670200,9300200,32748),4326)))
@@ -76,12 +76,12 @@ def main():
     # ---------- 1. register ----------
     rows = c.execute("select id_instrumen, status_kalibrasi, boleh_dipakai from v_equipment_register").fetchall()
     reg = {r["id_instrumen"]: r for r in rows}
-    exp = {"INS-GMTD-WP-01": ("Kedaluwarsa", False), "INS-KWC-LDR-01": ("Belum ada data", False), "INS-KWC-UAV-01": ("Tidak wajib", True),
-           "INS-KWC-GNSS-01": ("Berlaku", True)}
+    exp = {"INS-GMTD-WP-01": ("Kedaluwarsa", False), "INS-LKC-LDR-01": ("Belum ada data", False), "INS-LKC-UAV-01": ("Tidak wajib", True),
+           "INS-LKC-GNSS-01": ("Berlaku", True)}
     check("Register: status kalibrasi & boleh dipakai sesuai dokumen (sampel 4 alat)",
           all((reg[k]["status_kalibrasi"], reg[k]["boleh_dipakai"]) == v for k, v in exp.items()),
           json.dumps({k: [reg[k]["status_kalibrasi"], reg[k]["boleh_dipakai"]] for k in exp}))
-    st = c.execute("select equipment_cal_status((select id from equipment where code='INS-KWC-GNSS-01'), '2027-02-11') s").fetchone()["s"]
+    st = c.execute("select equipment_cal_status((select id from equipment where code='INS-LKC-GNSS-01'), '2027-02-11') s").fetchone()["s"]
     check("Status kalibrasi dihitung per tanggal (GNSS-01 pada 11-02-2027 → Kedaluwarsa)", st == "Kedaluwarsa", st)
     # kalibrasi baru memperbarui calibration_due otomatis
     c.execute("insert into equipment_calibrations (equipment_id, calibrated_on, institution) select id, '2026-12-01', 'Lab uji' from equipment where code='INS-GMTD-WP-01'")
@@ -93,15 +93,15 @@ def main():
     as_user(c, SV)
     wp = c.execute("select id from equipment where code='INS-GMTD-WP-01'").fetchone()
     c.execute("reset role")
-    c.execute("update equipment set region_id=%s where code='INS-KWC-LDR-01'", (kwc,))
-    ldr = c.execute("select id from equipment where code='INS-KWC-LDR-01'").fetchone()["id"]
-    gn = c.execute("select id from equipment where code='INS-KWC-GNSS-01'").fetchone()["id"]
+    c.execute("update equipment set region_id=%s where code='INS-LKC-LDR-01'", (kwc,))
+    ldr = c.execute("select id from equipment where code='INS-LKC-LDR-01'").fetchone()["id"]
+    gn = c.execute("select id from equipment where code='INS-LKC-GNSS-01'").fetchone()["id"]
     as_user(c, SV)
     c.execute("""insert into field_reports (client_id, assignment_id, activities, equipment_ids) values (gen_random_uuid(), %s, 'uji alat', %s::uuid[])""",
               (AID, [str(gn), str(ldr)]))
     c.execute("reset role")
     iss = c.execute("select equipment_issues from field_reports where activities='uji alat'").fetchone()["equipment_issues"]
-    check("Laporan lapangan tetap tersimpan; alat tidak laik ditandai (LiDAR)", len(iss) == 1 and "INS-KWC-LDR-01" in iss[0], str(iss))
+    check("Laporan lapangan tetap tersimpan; alat tidak laik ditandai (LiDAR)", len(iss) == 1 and "INS-LKC-LDR-01" in iss[0], str(iss))
     c.execute("select generate_alerts()")
     a = c.execute("select count(*) n from alerts where rule_code='A12_EQUIP_UNUSABLE_USED' and status<>'resolved'").fetchone()["n"]
     check("Alert A12 'instrumen tidak laik dipakai' muncul di Command Center", a == 1)
@@ -124,7 +124,7 @@ def main():
     # ---------- 4. Kerja lapangan di QField (disimulasikan dengan mesin QGIS) ----------
     work = tempfile.mkdtemp()
     zipfile.ZipFile(io.BytesIO(zbytes)).extractall(work)
-    p = subprocess.run(["/usr/bin/python3.12", os.path.join(HERE, "qfield_simulate.py"), work, "INS-KWC-GNSS-01"],
+    p = subprocess.run(["/usr/bin/python3.12", os.path.join(HERE, "qfield_simulate.py"), work, "INS-LKC-GNSS-01"],
                        capture_output=True, text=True, env=os.environ | {"QT_QPA_PLATFORM": "offscreen"})
     sim = json.loads([ln for ln in p.stdout.splitlines() if ln.startswith("{")][-1])
     check("QGIS/QField membuka proyek, CRS EPSG:32748", sim["proyek_terbaca"] and sim["crs"] == "EPSG:32748", sim["judul"])
@@ -189,7 +189,7 @@ def main():
 
     # ---------- 8. paket dari proyek lain ditolak ----------
     PID2 = str(uuid.uuid4())
-    c.execute("""insert into projects (id, code, name, region_id, status, utm_epsg) values (%s,'KWC-2026-902','Proyek lain',%s,'active',32748)""", (PID2, kwc))
+    c.execute("""insert into projects (id, code, name, region_id, status, utm_epsg) values (%s,'LKC-2026-902','Proyek lain',%s,'active',32748)""", (PID2, kwc))
     path3 = f"{PID2}/qfield/x.zip"
     os.makedirs(os.path.dirname(os.path.join(CFG.local_dir, "raw-survey", path3)), exist_ok=True)
     open(os.path.join(CFG.local_dir, "raw-survey", path3), "wb").write(data)
@@ -197,7 +197,7 @@ def main():
                        values (%s,'salah_proyek.zip','ZIP',%s,'raw',%s,%s) returning id""", (PID2, path3, json.dumps({"source": "qfield"}), SV)).fetchone()["id"]
     run_queued(c)
     r3 = c.execute("select status, message from processing_jobs where %s = any(input_file_ids)", (up3,)).fetchone()
-    check("Paket QField yang diunggah ke proyek lain ditolak dengan pesan jelas", r3["status"] == "failed" and "KWC-2026-901" in r3["message"], r3["message"])
+    check("Paket QField yang diunggah ke proyek lain ditolak dengan pesan jelas", r3["status"] == "failed" and "LKC-2026-901" in r3["message"], r3["message"])
 
     ok = sum(o for _, o, _ in R)
     print(f"\nHASIL v0.3.0: {ok}/{len(R)} uji lulus")

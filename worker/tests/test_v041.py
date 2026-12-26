@@ -21,8 +21,8 @@ def main():
     s = Session(conn)
     s.as_(None)
     reg = {r["code"]: r["id"] for r in s.q("select id, code from regions")}
-    pid = s.one("select id from projects where code='KWC-2026-940'")["id"]
-    rutin = s.one("select id from projects where code='KWC-RUTIN'")["id"]
+    pid = s.one("select id from projects where code='LKC-2026-940'")["id"]
+    rutin = s.one("select id from projects where code='LKC-RUTIN'")["id"]
 
     print("\n1. Job selesai diajukan PIC → Section Head")
     j = str(uuid.uuid4())
@@ -45,7 +45,7 @@ def main():
     s.q("select decide('assignment',%s,'approved','OK')", (j,))
     check("Section Head menyetujui → job selesai, progres 100%",
           s.as_(None).one("select status, progress_pct from assignments where id=%s", (j,)) == {"status": "approved", "progress_pct": 100})
-    wo = s.as_("SH").one("insert into work_orders (title, region_id) values ('WO uji tutup',%s) returning id", (reg["KWC"],))["id"]
+    wo = s.as_("SH").one("insert into work_orders (title, region_id) values ('WO uji tutup',%s) returning id", (reg["LKC"],))["id"]
     j2 = str(uuid.uuid4())
     s.q("insert into assignments (id, project_id, title, assigned_to, due_date, work_order_id) values (%s,%s,'Job WO',%s,current_date+1,%s)", (j2, pid, U["SV1"], wo))
     s.as_(None).q("update assignments set status='approved' where id=%s", (j2,))
@@ -61,9 +61,9 @@ def main():
     check("Data Processing tetap boleh unggah langsung (dengan alasan)", e is None, e)
 
     print("\n3. Tanggal per regional (WIB / WITA)")
-    t = s.as_(None).one("select region_today(%s) kwc, region_today(%s) gmtd, (now() at time zone 'Asia/Makassar')::date wita, (now() at time zone 'Asia/Jakarta')::date wib", (reg["KWC"], reg["GMTD"]))
+    t = s.as_(None).one("select region_today(%s) kwc, region_today(%s) gmtd, (now() at time zone 'Asia/Makassar')::date wita, (now() at time zone 'Asia/Jakarta')::date wib", (reg["LKC"], reg["GMTD"]))
     tz = s.one("select timezone from regions where code='GMTD'")["timezone"]
-    check("GMTD memakai WITA, KWC memakai WIB", tz == "Asia/Makassar" and t["gmtd"] == t["wita"] and t["kwc"] == t["wib"], json.dumps(t, default=str))
+    check("GMTD memakai WITA, LKC memakai WIB", tz == "Asia/Makassar" and t["gmtd"] == t["wita"] and t["kwc"] == t["wib"], json.dumps(t, default=str))
     n = s.one("select count(*) n from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace where ns.nspname='public' and p.prokind='f' and pg_get_functiondef(p.oid) ~ 'current_date'")["n"]
     v = s.one("select count(*) n from pg_views where schemaname='public' and definition ~ 'CURRENT_DATE'")["n"]
     check("Tidak ada lagi fungsi / tampilan yang memakai tanggal server (UTC)", n == 0 and v == 0, f"fungsi {n}, view {v}")
@@ -78,14 +78,14 @@ def main():
 
     print("\n5. Tim & Instrumen oleh Section Head")
     s.as_(None).q("update personnel set profile_id=%s where code='P12'", (U["SV2"],))
-    s.as_("SH").q("select set_user_access(%s,'surveyor',%s,true)", (U["SV2"], reg["KWC"]))
+    s.as_("SH").q("select set_user_access(%s,'surveyor',%s,true)", (U["SV2"], reg["LKC"]))
     tc = s.one("select old_region, new_region from team_changes where profile_id=%s order by changed_at desc limit 1", (U["SV2"],))
     pp = s.as_(None).one("select region_id, position from personnel where code='P12'")
     check("Pindah tim tercatat di riwayat & data personel ikut berubah",
-          tc and tc["old_region"] == reg["CKR"] and tc["new_region"] == reg["KWC"] and pp["region_id"] == reg["KWC"] and pp["position"] == "surveyor", json.dumps(pp))
+          tc and tc["old_region"] == reg["CKR"] and tc["new_region"] == reg["LKC"] and pp["region_id"] == reg["LKC"] and pp["position"] == "surveyor", json.dumps(pp))
     e = s.as_("DPK").err("select set_user_access(%s,'surveyor',%s,true)", (U["SV2"], reg["CKR"]))
     check("Data Processing tidak dapat mengubah tim", e is not None, e)
-    eq = [r["id"] for r in s.as_(None).q("select id from equipment where region_id=%s and kind='GNSS' order by code limit 2", (reg["KWC"],))]
+    eq = [r["id"] for r in s.as_(None).q("select id from equipment where region_id=%s and kind='GNSS' order by code limit 2", (reg["LKC"],))]
     holder = s.one("select id from personnel where code='P12'")["id"]
     e = s.as_("SH").err("select transfer_equipment(%s::uuid[],%s,%s,'')", ([str(x) for x in eq], reg["GMTD"], holder))
     check("Pemindahan alat wajib keterangan (berita acara)", e is not None, e)
@@ -93,7 +93,7 @@ def main():
     mv = s.as_(None).one("select count(*) n from equipment where id = any(%s::uuid[]) and region_id=%s and holder_personnel_id=%s", ([str(x) for x in eq], reg["GMTD"], holder))["n"]
     check("Section Head memindahkan 2 alat ke tim GMTD + pemegang baru, riwayat tersimpan",
           n == 2 and mv == 2 and s.one("select count(*) n from equipment_transfers where equipment_id = any(%s::uuid[])", ([str(x) for x in eq],))["n"] == 2)
-    e = s.as_("DPK").err("select transfer_equipment(%s::uuid[],%s::smallint,null,'x')", ([str(eq[0])], reg["KWC"]))
+    e = s.as_("DPK").err("select transfer_equipment(%s::uuid[],%s::smallint,null,'x')", ([str(eq[0])], reg["LKC"]))
     check("Data Processing tidak dapat memindahkan alat", e is not None, e)
     s.as_("SH").q("update equipment set condition='perlu_servis' where id=%s", (eq[0],))
     check("Section Head mengubah data instrumen langsung", s.as_(None).one("select condition from equipment where id=%s", (eq[0],))["condition"] == "perlu_servis")

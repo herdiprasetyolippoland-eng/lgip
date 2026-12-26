@@ -4,7 +4,7 @@ src = open(os.path.join(os.path.dirname(__file__), "test_v051.py")).read().split
 exec(src)
 as_user(U["sh"])
 q("select set_scope(%s,'pic',%s)", (L["CRESTWD"], [P["svk"]])); q("select set_scope(%s,'pic',%s)", (L["SICC"], [P["svc"]]))
-J["f"] = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,assigned_to,location_id,target_points,due_date,work_date) values (%s,'f','Kavling K6-11','stake_out',%s,%s,3,'2026-12-30','2026-12-29')", (J["f"], U["svk"], L["CRESTWD"])); terima()
+J["f"] = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,assigned_to,location_id,target_points,due_date,work_date) values (%s,'f','Kavling K6-11','stake_out',%s,%s,3,'2026-12-30','2026-12-29')", (J["f"], U["svk"], L["CRESTWD"]))
 sup(); q("insert into survey_files(project_id,file_name,format,storage_path,stage) select project_id,'d.csv','CSV','raw/d.csv','raw' from ref_location where code='HWBPWK'"); q("insert into storage.objects(bucket_id,name) values ('raw-survey','raw/d.csv')"); GP = one("select id from projects where code='GMTD-LINTAS'"); S1 = lambda s, a=None: sorted(str(list(r.values())[0]) for r in q(s, a))
 q("insert into equipment(code,kind,region_id) values ('INS-CKR-GNSS-77','GNSS',%s),('INS-LKC-GNSS-77','GNSS',%s)", (reg["CKR"], reg["LKC"]))
 rg = lambda t, c="region_id": S1(f"select distinct r.code from {t} x join regions r on r.id = x.{c}")
@@ -26,17 +26,17 @@ check("Nama rekan pada job lintas tim tetap terbaca", {r["pic_name"] for r in q(
 as_user(U["dpk1"]); check("Data Processing: blok hanya yang dipegang + lintas tim LKC", S1("select code from ref_location") == ["CRESTWD","LINTAS"], S1("select code from ref_location"))
 check("Data Processing: personel tim lain tidak tampil", "Uji svc" not in S1("select full_name from personnel") and "Uji svc" not in S1("select full_name from profiles"))
 as_user(U["andreas"]); check("Data Processing GMTD: hanya wilayah GMTD", rg("projects") == ["GMTD"] and rg("ref_location") == ["GMTD"], (rg("projects"), rg("ref_location")))
-as_user(U["sh"]); check("Section Head tetap melihat semua", rg("projects") == ["CKR","GMTD","LKC"] and len(rg("ref_location")) == 3 and len(S1("select code from ref_area")) == 8)
+as_user(U["sh"]); check("Section Head tetap melihat semua", rg("projects") == ["CKR","GMTD","LKC","UJI"] and len(rg("ref_location")) == 4 and len(S1("select code from ref_area")) == 9)   # sejak v0.9.1 ada wilayah UJI untuk latihan
 # usulan job di luar wilayah
 sup(); q("update app_setting set value='true' where key='usulan_job'"); q("delete from location_scope where personnel_id=%s", (P["svk"],)); as_user(U["svk"])
 LP = one("select id from projects where code='LKC-LINTAS'"); pj = lambda b: fails("select propose_job(%s,%s,'x',null,'topografi',current_date,current_date+2,'{}',2,null,%s,'Uji objek')", (uuid.uuid4(), LP, b))
 sup(); ln = lambda c_: one("select name from ref_location where code=%s and status='baku'", (c_,)); n1, n2 = ln("CRESTWD"), ln("HWBPWK"); as_user(U["svk"])
 check("Usulan job di blok timnya diterima", pj(n1) == "", pj(n1))
 check("Nama blok tim lain tidak menjadi job di blok itu", (pj(n2) or True) and not q("select 1 from assignments a join ref_location l on l.id=a.location_id where l.code='HWBPWK'"))
-# kode job
+# kode job (sejak v1.2.0: wilayah-lokasi-klasifikasi-tipe-objek-tanggal-urut)
 sup(); jc = lambda k: one("select job_code from assignments where id=%s", (J[k],))
-check("Urutan kode: wilayah-proyek-klasifikasi-objek-tanggal-urut", re.fullmatch(r"LKC-CRESTWD-STK-KAVK611-261229-\d\d", jc("f")), jc("f"))
-n0 = jc("f")[-2:]; as_user(U["sh"]); q("update assignments set object_name='Blok B', location_id=%s where id=%s", (L["CCREST"], J["f"])); check("Kode mengikuti isian sebelum diterima, nomor urut tetap", jc("f") == f"LKC-CCREST-STK-BLKB-261229-{n0}", jc("f"))
+check("Urutan kode: wilayah-proyek-klasifikasi-objek-tanggal-urut", re.fullmatch(r"LKC-CRESTWD-PROJ-SO-KAVK611-261229-\d\d", jc("f")), jc("f"))
+n0 = jc("f")[-2:]; as_user(U["sh"]); q("update assignments set object_name='Blok B', location_id=%s where id=%s", (L["CCREST"], J["f"])); check("Kode mengikuti isian sebelum diterima, nomor urut tetap", jc("f") == f"LKC-CCREST-PROJ-SO-BLKB-261229-{n0}", jc("f"))
 as_user(U["svk"]); q("select accept_job(%s)", (J["f"],)); as_user(U["sh"]); a = jc("f"); q("update assignments set object_name='Lain' where id=%s", (J["f"],)); check("Kode tetap setelah job diterima", jc("f") == a)
 k2 = [uuid.uuid4() for _ in range(3)]
 for i in k2: q("insert into assignments(id,title,object_name,job_type,assigned_to,location_id,target_points,due_date,work_date) values (%s,'g','Kavling K6-11','stake_out',%s,%s,3,'2026-12-31','2026-12-30')", (i, U["svk"], L["CRESTWD"]))

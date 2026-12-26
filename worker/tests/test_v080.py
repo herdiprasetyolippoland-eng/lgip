@@ -8,7 +8,7 @@ def kirim(j, u, files, foto=()):
     for n, f, pr in files: e = e or fails("insert into survey_files(id,project_id,file_name,format,storage_path,stage,assignment_id,handover_id,peran) values (%s,%s,%s,%s,%s,'raw',%s,%s,%s)", (uuid.uuid4(), p, n, f, f"{h}/{n}", j, h, pr))
     return h, e
 j = uuid.uuid4(); as_user(U["sh"]); q(JOB, (j, "topografi", U["svk"], [U["ask"]], L["CRESTWD"]))
-as_user(U["svk"]); b = bag(j); check("Topografi: RAW, gambar, foto wajib; berita acara opsional", [b[k]["wajib"] for k in ("raw","gambar","berita_acara","foto")] == [True, True, False, True], b)
+as_user(U["svk"]); b = bag(j); check("Topografi: RAW, berita acara, foto wajib; gambar opsional (sejak v1.3.0 kontur dan peta dibuat Data Processing)", [b[k]["wajib"] for k in ("raw","gambar","berita_acara","foto")] == [True, False, True, True], b)
 check("Kirim sebelum terima ditolak", "Terima job" in kirim(j, "svk", [])[1]); q("select accept_job(%s)", (j,)); pct = lambda: one("select stage_pct from v_job_board where id=%s", (j,)); p0 = pct()
 h1, e = kirim(j, "svk", [("terrain.dwg","DWG","gambar")]); check("Gambar saja bisa dikirim dulu", not e, e); as_user(U["svk"]); b = bag(j); check("Gambar terkirim, RAW belum", b["gambar"]["st"] == "dikirim" and b["raw"]["st"] == "belum", b)
 check("Gambar tidak dianggap data ukur", one("select job_has_data(%s)", (j,)) is False); check("Ajukan selesai tanpa alasan ditolak", fails("select submit_job(%s,null)", (j,)) != "")

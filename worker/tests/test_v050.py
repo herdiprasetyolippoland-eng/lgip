@@ -39,8 +39,8 @@ r = q("select a.job_code, p.code, p.utm_epsg from assignments a join projects p 
 s, a, j2 = job("Batas manado", L["HVMANADO"]); m = fails(s, a); r = q("select p.code, p.utm_epsg, p.crs_horizontal from assignments a join projects p on p.id=a.project_id where a.id=%s", (j2,)); check("Zona UTM mengikuti blok (Manado 51N)", r and r[0]["utm_epsg"] == 32651, (m, r))
 sup(); check("Notifikasi job ke Surveyor dan Asisten", {x["user_id"] for x in q("select user_id from notifications where assignment_id=%s and kind='job_baru'", (j1,))} == {U["sv"], U["as"]})
 as_user(U["as"]); check("Asisten membaca notifikasinya saja", one("select count(*) from notifications") == 2 and one("select count(distinct user_id) from notifications") == 1); q("update notifications set read_at=now()"); check("Notifikasi ditandai dibaca", one("select count(*) from notifications where read_at is null") == 0)
-# pindah blok: kiriman ikut
-as_user(U["sv"]); h = uuid.uuid4(); m = fails("insert into data_handovers(id,client_id,project_id,assignment_id,from_user,to_user) select %s,%s,project_id,id,%s,%s from assignments where id=%s", (h, h, U["sv"], U["dp"], j1)); check("Kirim data", m == "", m)
+# pindah blok: kiriman ikut (sejak v0.8.0 job diterima dulu sebelum data dikirim)
+as_user(U["sv"]); q("select accept_job(%s)", (j1,)); h = uuid.uuid4(); m = fails("insert into data_handovers(id,client_id,project_id,assignment_id,from_user,to_user) select %s,%s,project_id,id,%s,%s from assignments where id=%s", (h, h, U["sv"], U["dp"], j1)); check("Kirim data", m == "", m)
 sup(); pid = one("select project_id from assignments where id=%s", (j1,)); f = one("insert into survey_files(project_id,file_name,format,storage_path,crs_horizontal,crs_vertical,stage,assignment_id) values (%s,'a.csv','CSV','x','SRGI2013 / UTM 48S','INAGeoid2020','raw',%s) returning id", (pid, j1))
 pts = [("1","bm nm=BM-01",None),("2","sa1 b",None),("3","sa1",None),("4","sa1 e",None),("5","SWG",None),("6","zzq",None),("7","xx ket=miring",None),("8","bl1",None),("9","bl1",None),("10","ab-sb1 b","ab-sb"),("11","cp",None),("12","base a","base")]
 for i, (n, d, k) in enumerate(pts): q("insert into survey_points(file_id,project_id,point_no,easting,northing,elevation,code,description,geom) values (%s,%s,%s,%s,%s,10,%s,%s,st_setsrid(st_makepoint(106.6+%s*0.0001,-6.2),4326))", (f, pid, n, 670000+i*10, 9300000, k if k else d.split()[0], d, i))
@@ -53,7 +53,7 @@ wo = "insert into work_orders(title,description,requesting_division,requester_na
 as_user(U["dp"]); check("Data Processing tidak bisa membuat Work Order", fails(wo, ("LAC","WA",L["CRESTWD"])) != "")
 as_user(U["sh"]); check("Section Head mencatat WO selama akun Head belum ada", fails(wo, ("LAC","WA",L["CRESTWD"])) == "")
 sup(); q("set local lgip.bypass_guard='on'"); q("update profiles set active=true where id=%s", (U["hd"],)); q("set local lgip.bypass_guard='off'")
-as_user(U["sh"]); check("Setelah Head aktif: hanya Head", fails(wo, ("LAC","WA",L["CRESTWD"])) != "")
+as_user(U["sh"]); check("Setelah Head aktif: Section Head tetap boleh mencatat WO (sejak v1.0.0)", fails(wo, ("LAC","WA",L["CRESTWD"])) == "")
 as_user(U["hd"]); w = one(wo, ("Divisi Baru","email",L["CRESTWD"])); r = q("select source, region_id, location_text from work_orders where id=%s", (w,))[0]; check("WO: sumber Masterplanning, regional & proyek dari blok", r["source"] == "masterplanning" and r["region_id"] == reg["LKC"] and r["location_text"] == "Crestwood", r); check("Divisi baru tersimpan", one("select count(*) from ref_division where name='Divisi Baru'") == 1)
 s, a, _ = job("H", L["CRESTWD"]); check("Head tidak menerbitkan job", fails(s, a) != "")
 n = one("select location_new(%s::smallint,'Kawasan Uji Baru')", (reg["LKC"],)); check("Muat blok baru", n is not None)

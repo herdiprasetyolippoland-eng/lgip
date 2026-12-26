@@ -59,18 +59,18 @@ def main():
     for k, uid in U.items():
         s.q("insert into auth.users (id,email) values (%s,%s) on conflict do nothing", (uid, f"{k.lower()}@v4.test"))
     reg = {r["code"]: r["id"] for r in s.q("select id, code from regions")}
-    roles = {"SH": ("team_leader", "KWC"), "HEAD": ("head_geodetic", "KWC"), "DPK": ("data_processor", "KWC"),
-             "DPC": ("data_processor", "CKR"), "SV1": ("surveyor", "KWC"), "AS1": ("asisten_surveyor", "KWC"),
-             "SV2": ("surveyor", "CKR"), "EXE": ("executive", "KWC")}
+    roles = {"SH": ("team_leader", "LKC"), "HEAD": ("head_geodetic", "LKC"), "DPK": ("data_processor", "LKC"),
+             "DPC": ("data_processor", "CKR"), "SV1": ("surveyor", "LKC"), "AS1": ("asisten_surveyor", "LKC"),
+             "SV2": ("surveyor", "CKR"), "EXE": ("executive", "LKC")}
     for k, (role, rc) in roles.items():
         s.q("update profiles set active=true, role=%s, region_id=%s, full_name=%s where id=%s", (role, reg[rc], k, U[k]))
-    s.q("update profiles set full_name='DP KWC (uji)' where id=%s", (U["DPK"],))
-    rutin = s.one("select id from projects where code='KWC-RUTIN'")
+    s.q("update profiles set full_name='DP LKC (uji)' where id=%s", (U["DPK"],))
+    rutin = s.one("select id from projects where code='LKC-RUTIN'")
     check("Proyek rutin per regional tersedia (wadah job tanpa Work Order)", rutin is not None and
           s.one("select count(*) n from projects where code like %s", ('%-RUTIN',))["n"] == len(reg))
     pid = str(uuid.uuid4())
     s.q("""insert into projects (id, code, name, region_id, status, utm_epsg, start_date, due_date)
-           values (%s,'KWC-2026-940','Topografi Cluster Uji',%s,'active',32748,current_date-5,current_date+30)""", (pid, reg["KWC"]))
+           values (%s,'LKC-2026-940','Topografi Cluster Uji',%s,'active',32748,current_date-5,current_date+30)""", (pid, reg["LKC"]))
     pid_ckr = str(uuid.uuid4())
     s.q("""insert into projects (id, code, name, region_id, status, utm_epsg) values (%s,'CKR-2026-941','Stake out CKR',%s,'active',32748)""",
         (pid_ckr, reg["CKR"]))
@@ -80,9 +80,9 @@ def main():
     s.as_("SH")
     wo = s.one("""insert into work_orders (source, requesting_division, requester_name, title, description, job_type, region_id, project_id, priority, due_date)
                   values ('divisi_lain','Land Acquisition','Bpk. Rudi','Pengukuran batas lahan Blok C','Pengembalian batas 12 patok','batas',%s,%s,1,current_date+7)
-                  returning id, code, status""", (reg["KWC"], pid))
+                  returning id, code, status""", (reg["LKC"], pid))
     check("Section Head mencatat Work Order dari divisi lain; nomor otomatis", wo and wo["code"].startswith("WO-") and wo["status"] == "baru", wo and wo["code"])
-    e = s.as_("SV1").err("insert into work_orders (title, region_id) values ('x', %s)", (reg["KWC"],))
+    e = s.as_("SV1").err("insert into work_orders (title, region_id) values ('x', %s)", (reg["LKC"],))
     check("Surveyor tidak dapat membuat Work Order", e is not None, e)
     s.as_("SH")
     j1 = str(uuid.uuid4())
@@ -102,17 +102,17 @@ def main():
     acc = s.one("select accept_job(%s) t", (j1,))["t"]
     check("PIC menerima Work Order (waktu terima tercatat untuk KPI)", acc is not None)
     check("Asisten (anggota tim) melihat job yang sama", s.as_("AS1").one("select count(*) n from assignments where id=%s", (j1,))["n"] == 1)
-    check("Surveyor regional lain tidak melihat job KWC", s.as_("SV2").one("select count(*) n from assignments where id=%s", (j1,))["n"] == 0)
+    check("Surveyor regional lain tidak melihat job LKC", s.as_("SV2").one("select count(*) n from assignments where id=%s", (j1,))["n"] == 0)
     e = s.as_("SV2").err("select accept_job(%s)", (j1,))
     check("Surveyor lain tidak dapat menerima job orang lain", e is not None, e)
 
     pj = str(uuid.uuid4())
     s.as_("SV1")
-    e = s.err("select propose_job(%s,%s,'Stake out titik as KWC',null,'stake_out',current_date,current_date,%s,null,null,null)", (pj, rutin["id"], [U["AS1"]]))
+    e = s.err("select propose_job(%s,%s,'Stake out titik as LKC',null,'stake_out',current_date,current_date,%s,null,null,null)", (pj, rutin["id"], [U["AS1"]]))
     check("Job usulan wajib menyebut dasar pekerjaan", e is not None and "Alasan" in e, e)
-    s.q("select propose_job(%s,%s,'Stake out titik as KWC','6 titik as jalan','stake_out',current_date,current_date,%s,6,null,'Permintaan lisan Pak Andi (PE) pagi ini')",
+    s.q("select propose_job(%s,%s,'Stake out titik as LKC','6 titik as jalan','stake_out',current_date,current_date,%s,6,null,'Permintaan lisan Pak Andi (PE) pagi ini')",
         (pj, rutin["id"], [U["AS1"]]))
-    again = s.one("select propose_job(%s,%s,'Stake out titik as KWC',null,null,null,null,'{}',null,null,'ulang') x", (pj, rutin["id"]))["x"]
+    again = s.one("select propose_job(%s,%s,'Stake out titik as LKC',null,null,null,null,'{}',null,null,'ulang') x", (pj, rutin["id"]))["x"]
     a = s.as_(None).one("select origin, job_approval, assigned_to, team_member_ids, accepted_at from assignments where id=%s", (pj,))
     check("PIC membuat job baru (belum ada daily job) → status menunggu approval Section Head",
           a["origin"] == "surveyor" and a["job_approval"] == "pending" and str(a["assigned_to"]) == U["SV1"] and a["accepted_at"] is not None, str(a["job_approval"]))
@@ -142,8 +142,8 @@ def main():
     check("Surveyor tidak dapat merotasi tim", e is not None, e)
     e = s.as_("SH").err("select rotate_assignment(%s,%s,'{}','')", (jr, U["SV2"]))
     check("Rotasi wajib beralasan", e is not None, e)
-    s.q("select rotate_assignment(%s,%s,%s,'Tim KWC penuh; perkuatan dari CKR')", (jr, U["SV2"], [U["AS1"]]))
-    check("Rotasi lintas regional: PIC baru (CKR) melihat job & proyek KWC",
+    s.q("select rotate_assignment(%s,%s,%s,'Tim LKC penuh; perkuatan dari CKR')", (jr, U["SV2"], [U["AS1"]]))
+    check("Rotasi lintas regional: PIC baru (CKR) melihat job & proyek LKC",
           s.as_("SV2").one("select count(*) n from assignments where id=%s", (jr,))["n"] == 1
           and s.one("select count(*) n from projects where id=%s", (pid,))["n"] == 1)
     check("PIC lama tidak lagi melihat job yang dirotasi", s.as_("SV1").one("select count(*) n from assignments where id=%s", (jr,))["n"] == 0)
@@ -168,7 +168,7 @@ def main():
     check("Serah terima otomatis ditujukan ke Data Processing regional", str(h["to_user"]) == U["DPK"] and h["status"] == "dikirim", h["status"])
     e = s.as_("SV1").err("""insert into data_handovers (assignment_id, from_user) values (%s,%s)""", (j1, U["AS1"]))
     check("Serah terima tidak bisa atas nama orang lain", e is not None, e)
-    check("DP regional lain tidak melihat serah terima KWC", s.as_("DPC").one("select count(*) n from data_handovers where id=%s", (h1,))["n"] == 0)
+    check("DP regional lain tidak melihat serah terima LKC", s.as_("DPC").one("select count(*) n from data_handovers where id=%s", (h1,))["n"] == 0)
     hv = s.as_("DPK").one("select files, file_list, from_name from v_handovers where id=%s", (h1,))
     check("Data Processing melihat serah terima + daftar berkas + pengirim", hv and hv["files"] == 1 and hv["from_name"] == "SV1", str(hv and hv["files"]))
     e = s.as_("SV1").err("select handover_receive(%s)", (h1,))
@@ -225,7 +225,7 @@ def main():
     # ================= 6. PERUBAHAN DATA PORTAL OLEH DP → APPROVAL SECTION HEAD =================
     print("\n6. Perubahan data (instrumen, kalibrasi, kamus) oleh Data Processing")
     s.as_(None)
-    gn = s.one("select id, condition, holder_personnel_id from equipment where code='INS-KWC-GNSS-01'")
+    gn = s.one("select id, condition, holder_personnel_id from equipment where code='INS-LKC-GNSS-01'")
     gm = s.one("select id from equipment where code='INS-GMTD-GNSS-01'") or s.one("select id from equipment where region_id=%s limit 1", (reg["GMTD"],))
     s.as_("DPK").q("update equipment set condition='rusak' where id=%s", (gn["id"],))
     check("Data Processing tidak lagi bisa mengubah register secara langsung",
@@ -237,7 +237,7 @@ def main():
     c1 = s.as_(None).one("select payload, before, status, label, region_id from change_requests where id=%s", (cr1,))
     check("Pengajuan perubahan menyimpan sebelum/sesudah; kolom terlarang (id) dibuang",
           c1["status"] == "pending" and "id" not in c1["payload"] and c1["payload"].get("condition") == "perlu_servis"
-          and c1["before"]["condition"] == gn["condition"] and c1["label"] == "INS-KWC-GNSS-01", json.dumps(c1["payload"]))
+          and c1["before"]["condition"] == gn["condition"] and c1["label"] == "INS-LKC-GNSS-01", json.dumps(c1["payload"]))
     if gm:
         e = s.as_("DPK").err("select request_change('equipment',%s,'update','{\"condition\":\"rusak\"}'::jsonb,'x')", (str(gm["id"]),))
         check("Data Processing hanya mengajukan perubahan untuk regionalnya", e is not None, e)
@@ -281,8 +281,8 @@ def main():
           f"tahap={k['tahap']}, terima WO {k['terima_wo_jam']} jam")
     kp = {r["full_name"]: r for r in s.q("select * from v_kpi_person_month where bulan=date_trunc('month', wib_today())::date")}
     check("KPI bulanan personel lapangan & Data Processing memiliki skor",
-          kp["SV1"]["skor"] is not None and kp["DP KWC (uji)"]["skor"] is not None and kp["DP KWC (uji)"]["dp_hari_lapor"] == 1,
-          f"SV1 {kp['SV1']['skor']}, DP {kp['DP KWC (uji)']['skor']}")
+          kp["SV1"]["skor"] is not None and kp["DP LKC (uji)"]["skor"] is not None and kp["DP LKC (uji)"]["dp_hari_lapor"] == 1,
+          f"SV1 {kp['SV1']['skor']}, DP {kp['DP LKC (uji)']['skor']}")
     check("KPI Section Head: waktu respon approval", s.one("select count(*) n from v_kpi_section_head")["n"] >= 3)
     e = s.as_("DPK").err("update kpi_targets set target=50 where key='dp_respon_jam'")
     tv = s.as_(None).one("select target from kpi_targets where key='dp_respon_jam'")["target"]
@@ -291,7 +291,7 @@ def main():
     check("Section Head dapat menyesuaikan target KPI", s.as_(None).one("select target from kpi_targets where key='dp_respon_jam'")["target"] == 6)
     s.q("update kpi_targets set target=4 where key='dp_respon_jam'")
     pl = {r["region_code"]: r for r in s.as_("SH").q("select * from v_workflow_pipeline")}
-    check("Saluran alur kerja per regional (Command Center)", "KWC" in pl and pl["KWC"]["perubahan_menunggu"] == 0, json.dumps({k: pl["KWC"][k] for k in ("wo_diproses", "job_aktif", "st_diolah")}))
+    check("Saluran alur kerja per regional (Command Center)", "LKC" in pl and pl["LKC"]["perubahan_menunggu"] == 0, json.dumps({k: pl["LKC"][k] for k in ("wo_diproses", "job_aktif", "st_diolah")}))
 
     # ================= 8. ALERT =================
     print("\n8. Alert alur kerja")
@@ -301,7 +301,7 @@ def main():
     h3 = str(uuid.uuid4())
     s.q("insert into data_handovers (id, assignment_id, from_user) values (%s,%s,%s)", (h3, j1, U["SV1"]))
     cr5 = s.as_("DPK").one("select request_change('equipment',%s,'update','{\"notes\":\"uji alert\"}'::jsonb,'uji') x", (str(gn["id"]),))["x"]
-    wo2 = s.as_("SH").one("insert into work_orders (title, region_id) values ('WO tanpa job',%s) returning id", (reg["KWC"],))["id"]
+    wo2 = s.as_("SH").one("insert into work_orders (title, region_id) values ('WO tanpa job',%s) returning id", (reg["LKC"],))["id"]
     s.as_(None)
     s.q("update assignments set created_at = now() - interval '30 hours' where id=%s", (pj2,))
     s.q("update data_handovers set sent_at = now() - interval '6 hours' where id=%s", (h3,))
@@ -324,9 +324,9 @@ def main():
 
     # ================= 9. Peran pimpinan =================
     print("\n9. Pimpinan")
-    check("Executive hanya melihat (tidak dapat membuat WO)", s.as_("EXE").err("insert into work_orders (title, region_id) values ('x',%s)", (reg["KWC"],)) is not None)
+    check("Executive hanya melihat (tidak dapat membuat WO)", s.as_("EXE").err("insert into work_orders (title, region_id) values ('x',%s)", (reg["LKC"],)) is not None)
     check("Head Geodetic dapat membuat Work Order dari Masterplanning",
-          s.as_("HEAD").err("insert into work_orders (title, region_id, source) values ('Revisi grading',%s,'masterplanning')", (reg["KWC"],)) is None)
+          s.as_("HEAD").err("insert into work_orders (title, region_id, source) values ('Revisi grading',%s,'masterplanning')", (reg["LKC"],)) is None)
 
     s.as_(None)
     n_ok = sum(1 for _, ok, _ in R if ok)

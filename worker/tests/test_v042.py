@@ -20,8 +20,8 @@ def main():
     s = Session(conn)
     s.as_(None)
     reg = {r["code"]: r["id"] for r in s.q("select id, code from regions")}
-    pid = s.one("select id from projects where code='KWC-2026-940'")["id"]
-    rutin = s.one("select id from projects where code='KWC-RUTIN'")["id"]
+    pid = s.one("select id from projects where code='LKC-2026-940'")["id"]
+    rutin = s.one("select id from projects where code='LKC-RUTIN'")["id"]
 
     print("\n1. KPI hanya untuk penilai")
     for who in ["SV1", "AS1", "DPK"]:
@@ -59,11 +59,11 @@ def main():
     check("Rotasi job studio hanya ke Data Processing", e is not None, e)
     k = s.as_("SH").one("select tahap, category from v_kpi_activity where assignment_id=%s", (js,))
     check("KPI kegiatan job studio tercatat (tahap & kategori)", k["category"] == "studio" and k["tahap"] in ("Dikerjakan di studio", "Diajukan selesai"), json.dumps(k))
-    kd = s.one("select dp_job_tepat_pct, dp_terima_wo_jam from v_kpi_person_month where user_id=%s and bulan=date_trunc('month', region_today(%s::smallint))::date", (U["DPK"], reg["KWC"]))
+    kd = s.one("select dp_job_tepat_pct, dp_terima_wo_jam from v_kpi_person_month where user_id=%s and bulan=date_trunc('month', region_today(%s::smallint))::date", (U["DPK"], reg["LKC"]))
     check("KPI Data Processing memuat job studio (tepat waktu & terima WO)", kd["dp_terima_wo_jam"] is not None, json.dumps(kd, default=str))
     pl = {r["region_code"]: r for r in s.q("select * from v_workflow_pipeline")}
-    check("Command Center memisahkan job lapangan & studio", pl["KWC"]["job_studio_aktif"] >= 1 and pl["KWC"]["job_aktif"] >= 1,
-          f"lapangan {pl['KWC']['job_aktif']}, studio {pl['KWC']['job_studio_aktif']}")
+    check("Command Center memisahkan job lapangan & studio", pl["LKC"]["job_studio_aktif"] >= 1 and pl["LKC"]["job_aktif"] >= 1,
+          f"lapangan {pl['LKC']['job_aktif']}, studio {pl['LKC']['job_studio_aktif']}")
 
     print("\n3. Cuti diisi Section Head")
     e = s.as_("SV1").err("insert into leaves (profile_id, start_date, end_date) values (%s, current_date, current_date)", (U["SV1"],))

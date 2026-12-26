@@ -18,7 +18,7 @@ q("set local lgip.bypass_guard='on'"); q("update profiles set active=false"); q(
 U = {}; P = {}
 for k, r in (("sh","team_leader"),("sv","surveyor"),("sv2","surveyor"),("as","asisten_surveyor"),("dp","data_processor"),("dp2","data_processor")):
     U[k] = uuid.uuid4(); q("insert into auth.users(id,email) values (%s,%s)", (U[k], k+"@uji.id")); q("update profiles set role=%s,region_id=%s,active=true,full_name=%s where id=%s", (r, reg["LKC"], "Uji "+k, U[k]))
-    q("delete from personnel where profile_id=%s", (U[k],)); P[k] = q("insert into personnel(code,full_name,position,region_id,profile_id) values (%s,%s,%s,%s,%s) returning id", ("P9%d" % len(P), "Uji "+k, r, reg["LKC"], U[k]))[0]["id"]
+    q("delete from personnel where profile_id=%s", (U[k],)); P[k] = q("insert into personnel(code,full_name,position,region_id,profile_id) values (%s,%s,%s,%s,%s) returning id", ("P94%d" % len(P), "Uji "+k, r, reg["LKC"], U[k]))[0]["id"]
 q("set local lgip.bypass_guard='off'")
 L = {r["code"]: r["id"] for r in q("select id,code from ref_location")}
 sc = lambda: q("select my_scope() s")[0]["s"]
@@ -26,7 +26,7 @@ def job(obj, lok, jt="topografi"): return "select propose_job(p_id=>%s,p_project
 as_user(U["sv"]); s = sc(); check("Belum dibagi: tampil blok tim sendiri saja", not s["dibagi"] and len(s["blok"]) == q("select count(*) n from ref_location where region_id=%s and status='baku' and kind<>'umum'", (reg["LKC"],))[0]["n"])
 check("Surveyor tidak bisa membagi wilayah", "Section Head" in fails("select set_scope(%s,'pic',%s)", (L["CRESTWD"], [P["sv"]])))
 fails("insert into location_scope(location_id,personnel_id,duty) values (%s,%s,'pic')", (L["CCREST"], P["sv"])); check("Tulis langsung ditolak", not q("select 1 from location_scope"))
-as_user(U["sh"]); check("Section Head melihat 75 blok", len(sc()["blok"]) == 75)
+as_user(U["sh"]); check("Section Head melihat semua blok baku", len(sc()["blok"]) == q("select count(*) n from ref_location where status='baku' and kind<>'umum'")[0]["n"], len(sc()["blok"]))
 q("select set_scope(%s,'pic',%s)", (L["CRESTWD"], [P["sv"]])); q("select set_scope(%s,'dp',%s)", (L["CRESTWD"], [P["dp2"]])); q("select set_scope(%s,'pic',%s)", (L["HWBPWK"], [P["sv"]]))
 check("Peran salah ditolak", "tidak sesuai" in fails("select set_scope(%s,'pic',%s)", (L["CCREST"], [P["dp"]])))
 q("update personnel set sow_codes='{05,11}' where id=%s", (P["sv"],))
