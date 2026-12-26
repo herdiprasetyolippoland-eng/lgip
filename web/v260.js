@@ -6,7 +6,7 @@
 // =====================================================================
 {
   const P26 = {D:null, tim:'', buka:null};
-  const PERAN26 = ['team_leader','admin','data_processor','head_geodetic','executive'];
+  const PERAN26 = ['team_leader','admin'];   // hanya Section Head; database menolak peran lain
   const RS26 = {telat:['Berpotensi terlambat','crit'], rawan:['Rawan','warn'], aman:['Aman','good'], tanpa_tenggat:['Tanpa tenggat','info']};
   const SB26 = {olah:'hasil olah', kirim:'kiriman PIC', ketik:'laporan harian'};
   const DS26 = {laju:'dari laju job ini', standar:'dari durasi baku', diajukan:'sudah diajukan selesai'};

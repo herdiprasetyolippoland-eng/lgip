@@ -72,7 +72,7 @@ ekspor20|Siapa mengeluarkan berkas berkoordinat, dari job mana, dan kapan.
 projects|Daftar proyek survey dan progresnya.
 cc_alerts|Hal yang menyimpang dan perlu ditangani, misalnya job terlambat.
 cc_perf|Perbandingan hasil kerja antar tim dan waktu.
-prakiraan26|Perkiraan selesai tiap job dan Work Order, potensi terlambat, dan produktivitas. Dihitung dari berkas ukur, hasil olah, dan laporan harian.
+prakiraan26|Perkiraan selesai tiap job dan Work Order, potensi terlambat, dan produktivitas. Dihitung dari berkas ukur, hasil olah, dan laporan harian. Hanya untuk Section Head.
 cc_field|Siapa yang sedang di lapangan dan apa yang dikerjakan hari ini.
 cc_quality|Hasil QA/QC data dari semua tim.
 cc_eng|Kemajuan data rekayasa dan produk Civil 3D.

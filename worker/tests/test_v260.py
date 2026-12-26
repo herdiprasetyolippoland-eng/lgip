@@ -75,10 +75,9 @@ as_user(U["sh"]); w = one("insert into work_orders(title,requesting_division,req
 R = PR(); W = [x for x in R["wo"] if x["judul"] == "WO uji"]; check("Work Order: perkiraan dari job terlama, ditandai terlambat", len(W) == 1 and W[0]["job_aktif"] == 2 and W[0]["risiko"] == "telat" and W[0]["selesai"] >= JB(R, b)["selesai"], W)
 
 # --- 6. akses dan sifat hanya-baca
-as_user(U["svc"]); check("PIC wilayah lain tidak bisa membuka realisasi job", fails("select realisasi_job(%s)", (a,)) != ""); check("PIC wilayah lain tidak melihat job ini di prakiraan", str(a) not in [j["id"] for j in one("select prakiraan()")["job"]])
-as_user(U["khafidin"]); check("Data Processing wilayah lain tidak melihatnya", str(a) not in [j["id"] for j in one("select prakiraan()")["job"]])
-as_user(U["dpk1"]); check("Data Processing wilayahnya melihat", str(a) in [j["id"] for j in one("select prakiraan()")["job"]])
-as_user(U["svk"]); check("PIC melihat job miliknya saja", {j["pic"] for j in one("select prakiraan()")["job"]} == {"Uji svk"})
+for u, n in (("svk", "PIC pemilik job"), ("svc", "PIC wilayah lain"), ("dpk1", "Data Processing wilayahnya"), ("khafidin", "Data Processing wilayah lain")):
+    as_user(U[u]); check(f"{n}: prakiraan ditolak", "Section Head" in fails("select prakiraan()")); check(f"{n}: rincian realisasi ditolak", "Section Head" in fails("select realisasi_job(%s)", (a,)))
+as_user(U["sh"]); check("Section Head tetap bisa membuka keduanya", fails("select prakiraan()") == "" and fails("select realisasi_job(%s)", (a,)) == "")
 sup(); check("Tanpa login tertutup", not q("select proname from pg_proc where proname in ('prakiraan','realisasi_job','realisasi_inti','realisasi_harian','tambah_hari_kerja') and has_function_privilege('anon', oid, 'execute')"))
 check("Fungsi bantu tidak bisa dipanggil langsung oleh akun", not q("select proname from pg_proc where proname in ('realisasi_inti','realisasi_harian','tambah_hari_kerja') and has_function_privilege('authenticated', oid, 'execute')"))
 check("Kelima fungsi hanya membaca (STABLE) dan memakai search_path tetap", one("select count(*) from pg_proc where proname in ('prakiraan','realisasi_job','realisasi_inti','realisasi_harian','tambah_hari_kerja') and provolatile = 's' and prosecdef and proconfig::text like '%%search_path=public%%'") == 5)

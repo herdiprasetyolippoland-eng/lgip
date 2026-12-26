@@ -5,6 +5,7 @@
 --   2. Cuaca dibaca dari laporan harian dan catatan aktivitas (PIC maupun Data Processing).
 --   3. Prakiraan selesai tiap job dan Work Order, potensi terlambat beserta sebabnya, dan
 --      produktivitas per jenis pekerjaan.
+-- Hanya Section Head (dan admin) yang boleh memanggil prakiraan() dan realisasi_job().
 -- Semua fungsi di sini HANYA MEMBACA. Tidak ada tabel baru dan tidak ada data yang diubah.
 -- Aman dijalankan ulang.
 -- =====================================================================
@@ -67,14 +68,15 @@ declare a assignments%rowtype; sat text; k_t int; k_ha numeric; k_b int; o_t int
 
 -- realisasi satu job, dengan rincian harian dan cuaca (Portal: rincian job)
 create or replace function realisasi_job(p uuid) returns jsonb language plpgsql stable security definer set search_path = public as $$
-begin if auth.uid() is null or not can_see_assignment(p) then raise exception 'Job tidak ditemukan atau di luar wilayah kerja Anda.'; end if;
+begin if auth.uid() is null or not is_section_head() then raise exception 'Prakiraan hanya untuk Section Head.'; end if;
+  if not can_see_assignment(p) then raise exception 'Job tidak ditemukan atau di luar wilayah kerja Anda.'; end if;
   return realisasi_inti(p) || jsonb_build_object('harian', coalesce((select jsonb_agg(to_jsonb(h) order by h.tgl) from realisasi_harian(p) h), '[]'::jsonb)); end $$;
 
--- prakiraan semua job yang boleh dilihat pemanggil
+-- prakiraan semua job; hanya untuk Section Head
 create or replace function prakiraan() returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare r record; x jsonb; hr record; hari date := (now() at time zone 'Asia/Jakarta')::date; v_job jsonb := '[]'; v_hari jsonb := '[]'; aktif boolean; sat text; target numeric; nyata numeric;
   hk int; hh int; hc int; laju numeric; sisa numeric; sh int; dasar text; mulai date; selesai date; cepat date; lambat date; fr numeric; risiko text; sebab text[]; perlu numeric; hs int; n_selesai int := 0; hujan14 int; begin
-  if auth.uid() is null then raise exception 'Masuk dulu.'; end if;
+  if auth.uid() is null or not is_section_head() then raise exception 'Prakiraan hanya untuk Section Head.'; end if;
   for r in select a.*, jt.name jenis, jt.short jsing, jt.default_days, jt.target_unit, rg.code tim, pr.full_name pic, w.code wo_kode, w.title wo_judul, w.due_date wo_tenggat
              from assignments a join ref_job_type jt on jt.key = a.job_type left join projects p on p.id = a.project_id left join regions rg on rg.id = p.region_id
              left join profiles pr on pr.id = a.assigned_to left join work_orders w on w.id = a.work_order_id
