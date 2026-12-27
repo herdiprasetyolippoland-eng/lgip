@@ -822,29 +822,42 @@ window.moveEq = id => {
 // ---------- CUTI & KETIDAKHADIRAN (diisi Section Head) ----------
 const LEAVE_K = {cuti:'Cuti', sakit:'Sakit', izin:'Izin', pelatihan:'Pelatihan', dinas_luar:'Dinas luar'};
 PAGES.leaves = async m => {
-  const from = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), today = todayW();
-  const rows = await run(sb.from('leaves').select('*').gte('end_date', from).order('start_date', {ascending:false}));
-  const now = rows.filter(r => r.start_date <= today && r.end_date >= today);
-  m.innerHTML = `<h1>Cuti & Ketidakhadiran</h1><div class="sub">Dicatat Section Head. Hari cuti, sakit, izin, pelatihan dan dinas luar tidak dihitung sebagai hari wajib lapor di KPI, tidak memicu peringatan "belum lapor", dan ditandai saat memilih PIC job.</div>
-   <div class="toolbar">${isSH() ? '<button onclick="leaveForm()">+ Catat ketidakhadiran</button>' : ''}<span class="muted" style="font-size:12.5px">${now.length} orang tidak hadir hari ini</span></div>
+  // Rentang: 60 hari terakhir (bawaan), tahun ini, atau semua catatan, supaya catatan lama pun bisa diperbaiki.
+  const today = todayW(), R = S.cutiRentang || '60', O = S.cutiOrang || '';
+  const from = R === 'semua' ? null : R === 'tahun' ? today.slice(0, 4) + '-01-01' : new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  let q = sb.from('leaves').select('*').order('start_date', {ascending:false}); if (from) q = q.gte('end_date', from); if (O) q = q.eq('profile_id', O);
+  const rows = await run(q), now = rows.filter(r => r.start_date <= today && r.end_date >= today), prof = id => S.profiles.find(p => p.id === id);
+  const tindih = r => rows.some(x => x.id !== r.id && x.profile_id === r.profile_id && x.start_date <= r.end_date && x.end_date >= r.start_date);
+  const orang = [...new Map(S.profiles.filter(u => u.role !== 'admin').map(u => [u.id, u])).values()].sort((x, y) => x.full_name.localeCompare(y.full_name));
+  m.innerHTML = `<h1>Cuti & Ketidakhadiran</h1><div class="sub">Dicatat Section Head. Hari cuti, sakit, izin, pelatihan dan dinas luar tidak dihitung sebagai hari wajib lapor di KPI, tidak memicu peringatan "belum lapor", dan ditandai saat memilih PIC job. Catatan yang keliru bisa diubah atau dihapus di sini, termasuk yang dicatat dari HP.</div>
+   <div class="toolbar">${isSH() ? '<button onclick="leaveForm()">+ Catat ketidakhadiran</button>' : ''}
+     <select aria-label="Rentang waktu" style="width:auto" onchange="S.cutiRentang=this.value;go('leaves')">${[['60', '60 hari terakhir'], ['tahun', 'Tahun ini'], ['semua', 'Semua catatan']].map(([k, l]) => `<option value="${k}" ${k === R ? 'selected' : ''}>${l}</option>`).join('')}</select>
+     <select aria-label="Nama" style="width:auto" onchange="S.cutiOrang=this.value;go('leaves')"><option value="">Semua orang</option>${orang.map(u => `<option value="${u.id}" ${u.id === O ? 'selected' : ''}>${esc(u.full_name)}${u.active ? '' : ' (nonaktif)'}</option>`).join('')}</select>
+     <span class="muted" style="font-size:12.5px">${rows.length} catatan · ${now.length} orang tidak hadir hari ini</span></div>
    <div class="card" style="overflow-x:auto">${table(rows, [
-     {l:'Nama', f:r => `<b>${esc(userName(r.profile_id))}</b><div class="muted" style="font-size:11.5px">${esc(ROLE[S.profiles.find(p => p.id === r.profile_id)?.role] || '')} · ${esc(regCode(S.profiles.find(p => p.id === r.profile_id)?.region_id))}</div>`},
-     {l:'Jenis', f:r => tag(LEAVE_K[r.kind], r.kind === 'sakit' ? 'warn' : 'info')},
-     {l:'Tanggal', f:r => `${fmtD(r.start_date)} – ${fmtD(r.end_date)}` + (r.start_date <= today && r.end_date >= today ? ' ' + tag('Hari ini', 'serious') : '')},
+     {l:'Nama', f:r => `<b>${esc(userName(r.profile_id))}</b><div class="muted" style="font-size:11.5px">${esc(ROLE[prof(r.profile_id)?.role] || '')} · ${esc(regCode(prof(r.profile_id)?.region_id))}${prof(r.profile_id)?.active === false ? ' · akun nonaktif' : ''}</div>`},
+     {l:'Jenis', f:r => tag(LEAVE_K[r.kind] || r.kind, r.kind === 'sakit' ? 'warn' : 'info')},
+     {l:'Tanggal', f:r => `${fmtD(r.start_date)} – ${fmtD(r.end_date)}` + (r.start_date <= today && r.end_date >= today ? ' ' + tag('Hari ini', 'serious') : '') + (tindih(r) ? ' ' + tag('Tumpang tindih', 'warn') : '')},
      {l:'Hari', cls:'right', f:r => Math.round((new Date(r.end_date) - new Date(r.start_date)) / 864e5) + 1},
      {l:'Keterangan', k:'note'}, {l:'Dicatat', f:r => `<span class="muted" style="font-size:12px">${esc(userName(r.created_by))} · ${fmtDT(r.created_at)}</span>`},
      {l:'', f:r => isSH() ? `<button class="sm ghost" onclick="leaveForm('${r.id}')">Ubah</button> <button class="sm bad" onclick="leaveDel('${r.id}')">Hapus</button>` : ''}
-   ], 'Belum ada catatan 60 hari terakhir')}</div>`;
+   ], O || R !== '60' ? 'Tidak ada catatan untuk saringan ini' : 'Belum ada catatan 60 hari terakhir')}</div>`;
 };
 window.leaveForm = async id => {
-  let l = {kind:'cuti', start_date:todayW(), end_date:todayW()};
+  let l = {kind:'cuti', start_date:todayW(), end_date:todayW(), profile_id:S.cutiOrang || undefined};
   if (id) l = await run(sb.from('leaves').select('*').eq('id', id).single());
+  // Orang pada catatan yang sedang diubah selalu ada di daftar, walau akunnya sudah nonaktif; kalau tidak, catatannya tidak bisa diperbaiki.
+  const pilihan = S.profiles.filter(u => (u.active && u.role !== 'admin') || u.id === l.profile_id);
   form(id ? 'Ubah ketidakhadiran' : 'Catat ketidakhadiran', [
-    {n:'profile_id', l:'Nama', type:'select', req:1, v:l.profile_id, opts:S.profiles.filter(u => u.active && u.role !== 'admin').map(u => [u.id, `${u.full_name} — ${regCode(u.region_id)} · ${ROLE[u.role]}`])},
+    {n:'profile_id', l:'Nama', type:'select', req:1, v:l.profile_id, opts:pilihan.map(u => [u.id, `${u.full_name} — ${regCode(u.region_id)} · ${ROLE[u.role]}${u.active ? '' : ' (nonaktif)'}`])},
     {type:'row', items:[{n:'kind', l:'Jenis', type:'select', req:1, v:l.kind, opts:Object.entries(LEAVE_K)}, {n:'start_date', l:'Mulai', type:'date', req:1, v:l.start_date}, {n:'end_date', l:'Sampai', type:'date', req:1, v:l.end_date}]},
     {n:'note', l:'Keterangan (mis. no. formulir cuti)', v:l.note}
-  ], async d => { if (d.end_date < d.start_date) throw new Error('Tanggal selesai sebelum tanggal mulai.');
-    if (id) await run(sb.from('leaves').update(d).eq('id', id)); else await run(sb.from('leaves').insert(d)); toast('Tersimpan — KPI & peringatan menyesuaikan'); go('leaves'); });
+  ], async d => { if (!d.profile_id) throw new Error('Pilih nama.'); if (d.end_date < d.start_date) throw new Error('Tanggal selesai sebelum tanggal mulai.');
+    // Cegah catatan ganda untuk orang dan tanggal yang sama (sering terjadi bila dicatat dari HP lalu dicatat lagi di Portal)
+    let c = sb.from('leaves').select('id,kind,start_date,end_date').eq('profile_id', d.profile_id).lte('start_date', d.end_date).gte('end_date', d.start_date); if (id) c = c.neq('id', id);
+    const ada = await run(c); if (ada.length) throw new Error(`${userName(d.profile_id)} sudah punya catatan ${LEAVE_K[ada[0].kind] || ada[0].kind} ${fmtD(ada[0].start_date)} – ${fmtD(ada[0].end_date)}. Ubah catatan itu, atau hapus dulu.`);
+    d.note = (d.note || '').trim() || null;
+    if (id) await run(sb.from('leaves').update(d).eq('id', id)); else await run(sb.from('leaves').insert(d)); toast(id ? 'Perubahan tersimpan. KPI dan peringatan menyesuaikan.' : 'Tercatat. KPI dan peringatan menyesuaikan.'); go('leaves'); });
 };
 window.leaveDel = id => form('Hapus catatan ketidakhadiran?', [{type:'html', html:'<div class="muted">Catatan ini akan dihapus permanen dan hari tersebut kembali dihitung sebagai hari kerja di KPI.</div>'}],
   async () => { await run(sb.from('leaves').delete().eq('id', id)); toast('Catatan dihapus'); go('leaves'); }, 'Hapus');
