@@ -24,14 +24,18 @@ def isi(d):
             if e.is_2d_polyline: H[('kontur' if l != 'V-SM02-SURF-BOUND-PG-EXST' else 'batas', l, V[0][2] if l != 'V-SM02-SURF-BOUND-PG-EXST' else 0)] += 1
             else: H[('garis', l, bool(e.is_closed), tuple(min(V, V[::-1])))] += 1
     return H, {l.dxf.name: l.color for l in d.layers}
-for nm, P, b, mn, my in [KS[0], KS[2], KS[5], KS[6]]:
+ASB = ('as-built ' + KS[0][0], [{**p, 'code': p['code'] if p['code'] == 'xx' else 'ab-' + p['code'], 'desc': 'ab-' + p['desc']} for p in KS[0][1]], *KS[0][2:])   # semua titik berkode ab-: surface as-built
+for nm, P, b, mn, my in [KS[0], KS[2], KS[5], KS[6], ASB]:
     f = '/tmp/v200_hp.dxf'; hp([{'P': P, 'batas': b, 'minor': mn, 'mayor': my, 'dxf': f}]); j = Job(P); dic, base, bl, _ = J.sop_surface(j, ['x']); Q = [p for p in P if p['z'] and p['code'] != 'xx']; st = [dic.get(base(p['code'])) for p in Q]
     if any(st): Q = [p for p, s in zip(Q, st) if s in ('spot', 'breakline')]
     else: bl = []
     t = T.TIN.build(np.array([(p['e'], p['n'], p['z']) for p in Q], float), bl, Polygon(b[0][0]) if b else None)
-    data = C.write_dxf(**J.dxf_objects(j, ['x']), text_height=J.dxf_text_height(t), contours=[(z, m, l) for z, m, l in T.contours(t, mn, my)], boundary=t.outline()[0], tin=(t.xyz, t.tris), breaklines=bl)
+    ob = J.dxf_objects(j, ['x']); data = C.write_dxf(**ob, status=C.status_surface('EG', ob['points']), text_height=J.dxf_text_height(t), contours=[(z, m, l) for z, m, l in T.contours(t, mn, my)], boundary=t.outline()[0], tin=(t.xyz, t.tris), breaklines=bl)
     open('/tmp/v200_sv.dxf', 'wb').write(data); S = ezdxf.readfile('/tmp/v200_sv.dxf'); A, la = isi(S); B, lb = isi(ezdxf.readfile(f)); beda = (A - B) + (B - A); lay = {k: (la.get(k), v) for k, v in lb.items() if k not in ('0', 'V-SM08-MAP-ANNO-TXT-TEMP') and la.get(k) != v}
     cek(f'{nm}: isi dan layer DXF server sama dengan HP ({sum(A.values())} objek, {len({k[1] for k in A})} layer)', not beda and not lay and not S.audit().errors, (list(beda.items())[:6], lay))
+cek('surface as-built: kontur, batas, TIN dan breakline di layer SM05 AB; tanah asli tetap SM02 EXST', {'V-SM05-CNTR-MAJ-LN-AB', 'V-SM05-CNTR-MIN-LN-AB', 'V-SM05-SURF-BOUND-PG-AB', 'V-SM05-SURF-TIN-LN-AB'} <= {k[1] for k in A} and not any('SM02-CNTR' in k[1] or 'SM02-SURF' in k[1] for k in A) and la['V-SM05-SURF-TIN-LN-AB'] == 253 and C.status_surface('FG', ob['points']) == 'DESN' and C.status_surface('EG', J.dxf_objects(Job(KS[0][1]), ['x'])['points']) == 'EXST', sorted({k[1] for k in A}))
+d3 = ezdxf.read(io.StringIO(C.write_dxf(status='DESN', contours=[(10.0, True, [(0, 0), (1, 0), (2, 1), (3, 1)])], boundary=np.array([(0, 0, 0), (5, 0, 0), (5, 5, 0)], float), tin=(np.array([(0, 0, 1), (1, 0, 1), (0, 1, 1)], float), [(0, 1, 2)])).decode()))
+cek('surface rencana: layer C-SM05 DESN', {e.dxf.layer for e in d3.modelspace()} == {'C-SM05-CNTR-MAJ-LN-DESN', 'C-SM05-CNTR-LBL-DESN', 'C-SM05-SURF-BOUND-PG-DESN', 'C-SM05-SURF-TIN-LN-DESN'}, {e.dxf.layer for e in d3.modelspace()})
 # kerapatan titik: grid 10 m yang rapi tidak boleh dianggap bercelah
 gr = lambda d, w=200, buang=lambda x, y: False: [{'no': str(i*100+k), 'e': E0+i*d, 'n': N0+k*d, 'z': 20+i*.01, 'code': 'x', 'line': None, 'ctrl': None, 'desc': 'x'} for i in range(int(w/d)+1) for k in range(int(w/d)+1) if not buang(i*d, k*d)]
 bt = [ring((E0, N0), (E0+200, N0), (E0+200, N0+200), (E0, N0+200))]

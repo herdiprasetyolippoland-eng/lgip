@@ -477,7 +477,7 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
                                                               data=T.geotiff(np.where(np.isfinite(Z), np.nan_to_num(hs) * 254 + 1, 0).astype("uint8"), tfm, job.epsg, "uint8"),
                                                               product="hillshade_raster", sources=sources, subdir=sub,
                                                               extra_meta={"surface_id": sid})}
-    dxf = civil3d.write_dxf(**(objects or {"points": points_for_export}), text_height=dxf_text_height(tin), contours=[(z, m, ln) for z, m, ln in cons], boundary=outer,
+    dxf = civil3d.write_dxf(**(objects or {"points": points_for_export}), status=civil3d.status_surface(kind, (objects or {}).get("points") or points_for_export), text_height=dxf_text_height(tin), contours=[(z, m, ln) for z, m, ln in cons], boundary=outer,
                             tin=(tin.xyz, tin.tris) if len(tin.tris) <= int(p.get("dxf_max_faces", 60000)) else None, breaklines=breaklines)
     products["dxf"] = {"file_id": job.register_file(name=f"{_safe(name)}_kontur_tin.dxf", fmt="DXF", data=dxf, product="contours_dxf",
                                                     sources=sources, subdir=sub, extra_meta={"surface_id": sid})}
@@ -684,7 +684,8 @@ def handle_civil3d_export(job: Job):
     bnd = project_boundary_utm(job)
     bnd_arr = np.array(bnd.exterior.coords) if isinstance(bnd, Polygon) else (np.array(bnd.geoms[0].exterior.coords) if bnd is not None else None)
     fids = p.get("point_file_ids") or s["source_file_ids"]
-    dxf = civil3d.write_dxf(**(dxf_objects(job, fids) if fids else {}), text_height=dxf_text_height(tin), contours=lines, boundary=bnd_arr)
+    ob = dxf_objects(job, fids) if fids else {}
+    dxf = civil3d.write_dxf(**ob, status=civil3d.status_surface(s["kind"], ob.get("points")), text_height=dxf_text_height(tin), contours=lines, boundary=bnd_arr)
     readme = f"""PAKET DATA UNTUK AUTODESK CIVIL 3D — LGIP
 Proyek      : {job.project['code']} {job.project['name']}
 Surface     : {s['name']} ({s['kind']}, tahap {s['stage']})
@@ -693,8 +694,8 @@ Isi:
   1. titik_PNEZD.csv      → Points > Point Creation Tools > Import Points (format PNEZD comma delimited)
   2. {_safe(s['name'])}.xml → Insert > LandXML (surface TIN + CgPoints, tanpa triangulasi ulang)
   3. gambar_situasi.dxf   → INSERT / XREF. Layer mengikuti Standar Drawing v1.1 (template LIPPOLAND_C3D_GEO_STANDARD.dwt):
-                            titik, garis dan poligon pada layer induk kodenya, kontur V-SM02-CNTR-MAJ/MIN-LN-EXST,
-                            batas surface V-SM02-SURF-BOUND-PG-EXST. Layernya sama dengan DXF dari HP
+                            titik, garis dan poligon pada layer induk kodenya, kontur, batas surface dan TIN di layer tanah asli (V-SM02 ... EXST),
+                            as-built (V-SM05 ... AB) atau rencana (C-SM05 ... DESN) menurut jenis surface. Layernya sama dengan DXF dari HP
 Setelah desain selesai, ekspor surface desain (FG) ke LandXML 1.2 lalu unggah ke LGIP
 (Repositori Data) dan jalankan "Impor hasil Civil 3D". Perhitungan desain tetap di Civil 3D.
 """

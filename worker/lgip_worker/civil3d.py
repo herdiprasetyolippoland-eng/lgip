@@ -117,15 +117,29 @@ DXF_JENIS_GARIS = {"C": "Continuous", "D": "DASHED", "DD": "DASHDOT", "CT": "CEN
 L_TITIK, L_TITIK_AB, L_LABEL = "V-SM02-PNT-TOPO-PT-EXST", "V-SM05-LEVEL-AB-PT-AB", "V-SM02-PNT-LBL-EXST"
 L_MAYOR, L_MINOR, L_KONTUR_LABEL = "V-SM02-CNTR-MAJ-LN-EXST", "V-SM02-CNTR-MIN-LN-EXST", "V-SM02-CNTR-LBL-EXST"
 L_BATAS, L_TIN, L_BREAKLINE = "V-SM02-SURF-BOUND-PG-EXST", "V-SM02-SURF-TIN-LN-EXST", "V-SM02-BRK-GEN-LN-EXST"
-DXF_DASAR = (L_TITIK, L_LABEL, L_MAYOR, L_MINOR, L_KONTUR_LABEL, L_BATAS, L_TIN, L_BREAKLINE)
+# Layer objek surface menurut statusnya: tanah asli (EXST), as-built (AB), rencana (DESN). Urutan: kontur mayor, kontur minor, angka kontur, batas, TIN, breakline.
+DXF_SURFACE = {"EXST": (L_MAYOR, L_MINOR, L_KONTUR_LABEL, L_BATAS, L_TIN, L_BREAKLINE),
+               "AB": ("V-SM05-CNTR-MAJ-LN-AB", "V-SM05-CNTR-MIN-LN-AB", "V-SM05-CNTR-LBL-AB", "V-SM05-SURF-BOUND-PG-AB", "V-SM05-SURF-TIN-LN-AB", "V-SM05-BRK-GEN-LN-AB"),
+               "DESN": ("C-SM05-CNTR-MAJ-LN-DESN", "C-SM05-CNTR-MIN-LN-DESN", "C-SM05-CNTR-LBL-DESN", "C-SM05-SURF-BOUND-PG-DESN", "C-SM05-SURF-TIN-LN-DESN", L_BREAKLINE)}
+
+
+def status_surface(kind=None, points=None) -> str:
+    """Status surface untuk layer DXF. FG = rencana (DESN). Selain itu as-built (AB) bila lebih dari separuh titik berelevasi
+    berkode awalan ab-; sisanya tanah asli (EXST). Aturan yang sama dipakai tin.js di HP."""
+    if str(kind or "").upper() == "FG":
+        return "DESN"
+    z = [str(p[4] or "").strip().lower() for p in points or [] if len(p) > 4 and p[3] not in (None, 0) and str(p[4] or "").strip().lower() not in ("xx", "ab-xx")]
+    return "AB" if z and sum(c.startswith("ab-") for c in z) * 2 > len(z) else "EXST"
+
 
 
 def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines=None, lines=None, layers=None, layers_ab=None, garis=None,
-              text_height: float = 0.5) -> bytes:
+              status: str = "EXST", text_height: float = 0.5) -> bytes:
     """DXF R2013 berlapis. points = [(no, e, n, z, kode[, deskripsi])], lines = [(kode, [(e, n, z)...])] garis dan poligon menurut kode,
     layers = {kode dasar: layer induk}, layers_ab = {kode dasar: layer as-built} untuk kode berawalan ab-, garis = kode yang berupa garis atau poligon.
     Titik berkode titik masuk layer kodenya; simpul garis dan poligon serta titik tanpa kode baku masuk layer titik topografi
-    (as-built: V-SM05-LEVEL-AB-PT-AB); garisnya di layer kodenya. Kontur, label, batas surface, TIN dan breakline di layer SM02 kamus v1.1."""
+    (as-built: V-SM05-LEVEL-AB-PT-AB); garisnya di layer kodenya. status = EXST, AB atau DESN menentukan layer kontur, angka kontur,
+    batas surface, TIN dan breakline (lihat DXF_SURFACE)."""
     doc = ezdxf.new("R2013", setup=True)
     msp = doc.modelspace()
 
@@ -136,7 +150,8 @@ def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines
             doc.layers.add(la, color=w, linetype=jg if jg in doc.linetypes else "Continuous", lineweight=t if t > 0 else -3)
         return la
 
-    for name in DXF_DASAR:
+    l_mayor, l_minor, l_klabel, l_batas, l_tin, l_brk = DXF_SURFACE.get(status, DXF_SURFACE["EXST"])
+    for name in (L_TITIK, L_LABEL, l_mayor, l_minor, l_klabel, l_batas, l_tin, l_brk):
         pakai(name)
     layers, layers_ab, garis = layers or {}, layers_ab or {}, set(garis or ())
 
@@ -159,24 +174,24 @@ def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines
     for code, ln in lines or []:
         closed = len(ln) > 3 and tuple(ln[0]) == tuple(ln[-1])
         msp.add_polyline3d([tuple(map(float, q)) for q in (ln[:-1] if closed else ln)], close=closed,
-                           dxfattribs={"layer": layer_of(code, L_BREAKLINE)})
+                           dxfattribs={"layer": layer_of(code, l_brk)})
     for z, major, line in contours or []:
-        msp.add_lwpolyline([(x, y) for x, y in line], dxfattribs={"layer": L_MAYOR if major else L_MINOR, "elevation": float(z)})
+        msp.add_lwpolyline([(x, y) for x, y in line], dxfattribs={"layer": l_mayor if major else l_minor, "elevation": float(z)})
         if major and len(line) > 3:
             i = len(line) // 2
             (x0, y0), (x1, y1) = line[i - 1][:2], line[i][:2]
             r = math.degrees(math.atan2(y1 - y0, x1 - x0))
             r = r - 180 if r > 90 else r + 180 if r < -90 else r
-            msp.add_text(f"{float(z):g}", height=text_height * 1.2, rotation=r, dxfattribs={"layer": L_KONTUR_LABEL}).set_placement((x0, y0, float(z)))
+            msp.add_text(f"{float(z):g}", height=text_height * 1.2, rotation=r, dxfattribs={"layer": l_klabel}).set_placement((x0, y0, float(z)))
     if boundary is not None:
-        msp.add_lwpolyline([(x, y) for x, y in boundary[:, :2]], close=True, dxfattribs={"layer": L_BATAS})
+        msp.add_lwpolyline([(x, y) for x, y in boundary[:, :2]], close=True, dxfattribs={"layer": l_batas})
     if tin is not None:
         xyz, tris = tin
         for a, b, c in tris:
             pa, pb, pc = (tuple(map(float, xyz[i])) for i in (a, b, c))
-            msp.add_3dface([pa, pb, pc, pc], dxfattribs={"layer": L_TIN})
+            msp.add_3dface([pa, pb, pc, pc], dxfattribs={"layer": l_tin})
     for line in breaklines or []:
-        msp.add_polyline3d([tuple(map(float, p)) for p in line], dxfattribs={"layer": L_BREAKLINE})
+        msp.add_polyline3d([tuple(map(float, p)) for p in line], dxfattribs={"layer": l_brk})
     buf = io.StringIO()
     doc.write(buf)
     return buf.getvalue().encode("utf-8")
