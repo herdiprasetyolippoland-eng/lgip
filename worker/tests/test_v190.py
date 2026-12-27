@@ -9,6 +9,8 @@ H = []
 def cek(n, ok, x=''): H.append(bool(ok)); print('OK ' if ok else 'XX ', n, '' if ok else str(x)[:600])
 src = open(os.path.join(os.path.dirname(__file__), '../../supabase/16_v050.sql')).read().split('$k$')[1]
 DIC = {c[0]: {'s': {'S': 'spot', 'B': 'breakline'}.get(c[3], 'none'), 'l': c[4], 'g': {'T': 'point', 'G': 'line'}.get(c[2], 'polygon')} for c in (l.split('|') for l in src.strip().split('\n') if l and l[0] != '#')}
+for _c, _l, _a in re.findall(r"^  \('([a-z]+)', '([A-Z0-9-]+)', (null|'[A-Z0-9-]+')\)", open(os.path.join(os.path.dirname(__file__), '../../supabase/52_v272.sql')).read(), re.M):   # layer induk Standar Drawing v1.1
+    if _c in DIC: DIC[_c]['l'] = _l; DIC[_c]['la'] = None if _a == 'null' else _a.strip("'")
 R = random.Random(19); E0, N0 = 680123.4, 9300456.7
 tanah = lambda x, y: 20 + 2.5*math.sin(x/37) + 1.8*math.cos(y/29) + .01*x
 def titik(n, w=200, h=150, saluran=2, silang=False, kode='x', spike=0, grid=False, jalan=True):
@@ -51,7 +53,7 @@ for (nm, P, b, mn, my), o in zip(KS, O):
 # DXF dibaca ezdxf (audit) dan pembaca server
 for i, (nm, P, b, mn, my) in enumerate(KS):
     d = ezdxf.readfile(f'/tmp/hp{i}.dxf'); au = d.audit(); m = d.modelspace(); n = lambda t, l=None: len(m.query(f'{t}' + (f'[layer=="{l}"]' if l else ''))); r = C.read_dxf(open(f'/tmp/hp{i}.dxf', 'rb').read()); j = O[i]['jml']
-    ok = not au.errors and n('POINT') == j['titik'] and n('3DFACE') == j['segitiga'] == O[i]['f'] and n('POLYLINE', 'V-TOPO-MAJR') + n('POLYLINE', 'V-TOPO-MINR') == j['kontur'] and n('POLYLINE', 'V-TOPO-BRKL') == j['breakline'] and len(r['faces']) == O[i]['f']
-    if ok and i == 0: k = m.query('POLYLINE[layer=="V-TOPO-MAJR"]')[0]; ok = k.is_2d_polyline and k.dxf.elevation.z % my == 0 and all(l in d.layers for l in ('V-DRN-TOP', 'V-DRN-INV', 'V-BLDG', 'V-VEG-TREE')) and n('POLYLINE', 'V-BLDG') == 1; x = [e for e in m.query('POINT[layer=="V-DRN-TOP"]')][0]; ok = ok and abs(x.dxf.location.x - E0) < 300
+    ok = not au.errors and n('POINT') == j['titik'] and n('3DFACE') == j['segitiga'] == O[i]['f'] and n('POLYLINE', 'V-SM02-CNTR-MAJ-LN-EXST') + n('POLYLINE', 'V-SM02-CNTR-MIN-LN-EXST') == j['kontur'] and n('POLYLINE', 'V-SM02-BRK-GEN-LN-EXST') == j['breakline'] and len(r['faces']) == O[i]['f']
+    if ok and i == 0: k = m.query('POLYLINE[layer=="V-SM02-CNTR-MAJ-LN-EXST"]')[0]; ok = k.is_2d_polyline and k.dxf.elevation.z % my == 0 and all(l in d.layers for l in ('V-SM02-BRK-DRAIN-TOP-LN-EXST', 'V-SM02-BRK-DRAIN-INV-LN-EXST', 'V-SM02-BLDG-PG-EXST', 'V-SM02-TREE-PT-EXST')) and n('POLYLINE', 'V-SM02-BLDG-PG-EXST') == 1; x = [e for e in m.query('POINT[layer=="V-SM02-PNT-TOPO-PT-EXST"]')][0]; ok = ok and abs(x.dxf.location.x - E0) < 300
     cek(f'DXF {nm}: {os.path.getsize(f"/tmp/hp{i}.dxf")/1e6:.1f} MB', ok, (au.errors[:3], j, n('POINT'), n('3DFACE'), len(r['faces'])))
 print(f'HASIL {sum(H)}/{len(H)}')

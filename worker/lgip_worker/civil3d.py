@@ -7,6 +7,8 @@ sebagai TIN surface apa adanya (tanpa triangulasi ulang).
 from __future__ import annotations
 
 import io
+import os
+import json
 import math
 import re
 import xml.etree.ElementTree as ET
@@ -108,58 +110,73 @@ def read_landxml(data: bytes) -> dict:
 
 
 # Layer dan warna yang sama dengan DXF dari aplikasi Android (field/www/tin.js), supaya gambar PIC dan gambar server bisa ditumpuk langsung
-DXF_WARNA = [("V-CTRL", 2), ("V-CAD", 4), ("V-ROAD", 30), ("V-DRN", 5), ("V-HYD", 5), ("V-BLDG", 1), ("V-STRC", 40), ("V-UTIL", 6),
-             ("V-VEG", 3), ("V-LC", 3), ("V-CONS", 140)]
-DXF_DASAR = {"V-TOPO-PNTS": 7, "V-TOPO-PNTS-TXT": 8, "V-TOPO-MAJR": 1, "V-TOPO-MINR": 9, "V-TOPO-MAJR-TXT": 1, "V-TOPO-BNDY": 2,
-             "V-TOPO-TIN": 252, "V-TOPO-BRKL": 6}
+# Layer mengikuti Standar Drawing v1.1 (kamus layer induk LippoLand). Warna, jenis garis dan tebal garis dibaca dari layer_induk.json.
+with open(os.path.join(os.path.dirname(__file__), "layer_induk.json"), encoding="utf-8") as _f:
+    LAYER_INDUK = json.load(_f)["layer"]
+DXF_JENIS_GARIS = {"C": "Continuous", "D": "DASHED", "DD": "DASHDOT", "CT": "CENTER", "H": "HIDDEN"}
+L_TITIK, L_TITIK_AB, L_LABEL = "V-SM02-PNT-TOPO-PT-EXST", "V-SM05-LEVEL-AB-PT-AB", "V-SM02-PNT-LBL-EXST"
+L_MAYOR, L_MINOR, L_KONTUR_LABEL = "V-SM02-CNTR-MAJ-LN-EXST", "V-SM02-CNTR-MIN-LN-EXST", "V-SM02-CNTR-LBL-EXST"
+L_BATAS, L_TIN, L_BREAKLINE = "V-SM02-SURF-BOUND-PG-EXST", "V-SM02-SURF-TIN-LN-EXST", "V-SM02-BRK-GEN-LN-EXST"
+DXF_DASAR = (L_TITIK, L_LABEL, L_MAYOR, L_MINOR, L_KONTUR_LABEL, L_BATAS, L_TIN, L_BREAKLINE)
 
 
-def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines=None, lines=None, layers=None, text_height: float = 0.5) -> bytes:
+def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines=None, lines=None, layers=None, layers_ab=None, garis=None,
+              text_height: float = 0.5) -> bytes:
     """DXF R2013 berlapis. points = [(no, e, n, z, kode[, deskripsi])], lines = [(kode, [(e, n, z)...])] garis dan poligon menurut kode,
-    layers = {kode dasar: layer CAD} dari kamus MPD-SVY-STD-01. Titik tanpa kode baku masuk V-TOPO-PNTS.
-    V-TOPO-MAJR/MINR (kontur ber-elevasi), V-TOPO-MAJR-TXT (angka kontur indeks), V-TOPO-BNDY (batas), V-TOPO-TIN (3DFACE), V-TOPO-BRKL (breakline 3D)."""
+    layers = {kode dasar: layer induk}, layers_ab = {kode dasar: layer as-built} untuk kode berawalan ab-, garis = kode yang berupa garis atau poligon.
+    Titik berkode titik masuk layer kodenya; simpul garis dan poligon serta titik tanpa kode baku masuk layer titik topografi
+    (as-built: V-SM05-LEVEL-AB-PT-AB); garisnya di layer kodenya. Kontur, label, batas surface, TIN dan breakline di layer SM02 kamus v1.1."""
     doc = ezdxf.new("R2013", setup=True)
     msp = doc.modelspace()
-    for name, color in DXF_DASAR.items():
-        doc.layers.add(name, color=color)
-    layers = layers or {}
 
-    def layer_of(code, default):
-        la = layers.get(re.sub(r"^ab-", "", str(code or "").strip().lower()))
-        if not la:
-            return default
+    def pakai(la):
         if la not in doc.layers:
-            doc.layers.add(la, color=next((c for p, c in DXF_WARNA if la.startswith(p)), 7))
+            w, j, t = LAYER_INDUK.get(la, (7, "C", -1))
+            jg = DXF_JENIS_GARIS.get(j, "Continuous")
+            doc.layers.add(la, color=w, linetype=jg if jg in doc.linetypes else "Continuous", lineweight=t if t > 0 else -3)
         return la
+
+    for name in DXF_DASAR:
+        pakai(name)
+    layers, layers_ab, garis = layers or {}, layers_ab or {}, set(garis or ())
+
+    def layer_of(code, default, titik=False):
+        c = str(code or "").strip().lower()
+        ab = c.startswith("ab-")
+        k = c[3:] if ab else c
+        if titik and k in garis:
+            return pakai(L_TITIK_AB if ab else L_TITIK)
+        la = (layers_ab.get(k) if ab else None) or layers.get(k)
+        return pakai(la or (L_TITIK_AB if titik and ab else default))
 
     d = 0.6 * text_height
     for p in points or []:
         no, e, n, z, code = p[:5]
         desc = p[5] if len(p) > 5 and p[5] else code or ""
-        msp.add_point((e, n, z or 0), dxfattribs={"layer": layer_of(code, "V-TOPO-PNTS")})
+        msp.add_point((e, n, z or 0), dxfattribs={"layer": layer_of(code, L_TITIK, titik=True)})
         msp.add_text(f"{no} {'-' if z is None else format(z, '.3f')} {desc}".strip(), height=text_height,
-                     dxfattribs={"layer": "V-TOPO-PNTS-TXT"}).set_placement((e + d, n + d, z or 0))
+                     dxfattribs={"layer": L_LABEL}).set_placement((e + d, n + d, z or 0))
     for code, ln in lines or []:
         closed = len(ln) > 3 and tuple(ln[0]) == tuple(ln[-1])
         msp.add_polyline3d([tuple(map(float, q)) for q in (ln[:-1] if closed else ln)], close=closed,
-                           dxfattribs={"layer": layer_of(code, "V-TOPO-BRKL")})
+                           dxfattribs={"layer": layer_of(code, L_BREAKLINE)})
     for z, major, line in contours or []:
-        msp.add_lwpolyline([(x, y) for x, y in line], dxfattribs={"layer": "V-TOPO-MAJR" if major else "V-TOPO-MINR", "elevation": float(z)})
+        msp.add_lwpolyline([(x, y) for x, y in line], dxfattribs={"layer": L_MAYOR if major else L_MINOR, "elevation": float(z)})
         if major and len(line) > 3:
             i = len(line) // 2
             (x0, y0), (x1, y1) = line[i - 1][:2], line[i][:2]
             r = math.degrees(math.atan2(y1 - y0, x1 - x0))
             r = r - 180 if r > 90 else r + 180 if r < -90 else r
-            msp.add_text(f"{float(z):g}", height=text_height * 1.2, rotation=r, dxfattribs={"layer": "V-TOPO-MAJR-TXT"}).set_placement((x0, y0, float(z)))
+            msp.add_text(f"{float(z):g}", height=text_height * 1.2, rotation=r, dxfattribs={"layer": L_KONTUR_LABEL}).set_placement((x0, y0, float(z)))
     if boundary is not None:
-        msp.add_lwpolyline([(x, y) for x, y in boundary[:, :2]], close=True, dxfattribs={"layer": "V-TOPO-BNDY"})
+        msp.add_lwpolyline([(x, y) for x, y in boundary[:, :2]], close=True, dxfattribs={"layer": L_BATAS})
     if tin is not None:
         xyz, tris = tin
         for a, b, c in tris:
             pa, pb, pc = (tuple(map(float, xyz[i])) for i in (a, b, c))
-            msp.add_3dface([pa, pb, pc, pc], dxfattribs={"layer": "V-TOPO-TIN"})
+            msp.add_3dface([pa, pb, pc, pc], dxfattribs={"layer": L_TIN})
     for line in breaklines or []:
-        msp.add_polyline3d([tuple(map(float, p)) for p in line], dxfattribs={"layer": "V-TOPO-BRKL"})
+        msp.add_polyline3d([tuple(map(float, p)) for p in line], dxfattribs={"layer": L_BREAKLINE})
     buf = io.StringIO()
     doc.write(buf)
     return buf.getvalue().encode("utf-8")

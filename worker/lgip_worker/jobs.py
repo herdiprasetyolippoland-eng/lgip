@@ -84,12 +84,14 @@ def sop_surface(job: Job, file_ids: list):
 
 def dxf_objects(job: Job, file_ids: list) -> dict:
     """Isi DXF menurut kode: semua titik (termasuk yang hanya digambar, misalnya pohon dan tiang), garis, poligon, dan layer CAD-nya."""
-    dic = {r["code"]: r for r in job.q("select code, geom_type, cad_layer from survey_code_dictionary")}
+    dic = {r["code"]: r for r in job.q("select code, geom_type, cad_layer, to_jsonb(d) ->> 'cad_layer_ab' as cad_layer_ab from survey_code_dictionary d")}
     rows = job.q("""select point_no, easting, northing, elevation, code, line_no, ctrl, description from survey_points where file_id = any(%s::uuid[])
                     and easting is not null and northing is not null and coalesce(code, '') not in ('xx','ab-xx') order by id""", (list(map(str, file_ids)),))
     ln, _ = code_lines([r for r in rows if r["elevation"]], lambda c: (dic.get(c) or {}).get("geom_type") in ("line", "polygon"))
     return {"points": [(r["point_no"] or "", r["easting"], r["northing"], r["elevation"], r["code"], r["description"]) for r in rows], "lines": ln,
-            "layers": {k: v["cad_layer"] for k, v in dic.items() if v["cad_layer"]}}
+            "layers": {k: v["cad_layer"] for k, v in dic.items() if v["cad_layer"]},
+            "layers_ab": {k: v["cad_layer_ab"] for k, v in dic.items() if v.get("cad_layer_ab")},
+            "garis": [k for k, v in dic.items() if v["geom_type"] in ("line", "polygon")]}
 
 
 def dxf_text_height(tin: T.TIN) -> float:
@@ -212,7 +214,14 @@ def handle_ingest(job: Job):
             pts = _points_from_table(df, f.get("column_order") or "PNEZD")
         elif fmt == "DXF":
             d = civil3d.read_dxf(data)
-            pts = [(no, x, y, z, lay) for no, x, y, z, lay in d["points"]]
+            # layer titik dikenali sebagai kode bila tepat satu kode memakainya: layer induk v1.1, layer as-built (menjadi ab-kode) atau nama lama
+            kd = {}
+            for r in job.q("select code, cad_layer, to_jsonb(d) ->> 'cad_layer_ab' as ab, to_jsonb(d) ->> 'cad_layer_lama' as lama from survey_code_dictionary d"):
+                for la, c in ((r["cad_layer"], r["code"]), (r["ab"], "ab-" + r["code"]), (r["lama"], r["code"])):
+                    if la:
+                        kd.setdefault(la.upper(), set()).add(c)
+            kode = lambda lay: next(iter(kd[lay.upper()])) if len(kd.get(str(lay).upper(), ())) == 1 else lay
+            pts = [(no, x, y, z, kode(lay)) for no, x, y, z, lay in d["points"]]
             if d["lines"]:
                 layer_feats = [{"name": ln["layer"], "category": ln["layer"], "geom": LineString(ln["xyz"]) if not ln["closed"]
                                 else Polygon(ln["xyz"][:, :2]), "attrs": {"dxf_layer": ln["layer"], "z_min": float(ln["xyz"][:, 2].min())}}
@@ -683,8 +692,9 @@ CRS         : EPSG:{job.epsg} ({job.project['crs_horizontal']}), datum tinggi {j
 Isi:
   1. titik_PNEZD.csv      → Points > Point Creation Tools > Import Points (format PNEZD comma delimited)
   2. {_safe(s['name'])}.xml → Insert > LandXML (surface TIN + CgPoints, tanpa triangulasi ulang)
-  3. gambar_situasi.dxf   → INSERT / XREF. Titik, garis dan poligon pada layer kodenya (MPD-SVY-STD-01),
-                            kontur V-TOPO-MAJR/MINR, batas V-TOPO-BNDY. Layernya sama dengan DXF dari HP
+  3. gambar_situasi.dxf   → INSERT / XREF. Layer mengikuti Standar Drawing v1.1 (template LIPPOLAND_C3D_GEO_STANDARD.dwt):
+                            titik, garis dan poligon pada layer induk kodenya, kontur V-SM02-CNTR-MAJ/MIN-LN-EXST,
+                            batas surface V-SM02-SURF-BOUND-PG-EXST. Layernya sama dengan DXF dari HP
 Setelah desain selesai, ekspor surface desain (FG) ke LandXML 1.2 lalu unggah ke LGIP
 (Repositori Data) dan jalankan "Impor hasil Civil 3D". Perhitungan desain tetap di Civil 3D.
 """
