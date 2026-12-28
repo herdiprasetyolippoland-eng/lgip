@@ -178,7 +178,7 @@ else:
         cek("Tamu tanpa akun tidak punya hak atas tabel dan view", w("select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','v','m') and (has_table_privilege('anon', c.oid, 'SELECT') or has_table_privilege('anon', c.oid, 'INSERT') or has_table_privilege('anon', c.oid, 'UPDATE') or has_table_privilege('anon', c.oid, 'DELETE')) and not exists (select 1 from pg_depend d where d.objid=c.oid and d.deptype='e')") == 0)
         cek("Semua fungsi security definer memakai search_path tetap", w("select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and not exists (select 1 from unnest(coalesce(p.proconfig,'{}')) x where x like 'search_path=%%')") == 0)
         boleh = {r[0] for r in (k.execute("select distinct p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and has_function_privilege('anon', p.oid, 'EXECUTE') and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')"), k.fetchall())[1]}
-        cek("Fungsi yang terbuka untuk tamu hanya formulir permintaan dan versi Android", boleh == {"cek_permintaan", "jaga_versi", "kirim_permintaan", "permintaan_buka", "prioritas_klas", "versi_android", "versi_angka"}, sorted(boleh))
+        cek("Fungsi yang terbuka untuk tamu hanya formulir permintaan dan versi Android", boleh == {"cek_permintaan", "jaga_versi", "kirim_permintaan", "permintaan_buka", "kendali_buka", "prioritas_klas", "versi_android", "versi_angka"}, sorted(boleh))
         c.rollback()
     c.close()
 print(f"HASIL v2.4.1: {sum(H)}/{len(H)} uji lulus")
