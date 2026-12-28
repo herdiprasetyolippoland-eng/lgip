@@ -92,7 +92,7 @@ window.eqEdit = async id => {
   let e = {kind:'GNSS', status:'available', condition:'baik', ownership:'milik_sendiri', calibration_required:true, calibration_interval_months:12, region_id:S.me.region_id};
   if (id) e = await run(sb.from('equipment').select('*').eq('id', id).single());
   form(id ? `Ubah ${e.code}` : 'Alat baru', [
-    {type:'row', items:[{n:'code', l:'ID instrumen', v:e.code, req:1, hint:'Format: INS-<TIM>-<JENIS>-<NO>, mis. INS-KWC-GNSS-05'}, {n:'kind', l:'Jenis', type:'select', req:1, v:e.kind, opts:KIND_OPTS}]},
+    {type:'row', items:[{n:'code', l:'ID instrumen', v:e.code, hint:(e.code_lama ? `ID sebelumnya: ${e.code_lama}. ` : '') + 'Terisi sendiri: INS-TIM-JENIS-nomor seri, mis. INS-LKC-GNSS-S8564A24100285. Boleh dikosongkan; tanpa nomor seri dipakai nomor urut.'}, {n:'kind', l:'Jenis', type:'select', req:1, v:e.kind, opts:KIND_OPTS}]},
     {type:'row', items:[{n:'brand', l:'Merk', v:e.brand}, {n:'model', l:'Tipe', v:e.model}]},
     {type:'row', items:[{n:'serial_no', l:'Nomor seri', v:e.serial_no}, {n:'serial_verified', l:'Nomor seri sudah dicek fisik', type:'checkbox', v:e.serial_verified}]},
     {type:'row', items:[{n:'region_id', l:'Tim', type:'select', req:1, v:e.region_id, opts:S.regions.map(r => [r.id, `${r.code} — ${r.name}`])},
