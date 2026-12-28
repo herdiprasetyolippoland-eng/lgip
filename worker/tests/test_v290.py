@@ -5,7 +5,7 @@ src = open(os.path.join(os.path.dirname(__file__), "test_v051.py")).read().split
 exec(src)
 def anon(): q("reset role"); q("select set_config('request.jwt.claim.sub','',true)"); q("set local role anon")
 # ---- buku migrasi dan sidik ----
-sup(); n = one("select count(*) from skema_migrasi"); check("Buku migrasi memuat skrip lama dan skrip 58", n >= 55 and one("select dijalankan_at is not null from skema_migrasi where nomor = 58") and one("select count(*) from skema_migrasi where nomor < 58 and sha256 ~ '^[0-9a-f]{64}$'") == n - 1, n)
+sup(); n = one("select count(*) from skema_migrasi"); check("Buku migrasi memuat skrip lama dan skrip 58", n >= 55 and one("select dijalankan_at is not null from skema_migrasi where nomor = 58") and one("select count(*) from skema_migrasi where nomor < 58 and sha256 ~ '^[0-9a-f]{64}$'") == one("select count(*) from skema_migrasi where nomor < 58") >= 54, n)
 as_user(U["sh"]); a = one("select count(*) from skema_migrasi"); x = fails("insert into skema_migrasi(nomor, berkas) values (999,'x')"); y = fails("update skema_migrasi set catatan='x' where nomor=58 returning nomor"); z = fails("select catat_migrasi(999,'x','y')")
 check("Section Head membaca buku migrasi, tetapi tidak bisa mengubahnya dari aplikasi", a == n and x != "" and z != "", (a, x, y, z))
 as_user(U["dpk1"]); a = one("select count(*) from skema_migrasi"); anon(); x = fails("select count(*) from skema_migrasi"); sup(); check("Peran lain dan tamu tidak membaca buku migrasi", a == 0 and x != "", (a, x))

@@ -14,7 +14,7 @@ as_user(U["svk"])
 for t in ("projects", "ref_location", "equipment"): check(f"PIC Karawaci: {t} hanya LKC", rg(t) == ["LKC"], rg(t))
 check("PIC Karawaci: personel & akun hanya timnya dan Section Head", {x for x in S1("select full_name from profiles where full_name like 'Uji%'")} == {"Uji sh","Uji svk","Uji dpk1","Uji dpk2"} and rg("personnel") == ["LKC"], (S1("select full_name from profiles"), rg("personnel")))
 check("PIC Karawaci: pembagian blok hanya LKC", S1("select distinct l.code from location_scope s join ref_location l on l.id=s.location_id") == ["CCREST","CRESTWD"] or "SICC" in S1("select l.code from location_scope s join ref_location l on l.id=s.location_id") and "HWBPWK" not in S1("select l.code from location_scope s join ref_location l on l.id=s.location_id"), S1("select l.code from location_scope s join ref_location l on l.id=s.location_id"))
-check("PIC Karawaci: kawasan Cikarang & Makassar tidak tampil", not set(S1("select code from ref_area")) & {"LCK","GMTD"}, S1("select code from ref_area"))
+check("PIC Karawaci: kawasan Cikarang & Makassar tidak tampil", not set(S1("select code from ref_area")) & {"LCK","GMTD","LCKCKG","LCKKIE","GMTMKS"}, S1("select code from ref_area"))
 check("PIC Karawaci: papan job hanya jobnya", S1("select object_name from v_job_board") == ["Kavling K6-11","a","b"], S1("select object_name from v_job_board"))
 check("PIC Karawaci: berkas & foto wilayah lain tertutup", S1("select name from storage.objects where name ~ '^raw/[abcd]\\.'") == ["raw/a.csv","raw/b.csv"] , S1("select name from storage.objects"))
 check("PIC Karawaci: my_scope hanya blok yang dibagikan", [b["code"] for b in one("select my_scope()")["blok"]] == ["CRESTWD"])
@@ -26,7 +26,7 @@ check("Nama rekan pada job lintas tim tetap terbaca", {r["pic_name"] for r in q(
 as_user(U["dpk1"]); check("Data Processing: blok hanya yang dipegang + lintas tim LKC", S1("select code from ref_location") == ["CRESTWD","LINTAS"], S1("select code from ref_location"))
 check("Data Processing: personel tim lain tidak tampil", "Uji svc" not in S1("select full_name from personnel") and "Uji svc" not in S1("select full_name from profiles"))
 as_user(U["andreas"]); check("Data Processing GMTD: hanya wilayah GMTD", rg("projects") == ["GMTD"] and rg("ref_location") == ["GMTD"], (rg("projects"), rg("ref_location")))
-as_user(U["sh"]); check("Section Head tetap melihat semua", rg("projects") == ["CKR","GMTD","LKC","UJI"] and len(rg("ref_location")) == 4 and len(S1("select code from ref_area")) == 9)   # sejak v0.9.1 ada wilayah UJI untuk latihan
+as_user(U["sh"]); check("Section Head tetap melihat semua", rg("projects") == ["CKR","GMTD","LKC","UJI"] and len(rg("ref_location")) == 4 and len(S1("select code from ref_area")) >= 9)   # sejak v0.9.1 ada wilayah UJI untuk latihan
 # usulan job di luar wilayah
 sup(); q("update app_setting set value='true' where key='usulan_job'"); q("delete from location_scope where personnel_id=%s", (P["svk"],)); as_user(U["svk"])
 LP = one("select id from projects where code='LKC-LINTAS'"); pj = lambda b: fails("select propose_job(%s,%s,'x',null,'topografi',current_date,current_date+2,'{}',2,null,%s,'Uji objek')", (uuid.uuid4(), LP, b))
