@@ -17,7 +17,7 @@ from shapely import wkt as swkt
 from shapely.geometry import LineString, MultiPolygon, Polygon, mapping, shape
 from shapely.ops import transform as shp_transform
 
-from . import civil3d, terrain as T
+from . import civil3d, terrain as T, validasi as V
 from .core import Job, JobError
 
 # ===========================================================================
@@ -169,24 +169,49 @@ def _copy_points(job: Job, file_id, project_id, rows, stage="raw", run_id=None, 
                               source_ids[i] if source_ids else None, run_id))
 
 
-def _points_from_table(df, order: str):
+def _points_from_table(df, order: str, lap=None, awal: int = 1):
+    """Titik dari tabel. lap (validasi.Laporan) mencatat kolom yang dipakai dan baris yang dilewati; awal = nomor baris data pertama."""
     cols = [str(c).strip().upper() for c in df.columns]
     names = {"P": ["P", "POINT", "NO", "PNT", "NAMA", "ID"], "N": ["N", "NORTHING", "Y", "UTARA"],
              "E": ["E", "EASTING", "X", "TIMUR"], "Z": ["Z", "ELEV", "ELEVATION", "H", "TINGGI"], "D": ["D", "DESC", "DESCRIPTION", "KODE", "CODE", "KET"]}
     idx = {k: next((cols.index(a) for a in al if a in cols), None) for k, al in names.items()}
+    cara = "nama kolom"
     if idx["N"] is None or idx["E"] is None:
         o = order or "PNEZD"
         idx = {k: o.index(k) if k in o and o.index(k) < len(cols) else None for k in "PNEZD"}
+        cara = f"urutan kolom {o}"
+    if lap is not None:
+        lap.kolom = {"cara": cara, "jumlah_kolom": len(cols), **{k: (None if v is None else v + 1) for k, v in idx.items()}}
     out = []
-    for row in df.itertuples(index=False):
+    for i, row in enumerate(df.itertuples(index=False)):
         try:
             e, n = float(row[idx["E"]]), float(row[idx["N"]])
         except (TypeError, ValueError):
+            if lap is not None:
+                if i == 0 and awal == 1 and not any(_bilangan(v) for v in row):
+                    lap.judul = True
+                else:
+                    lap.lewati("E atau N bukan angka", i + awal)
             continue
-        z = float(row[idx["Z"]]) if idx["Z"] is not None and row[idx["Z"]] not in (None, "") else None
+        zr = row[idx["Z"]] if idx["Z"] is not None else None
+        try:
+            z = float(zr) if zr not in (None, "") else None
+        except (TypeError, ValueError):
+            z = None  # sebelum v3.1.0 elevasi bukan angka menghentikan seluruh pekerjaan
+            if lap is not None:
+                lap.catat("elevasi bukan angka, disimpan tanpa elevasi", i + awal)
+        if lap is not None and (math.isnan(e) or math.isnan(n)):
+            lap.catat("E atau N kosong", i + awal)
         out.append((row[idx["P"]] if idx["P"] is not None else None, e, n, z,
                     str(row[idx["D"]]) if idx["D"] is not None and row[idx["D"]] is not None else None))
     return out
+
+
+def _bilangan(v) -> bool:
+    try:
+        return math.isfinite(float(v))
+    except (TypeError, ValueError):
+        return False
 
 
 def handle_ingest(job: Job):
@@ -194,6 +219,7 @@ def handle_ingest(job: Job):
     res = {"berkas": []}
     src_epsg = int(job.params.get("source_epsg") or job.epsg)
     tf = _tf(src_epsg, job.epsg) if src_epsg != job.epsg else None
+    batas = V.batas(job)
     for fid in job.row["input_file_ids"]:
         f, data = job.read_file(fid)
         if f["stage"] != "raw":
@@ -202,16 +228,23 @@ def handle_ingest(job: Job):
             res["berkas"].append({"berkas": f["file_name"], "catatan": "titik sudah pernah dibaca — dilewati"})
             continue
         fmt, pts, layer_feats = f["format"], [], None
+        lap = V.Laporan(batas)
         job.log(f"Membaca {f['file_name']} ({fmt})")
         if fmt in ("XLSX", "XLS"):
-            df = pd.read_excel(io.BytesIO(data), header=0 if job.params.get("has_header", True) else None)
-            pts = _points_from_table(df, f.get("column_order") or "PNEZD")
+            hdr = job.params.get("has_header", True)
+            df = pd.read_excel(io.BytesIO(data), header=0 if hdr else None)
+            pts = _points_from_table(df, f.get("column_order") or "PNEZD", lap, 2 if hdr else 1)
         elif fmt in ("CSV", "TXT"):
             txt = data.decode("utf-8", errors="replace")
             sep = "," if "," in txt[:2000] else (";" if ";" in txt[:2000] else r"\s+")
-            df = pd.read_csv(io.StringIO(txt), sep=sep, header=None, engine="python", dtype=str)
-            df.columns = [str(i) for i in range(df.shape[1])]
-            pts = _points_from_table(df, f.get("column_order") or "PNEZD")
+            V.periksa_teks(lap, txt)
+            if not lap.punya("KOMA_DESIMAL"):  # berkas berkoma desimal terbaca keliru; tidak dibaca, temuannya menjelaskan
+                try:
+                    df = pd.read_csv(io.StringIO(txt), sep=sep, header=None, engine="python", dtype=str)
+                except pd.errors.ParserError as ex:
+                    raise JobError(f"{f['file_name']}: jumlah kolom tidak sama di setiap baris ({ex}). Periksa pemisah kolom.") from ex
+                df.columns = [str(i) for i in range(df.shape[1])]
+                pts = _points_from_table(df, f.get("column_order") or "PNEZD", lap)
         elif fmt == "DXF":
             d = civil3d.read_dxf(data)
             # layer titik dikenali sebagai kode bila tepat satu kode memakainya: layer induk v1.1, layer as-built (menjadi ab-kode) atau nama lama
@@ -238,6 +271,9 @@ def handle_ingest(job: Job):
             raise JobError(f"{f['file_name']}: berkas vektor diimpor lewat pekerjaan 'layer_import'")
         else:
             raise JobError(f"Format {fmt} belum didukung untuk ingest titik")
+        lap.terbaca = len(pts)
+        V.periksa_titik(lap, job, f, pts, src_epsg, fmt in ("XLSX", "XLS", "CSV", "TXT"))
+        lap.tutup()
         if tf and pts:
             xs, ys = tf.transform([p[1] for p in pts], [p[2] for p in pts])
             pts = [(p[0], x, y, p[3], p[4]) for p, x, y in zip(pts, xs, ys)]
@@ -250,9 +286,17 @@ def handle_ingest(job: Job):
             info["jumlah_garis"] = len(layer_feats)
         job.exec("update survey_files set metadata = metadata || %s where id=%s",
                  (json.dumps({"ingest": {"job_id": str(job.id), "titik": len(pts), "epsg_sumber": src_epsg}}), fid))
+        status = V.simpan(job, fid, lap)
+        info.update({"validasi": status, "dilewati": lap.dilewati, "temuan_berat": sum(t["tingkat"] == "berat" for t in lap.temuan),
+                     "temuan_ringan": sum(t["tingkat"] == "ringan" for t in lap.temuan)})
         res["berkas"].append(info)
-        job.log(f"{f['file_name']}: {len(pts)} titik RAW tersimpan")
-    res["ringkasan"] = "; ".join(f"{b['berkas']}: {b.get('titik', 0)} titik" for b in res["berkas"])
+        job.log(f"{f['file_name']}: {len(pts)} titik RAW tersimpan" + (f", {lap.dilewati} baris dilewati" if lap.dilewati else "")
+                + (f"; validasi: {status}" if status else ""))
+        for t in lap.temuan:
+            if t["tingkat"] == "berat":
+                job.log(f"  validasi ({t['kelompok']}): {t['pesan']}")
+    res["ringkasan"] = "; ".join(f"{b['berkas']}: {b.get('titik', 0)} titik" + (" (ditahan validasi)" if b.get("validasi") == "ditahan" else "")
+                                 for b in res["berkas"])
     return res
 
 
@@ -282,7 +326,7 @@ def _las_points(job: Job, data: bytes, f: dict):
 # ===========================================================================
 # LAYER IMPORT: SHP(zip)/GeoJSON/KML/GPKG/DXF → spatial_layers + spatial_features
 # ===========================================================================
-def _create_layer(job: Job, *, name, category, feats, src_epsg, source_file, attr_fields=None):
+def _create_layer(job: Job, *, name, category, feats, src_epsg, source_file, attr_fields=None, hitung=None):
     lid = str(uuid.uuid4())
     t = _tf(src_epsg, 4326) if src_epsg != 4326 else None
     job.exec("""insert into spatial_layers (id, project_id, region_id, name, category, source_file_id, source_crs, feature_count, attr_fields, created_by)
@@ -296,6 +340,9 @@ def _create_layer(job: Job, *, name, category, feats, src_epsg, source_file, att
                 g = shp_transform(lambda x, y, z=None: (*t.transform(x, y), z) if z is not None else t.transform(x, y), g)
             if not g.is_valid:
                 g = g.buffer(0) if g.geom_type in ("Polygon", "MultiPolygon") else g
+                if hitung is not None:
+                    hitung["tidak_sah"] = hitung.get("tidak_sah", 0) + 1
+                    hitung["diperbaiki" if g.is_valid and not g.is_empty else "tetap_tidak_sah"] = hitung.get("diperbaiki" if g.is_valid and not g.is_empty else "tetap_tidak_sah", 0) + 1
             c.execute("insert into spatial_features (layer_id, name, category, attrs, geom) values (%s,%s,%s,%s, st_geomfromewkt(%s))",
                       (lid, ft.get("name"), ft.get("category"), json.dumps(ft.get("attrs") or {}, default=str), f"SRID=4326;{g.wkt}"))
     return lid
@@ -305,6 +352,7 @@ def handle_layer_import(job: Job):
     import geopandas as gpd
     p = job.params
     res = {"layer": []}
+    batas = V.batas(job)
     for fid in job.row["input_file_ids"]:
         f, data = job.read_file(fid)
         cat = p.get("category", "lainnya")
@@ -315,8 +363,11 @@ def handle_layer_import(job: Job):
                       "geom": Polygon(ln["xyz"][:, :2]) if ln["closed"] and len(ln["xyz"]) >= 3 else LineString(ln["xyz"]),
                       "attrs": {"dxf_layer": ln["layer"]}} for ln in d["lines"] if len(ln["xyz"]) >= 2]
             src = int(p.get("source_epsg") or job.epsg)
-            lid = _create_layer(job, name=name, category=cat, feats=feats, src_epsg=src, source_file=fid, attr_fields=["dxf_layer"])
-            res["layer"].append({"layer_id": lid, "nama": name, "fitur": len(feats)})
+            hit = {}
+            lid = _create_layer(job, name=name, category=cat, feats=feats, src_epsg=src, source_file=fid, attr_fields=["dxf_layer"], hitung=hit)
+            lap = V.Laporan(batas)
+            V.periksa_layer(lap, f, len(feats), hit)
+            res["layer"].append({"layer_id": lid, "nama": name, "fitur": len(feats), "validasi": V.simpan(job, fid, lap)})
             continue
         with tempfile.TemporaryDirectory() as td:
             ext = {"SHP": ".zip", "ZIP": ".zip", "GEOJSON": ".geojson", "KML": ".kml", "GPKG": ".gpkg"}.get(f["format"])
@@ -326,9 +377,12 @@ def handle_layer_import(job: Job):
             with open(fp, "wb") as fh:
                 fh.write(data)
             gdf = gpd.read_file(f"zip://{fp}" if ext == ".zip" else fp)
+        dianggap = None
         if gdf.crs is None:
-            gdf = gdf.set_crs(epsg=int(p.get("source_epsg") or 4326))
+            dianggap = int(p.get("source_epsg") or 4326)
+            gdf = gdf.set_crs(epsg=dianggap)
         src = gdf.crs.to_epsg() or 4326
+        semula = len(gdf)
         gdf = gdf[gdf.geometry.notna()]
         name_col = p.get("name_field")
         cat_col = p.get("category_field")
@@ -337,8 +391,11 @@ def handle_layer_import(job: Job):
                   "category": str(r[cat_col]) if cat_col and cat_col in gdf.columns else cat,
                   "geom": r.geometry, "attrs": {k: (None if (isinstance(r[k], float) and math.isnan(r[k])) else r[k]) for k in attrs}}
                  for _, r in gdf.iterrows()]
-        lid = _create_layer(job, name=name, category=cat, feats=feats, src_epsg=src, source_file=fid, attr_fields=attrs)
-        res["layer"].append({"layer_id": lid, "nama": name, "fitur": len(feats), "epsg_sumber": src})
+        hit = {}
+        lid = _create_layer(job, name=name, category=cat, feats=feats, src_epsg=src, source_file=fid, attr_fields=attrs, hitung=hit)
+        lap = V.Laporan(batas)
+        V.periksa_layer(lap, f, len(feats), hit, semula - len(gdf), dianggap if not p.get("source_epsg") else None)
+        res["layer"].append({"layer_id": lid, "nama": name, "fitur": len(feats), "epsg_sumber": src, "validasi": V.simpan(job, fid, lap)})
         job.log(f"Layer {name}: {len(feats)} fitur (EPSG:{src} → 4326)")
     res["ringkasan"] = "; ".join(f"{x['nama']}: {x['fitur']} fitur" for x in res["layer"])
     return res

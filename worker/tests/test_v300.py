@@ -112,7 +112,7 @@ OK = SAH["surface_compare"]
 bersih(); j = kirim("surface_compare", OK); r = jalankan(j); n = notif()
 check("Berhasil: selesai, satu notifikasi ke peminta saja", r["status"] == "done" and r["golongan_galat"] is None and [(x["u"], x["kind"]) for x in n] == [(U_DP, "olah_selesai")] and "Banding permukaan selesai" in n[0]["title"], n)
 bersih(); j = kirim("surface_compare", OK); r = jalankan(j, galat=JobError("Kode titik di luar standar"), gagal_dulu=9); n = notif(); g = q("select * from olah_galat where job_id=%s", (j,))
-check("Galat data: gagal pada percobaan pertama, tidak diulang, tidak diparkir, tercatat", r["status"] == "failed" and r["golongan_galat"] == "data" and r["tinjau"] is None and r["attempts"] == 1 and len(g) == 1 and g[0]["kode"] == "DATA" and g[0]["versi_worker"] == "2.1.0" and r["message"] == "Kode titik di luar standar", (r["status"], g))
+check("Galat data: gagal pada percobaan pertama, tidak diulang, tidak diparkir, tercatat", r["status"] == "failed" and r["golongan_galat"] == "data" and r["tinjau"] is None and r["attempts"] == 1 and len(g) == 1 and g[0]["kode"] == "DATA" and g[0]["versi_worker"] == core.VERSION and r["message"] == "Kode titik di luar standar", (r["status"], g))
 check("Gagal: satu notifikasi untuk peminta dan satu untuk Section Head, berisi saran", sorted(x["u"] for x in n) == sorted([U_DP, U_TL]) and all(x["kind"] == "olah_gagal" and "Saran:" in x["body"] for x in n), n)
 bersih(); j = kirim("surface_compare", OK); N.update(n=0, galat=requests.exceptions.ConnectionError("putus"), gagal_dulu=2); run_one(CFG, H, j); r = jb(j)
 menit = one("select round(extract(epoch from (ulang_setelah - now())) / 60.0, 1) from processing_jobs where id=%s", (j,))
@@ -144,7 +144,7 @@ check("Melewati batas waktu pada percobaan ketiga: gagal dan diparkir", n == 1 a
 j = kirim("surface_compare", OK); c.execute("update processing_jobs set status='running', attempts=1, started_at = now() - interval '30 minutes' where id=%s", (j,)); n = lewat_waktu(CFG)
 check("Pekerjaan yang masih di dalam batas waktu tidak diganggu", n == 0 and jb(j)["status"] == "running"); c.execute("update processing_jobs set status='cancelled' where id=%s", (j,))
 j = kirim("surface_compare", dict(OK, name="berkas")); r = jalankan(j); f = q("select metadata from survey_files where metadata->>'job_id' = %s", (j,))
-check("Metadata hasil: versi worker 2.1.0, sidik kode, lama proses, dan parameter lengkap", len(f) == 1 and f[0]["metadata"].get("worker") == "2.1.0" and "sidik_kode" in f[0]["metadata"] and f[0]["metadata"].get("lama_detik") is not None and f[0]["metadata"].get("params_lengkap", {}).get("boundary") == "project", f)
+check("Metadata hasil: versi worker, sidik kode, lama proses, dan parameter lengkap", len(f) == 1 and f[0]["metadata"].get("worker") == core.VERSION and "sidik_kode" in f[0]["metadata"] and f[0]["metadata"].get("lama_detik") is not None and f[0]["metadata"].get("params_lengkap", {}).get("boundary") == "project", f)
 c.execute("update processing_jobs set status='queued' where id=%s", (j,)); r = jalankan(j)
 check("Mengulang pekerjaan yang sudah menghasilkan berkas tidak membuat berkas kedua dan tidak menjalankan modul lagi", r["status"] == "done" and N["n"] == 0 and one("select count(*) from survey_files where metadata->>'job_id' = %s", (j,)) == 1 and "percobaan sebelumnya" in r["message"], (r["status"], N["n"], r["message"]))
 

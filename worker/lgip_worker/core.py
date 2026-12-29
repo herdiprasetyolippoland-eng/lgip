@@ -19,7 +19,7 @@ import psycopg
 import requests
 from psycopg.rows import dict_row
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 SIDIK = (os.environ.get("GITHUB_SHA") or os.environ.get("LGIP_SIDIK") or "")[:12]      # sidik versi kode, dicatat di metadata hasil
 # Log GitHub Actions pada repo publik bisa dibaca siapa saja: rincian (nama berkas, jumlah titik) hanya ditulis ke database.
 PUBLIC_LOG = os.environ.get("GITHUB_ACTIONS") == "true"
