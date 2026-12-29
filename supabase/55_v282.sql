@@ -2,8 +2,8 @@
 -- LGIP v2.8.2 — ID instrumen = jenis atau merk, tipe/model, dan nomor seri
 --   Sebelumnya: INS-<TIM>-<JENIS>-<nomor urut>, mis. INS-LKC-GNSS-01.
 --   Sekarang  : <AWALAN>-<TIPE>-<nomor seri>
---                 GNSS            : awalan GNSS            -> GNSS-S850-S8564A24100285
---                 jenis lain      : awalan merk            -> SOKKIA-CX105-GZ0850, TOPCON-ES105-..., DJI-MAVICAIR2-...
+--                 GNSS            : awalan GNSS            -> GNSS-S850-SN0000001
+--                 jenis lain      : awalan merk            -> SOKKIA-CX105-AB0001, TOPCON-ES105-..., DJI-MAVICAIR2-...
 --                 merk kosong     : awalan jenis (TS, WP, UAV, LDR, LAIN); tipe kosong: bagian tipe dilewati
 --   Merk, tipe dan nomor seri ditulis huruf besar tanpa spasi dan tanda baca. Instrumen yang belum punya nomor seri
 --   tetap memakai ID lamanya sampai nomor serinya diisi; saat diisi, ID-nya berganti sendiri.
