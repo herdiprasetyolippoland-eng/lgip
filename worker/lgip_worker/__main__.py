@@ -8,7 +8,7 @@ import time
 
 import psycopg
 
-from .core import Config, connect, run_one
+from .core import Config, connect, lewat_waktu, run_one
 from .jobs import HANDLERS
 
 
@@ -26,6 +26,10 @@ def main():
     a = ap.parse_args()
     cfg = Config()
     t0 = time.time()
+    try:
+        lewat_waktu(cfg)                                  # pekerjaan yang macet melewati batas waktunya
+    except psycopg.Error:
+        pass
     if a.job:
         run_one(cfg, HANDLERS, a.job)
     if a.loop:                                            # server kantor: tidak berhenti, dan menunggu bila database sedang dimatikan

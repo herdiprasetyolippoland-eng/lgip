@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import socket
+import time
 import traceback
 import uuid
 from dataclasses import dataclass, field
@@ -18,7 +19,8 @@ import psycopg
 import requests
 from psycopg.rows import dict_row
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
+SIDIK = (os.environ.get("GITHUB_SHA") or os.environ.get("LGIP_SIDIK") or "")[:12]      # sidik versi kode, dicatat di metadata hasil
 # Log GitHub Actions pada repo publik bisa dibaca siapa saja: rincian (nama berkas, jumlah titik) hanya ditulis ke database.
 PUBLIC_LOG = os.environ.get("GITHUB_ACTIONS") == "true"
 
@@ -152,7 +154,7 @@ class Job:
         path = f"{self.project['id']}/{subdir.strip('/') + '/' if subdir else ''}{name}"
         self.put(bucket, path, data, fmt)
         meta = {"product": product, "source_file_ids": [str(s) for s in sources], "job_id": str(self.id),
-                "worker": VERSION} | (extra_meta or {})
+                "worker": VERSION, "sidik_kode": SIDIK} | (extra_meta or {})
         lineage = [{"step": product, "job_id": str(self.id), "kind": self.row["kind"], "params": self.params}]
         self.exec("""insert into survey_files (id, project_id, file_name, format, bucket, storage_path, size_bytes, sha256, stage,
                        version, parent_file_id, crs_horizontal, crs_vertical, instrument, column_order, metadata, lineage, uploaded_by)
@@ -168,6 +170,92 @@ def connect(cfg: Config) -> psycopg.Connection:
     if not cfg.db_url:
         raise SystemExit("LGIP_DB_URL belum diisi")
     return psycopg.connect(cfg.db_url, autocommit=False, prepare_threshold=None)
+
+
+# ---------------------------------------------------------------------------
+# Penggolongan galat (v2.1.0)
+# ---------------------------------------------------------------------------
+def golongkan(e: BaseException) -> tuple[str, str]:
+    """(golongan, kode): data = diperbaiki pengguna; sementara = layak diulang; program = tak terduga."""
+    if isinstance(e, JobError):
+        return "data", ("BERKAS" if "tidak ditemukan" in str(e).lower() else "DATA")
+    if isinstance(e, MemoryError):
+        return "data", "UKURAN"
+    if isinstance(e, psycopg.OperationalError):
+        return "sementara", "DATABASE"
+    if isinstance(e, requests.exceptions.HTTPError):
+        st = getattr(e.response, "status_code", 0) or 0
+        if st in (404, 410):
+            return "data", "BERKAS"
+        if st >= 500 or st in (408, 429):
+            return "sementara", "PENYIMPANAN"
+        return "program", "TAK_TERDUGA"
+    if isinstance(e, (requests.exceptions.ConnectionError, requests.exceptions.Timeout)):
+        return "sementara", "PENYIMPANAN"
+    if isinstance(e, (ConnectionError, TimeoutError)):
+        return "sementara", "JARINGAN"
+    return "program", "TAK_TERDUGA"
+
+
+def _coba(conn: psycopg.Connection, sql: str, args=None):
+    """Jalankan satu perintah yang boleh tidak tersedia di database lama; None bila fungsinya belum ada."""
+    lama = (psycopg.errors.UndefinedFunction, psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn)
+    if conn.autocommit:
+        try:
+            with conn.cursor(row_factory=dict_row) as c:
+                c.execute(sql, args)
+                return c.fetchone() if c.description else {}
+        except lama:
+            return None
+    try:
+        with conn.cursor(row_factory=dict_row) as c:
+            c.execute("savepoint lgip_coba")
+            c.execute(sql, args)
+            r = c.fetchone() if c.description else {}
+            c.execute("release savepoint lgip_coba")
+            return r
+    except lama:
+        with conn.cursor() as c:
+            c.execute("rollback to savepoint lgip_coba")
+        return None
+
+
+def lewat_waktu(cfg: Config) -> int:
+    """Hentikan pekerjaan yang berjalan melewati batas waktunya (dipanggil saat worker mulai)."""
+    with connect(cfg) as conn:
+        r = _coba(conn, "select olah_lewat_waktu() n")
+        conn.commit()
+        return int(r["n"]) if r else 0
+
+
+def _catat_gagal(job: Job, conn: psycopg.Connection, e: BaseException, gol: str | None = None, kode: str | None = None, pesan: str | None = None):
+    g, k = (gol, kode) if gol else golongkan(e)
+    msg = pesan or (str(e) if isinstance(e, JobError) else f"{type(e).__name__}: {e}")
+    job.logs.append(traceback.format_exc() if e is not None and not pesan else msg)
+    rinci = "\n".join(job.logs)
+    r = None
+    for sasaran in ([conn] if g != "sementara" or k != "DATABASE" else [job.lconn or conn]):       # sambungan utama mungkin sudah putus
+        try:
+            r = _coba(sasaran, "select olah_gagal(%s,%s,%s,%s,%s,%s,%s,%s) v", (job.id, g, k, msg[:1000], rinci[-20000:], job.row.get("worker"), VERSION, SIDIK))
+            if r is not None:
+                with sasaran.cursor() as c:
+                    c.execute("update processing_jobs set log=%s where id=%s", (rinci, job.id))
+            if not sasaran.autocommit:
+                sasaran.commit()
+        except psycopg.Error:
+            r = None
+    if r is None:                                       # database lama (belum v3.0.0) atau sambungan putus: perilaku 2.0.0
+        try:
+            with conn.cursor() as c:
+                c.execute("update processing_jobs set status='failed', finished_at=now(), message=%s, log=%s where id=%s", (msg[:500], rinci, job.id))
+            conn.commit()
+            tindakan = "gagal"
+        except psycopg.Error:                           # tidak bisa mencatat sama sekali; olah_lewat_waktu yang akan menanganinya
+            tindakan = "tidak tercatat"
+    else:
+        tindakan = (r["v"] or {}).get("tindakan", "gagal")
+    print(("GAGAL — rincian di Portal › Antrean Pemrosesan" if PUBLIC_LOG else f"GAGAL [{g}/{k}] {msg}") + f" ({tindakan})", flush=True)
+    return tindakan
 
 
 def run_one(cfg: Config, handlers: dict, job_id: str | None = None) -> bool:
@@ -186,22 +274,45 @@ def run_one(cfg: Config, handlers: dict, job_id: str | None = None) -> bool:
             "select *, st_astext(st_transform(boundary, utm_epsg)) boundary_utm from projects where id=%s", (row["project_id"],))
         job = Job(conn, Storage(cfg), row, proj, lconn)
         job.log(f"Mulai {row['kind']} — worker {cfg.worker_name} v{VERSION}")
+        t0 = time.time()
         try:
+            # 1) parameter diperiksa ulang; pada mode tolak pekerjaan tidak sah langsung gagal dan tidak diulang
+            cek = _coba(conn, "select param_periksa(%s, %s::jsonb) v", (row["kind"], json.dumps(job.params)))
+            conn.commit()
+            cek = (cek or {}).get("v") or {}
+            if cek and not cek.get("sah", True):
+                teks = "Parameter tidak sah: " + "; ".join(f"{m['nama']} {m['pesan']}" for m in cek.get("masalah", []))
+                if cek.get("mode") == "tolak":
+                    _catat_gagal(job, conn, None, "data", "PARAMETER", teks)
+                    return True
+                job.log("Peringatan. " + teks)
+            if row["kind"] not in handlers:
+                _catat_gagal(job, conn, None, "program", "TAK_TERDUGA", f"Jenis pekerjaan {row['kind']} tidak dikenal worker v{VERSION}")
+                return True
+            # 2) hasil kembar: pekerjaan yang sama sudah pernah menghasilkan berkas (percobaan sebelumnya selesai menulis)
+            lama = job.q("select id from survey_files where metadata->>'job_id' = %s order by uploaded_at", (str(job.id),))
+            if lama and int(row.get("attempts") or 1) > 1:
+                job.exec("update processing_jobs set status='done', progress=100, finished_at=now(), output_file_ids=%s, message=%s where id=%s",
+                         ([r["id"] for r in lama], f"Selesai (memakai {len(lama)} hasil dari percobaan sebelumnya)", job.id))
+                conn.commit()
+                job.log("Selesai tanpa mengolah ulang: hasil percobaan sebelumnya dipakai")
+                return True
             result = handlers[row["kind"]](job) or {}
+            lama_detik = round(time.time() - t0, 1)
+            if job.outputs:
+                job.exec("update survey_files set metadata = metadata || %s::jsonb where id = any(%s::uuid[])",
+                         (json.dumps({"lama_detik": lama_detik} | ({"params_lengkap": cek["lengkap"]} if cek.get("lengkap") else {})), job.outputs))
             job.exec("update processing_jobs set status='done', progress=100, finished_at=now(), result=%s, "
                      "output_file_ids=%s, message=%s where id=%s",
                      (json.dumps(result, default=float), job.outputs, result.get("ringkasan", "Selesai"), job.id))
             conn.commit()
             job.log("Selesai")
         except Exception as e:  # noqa: BLE001 — semua kegagalan dicatat ke job
-            conn.rollback()
-            msg = str(e) if isinstance(e, JobError) else f"{type(e).__name__}: {e}"
-            job.logs.append(traceback.format_exc())
-            with conn.cursor() as c:
-                c.execute("update processing_jobs set status='failed', finished_at=now(), message=%s, log=%s where id=%s",
-                          (msg[:500], "\n".join(job.logs), job.id))
-            conn.commit()
-            print("GAGAL — rincian di Portal › Antrean Pemrosesan" if PUBLIC_LOG else f"GAGAL: {msg}", flush=True)
+            try:
+                conn.rollback()
+            except psycopg.Error:
+                pass
+            _catat_gagal(job, conn, e)
         return True
     finally:
         conn.close()
