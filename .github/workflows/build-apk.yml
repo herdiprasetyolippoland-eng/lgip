@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['field/**', 'config.js', '.github/workflows/build-apk.yml']
+    paths: ['field/**']   # config.js dan berkas alur ini sengaja tidak di sini: kenaikan nomor versi Portal tidak membuat APK. Bila alamat server di config.js atau alur ini berubah, jalankan alur ini secara manual.
 permissions:
   contents: write
 jobs:
