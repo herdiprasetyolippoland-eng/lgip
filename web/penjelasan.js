@@ -169,6 +169,7 @@ unggah & impor layer|Mengunggah lapisan peta dari SHP, KML, GeoJSON, GPKG, atau 
 unggah grid geoid / referensi|Mengunggah grid geoid untuk mengubah tinggi elipsoid menjadi tinggi ortometrik.
 unggah hasil qfield|Mengunggah paket yang sudah diisi di QField.
 unggah titik (kml, csv)|Mengisi titik banyak blok sekaligus dari KML atau CSV.
+unggah dari berkas (kml, shp, dxf, landxml)|Mengunggah batas banyak blok sekaligus dari KML, SHP, DXF, GeoJSON, atau LandXML. Hasilnya draf.
 unggah batas (kml, dxf, shp);unggah batas;ganti batas|Mengunggah garis batas dari KML, DXF, atau SHP.
 buka csv;buka csv titik|Membaca daftar titik dari berkas CSV. Titik diperiksa dulu sebelum disimpan.
 impor excel|Membaca pembagian wilayah kerja dari berkas Excel.
