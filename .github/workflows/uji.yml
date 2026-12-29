@@ -1,0 +1,42 @@
+name: Uji LGIP
+# Uji otomatis pada setiap dorongan: membangun database dari skrip di repo, memeriksa bahwa panggilan
+# Portal dan Android ada di database, memeriksa nomor versi, lalu menjalankan seluruh berkas uji.
+# Tidak menyentuh staging maupun produksi dan tidak memakai secret apa pun.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lgip-uji-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      db:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: worker/requirements.txt
+      - name: Pasang pustaka
+        run: |
+          command -v psql > /dev/null || (sudo apt-get update -q && sudo apt-get install -y -q postgresql-client)
+          pip install -q -r worker/requirements.txt
+      - name: Jalankan seluruh uji
+        env:
+          LGIP_UJI_PG: postgresql://postgres:postgres@127.0.0.1:5432
+        run: bash worker/tests/jalankan.sh
