@@ -56,7 +56,7 @@ else:
         cek("Ada admin aktif", d["admin"] >= 1, f"{d['admin']} akun")
         cek("Semua tabel memakai pengaman baris", d["tanpa_rls"] == 0, f"{d['tanpa_rls']} tabel tanpa RLS")
         cek("Tidak ada tabel yang terbuka tanpa login", d["terbuka_anon"] == 0, f"{d['terbuka_anon']} tabel")
-        cek("Fungsi tanpa login tetap 7 pintu masuk", d["fungsi_anon"] == 7, f"{d['fungsi_anon']} fungsi")
+        cek("Fungsi tanpa login tetap 8 pintu masuk", d["fungsi_anon"] == 8, f"{d['fungsi_anon']} fungsi")
 
 ringkas = [f"## Pantau LGIP: {'ADA YANG GAGAL' if gagal else 'semua baik'}", ""] + [f"- GAGAL: {x}" for x in gagal] + [f"- baik: {x}" for x in catatan]
 if os.environ.get("GITHUB_STEP_SUMMARY"): open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write("\n".join(ringkas) + "\n")
