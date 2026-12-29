@@ -15,7 +15,7 @@ q("savepoint k"); q("create table uji_sidik (id int)"); s3 = one("select skema_s
 # ---- tahap baku ----
 L7 = ['sh_usulan','pic_terima','pic_ukur','pic_hold','pic_kirim','pic_ulang','dp_terima','dp_cek','dp_olah','dp_perbaiki','dp_kerja','dp_ajukan','sh_olah','pic_ajukan','sh_selesai','dp_publish','selesai','batal']
 tanpa = [l for l in L7 if one("select tahap_dari_langkah(%s)", (l,)) is None]; ganda = one("select count(*) from (select unnest(langkah) l from ref_tahap group by 1 having count(*) > 1) x")
-check("Setiap langkah aplikasi masuk tepat satu tahap baku, dan tiap tahap punya padanan kode status", not tanpa and ganda == 0 and one("select count(*) from ref_tahap where status_kode is null") == 0 and one("select count(*) from ref_tahap") == 12, (tanpa, ganda))
+check("Setiap langkah aplikasi masuk tepat satu tahap baku, dan tiap tahap punya padanan kode status", not tanpa and ganda == 0 and one("select count(*) from ref_tahap where status_kode is null") == 0 and one("select count(*) from ref_tahap") == 13, (tanpa, ganda))
 # ---- peristiwa job ----
 as_user(U["sh"])
 wo = one("insert into work_orders(title,requesting_division,requester_name,reference_no,location_id) values ('wo peristiwa','LAC','B','WP',%s) returning id", (L["CRESTWD"],))
@@ -23,7 +23,7 @@ j = uuid.uuid4(); q("insert into assignments(id,title,object_name,job_type,assig
 E1 = q("select ke_langkah, ke_tahap, dari_langkah, oleh, sumber from job_peristiwa where assignment_id=%s order by id", (j,)); l1 = one("select step from v_job_board where id=%s", (j,))
 check("Job baru menghasilkan satu peristiwa dengan langkah, tahap dan pelakunya", len(E1) == 1 and E1[0]["ke_langkah"] == l1 and E1[0]["ke_tahap"] == one("select tahap_dari_langkah(%s)", (l1,)) and E1[0]["oleh"] == U["sh"] and E1[0]["dari_langkah"] is None, (E1, l1))
 q("update assignments set description='ubah yang tidak memindah tahap' where id=%s", (j,)); check("Perubahan yang tidak memindah tahap tidak menambah peristiwa", one("select count(*) from job_peristiwa where assignment_id=%s", (j,)) == 1)
-terima(); l2 = one("select step from v_job_board where id=%s", (j,)); E2 = q("select ke_langkah, dari_langkah, dari_tahap, ke_tahap from job_peristiwa where assignment_id=%s order by id", (j,))
+terima(); as_user(U["sh"]); l2 = one("select step from v_job_board where id=%s", (j,)); sup(); E2 = q("select ke_langkah, dari_langkah, dari_tahap, ke_tahap from job_peristiwa where assignment_id=%s order by id", (j,))
 check("Perpindahan langkah tercatat berurutan dari langkah sebelumnya", l2 != l1 and len(E2) == 2 and E2[1]["ke_langkah"] == l2 and E2[1]["dari_langkah"] == l1 and E2[1]["dari_tahap"] == E2[0]["ke_tahap"], (l1, l2, E2))
 D = q("select tahap, jam, sedang_berjalan from v_job_lama_tahap where assignment_id=%s order by mulai", (j,)); as_user(U["svk"]); R = one("select riwayat_tahap(%s)", (j,)); as_user(U["svc"]); R2 = one("select riwayat_tahap(%s)", (j,)); n2 = one("select count(*) from job_peristiwa where assignment_id=%s", (j,))
 check("Lama tiap tahap terhitung; PIC job membaca riwayatnya; petugas tim lain tidak", len(D) == 2 and D[0]["sedang_berjalan"] is False and D[1]["sedang_berjalan"] is True and len(R) == 2 and R[0]["nama"] and R2 is None and n2 == 0, (D, R, R2, n2))

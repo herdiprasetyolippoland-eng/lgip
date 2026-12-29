@@ -43,6 +43,7 @@ else:
       'admin', (select count(*) from profiles where active and role in ('admin', 'team_leader')),
       'tanpa_rls', (select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity and relname <> 'spatial_ref_sys'),
       'terbuka_anon', (select count(*) from pg_class c where relnamespace = 'public'::regnamespace and relkind in ('r','v','m') and relname not in ('spatial_ref_sys','geometry_columns','geography_columns') and has_table_privilege('anon', c.oid, 'select,insert,update,delete')),
+      'tahap_tertinggal', (select case when to_regprocedure('public.tahap_selisih()') is null then -1 else (select (xpath('/row/n/text()', query_to_xml('select public.tahap_selisih() as n', false, true, '')))[1]::text::int) end),
       'fungsi_anon', (select count(*) from pg_proc p where pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'execute') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')))"""
     p = subprocess.run(["psql", DB, "-XAtq", "-v", "ON_ERROR_STOP=1", "-c", SQL], capture_output=True, text=True, timeout=90)
     if p.returncode != 0: cek("Database menjawab langsung", False, "psql gagal (rincian disembunyikan agar alamat tidak tercetak)")
@@ -56,6 +57,7 @@ else:
         cek("Ada admin aktif", d["admin"] >= 1, f"{d['admin']} akun")
         cek("Semua tabel memakai pengaman baris", d["tanpa_rls"] == 0, f"{d['tanpa_rls']} tabel tanpa RLS")
         cek("Tidak ada tabel yang terbuka tanpa login", d["terbuka_anon"] == 0, f"{d['terbuka_anon']} tabel")
+        cek("Catatan tahap job tidak ada yang tertinggal", d["tahap_tertinggal"] <= 0, "belum terpasang" if d["tahap_tertinggal"] < 0 else f"{d['tahap_tertinggal']} job")
         cek("Fungsi tanpa login tetap 8 pintu masuk", d["fungsi_anon"] == 8, f"{d['fungsi_anon']} fungsi")
 
 ringkas = [f"## Pantau LGIP: {'ADA YANG GAGAL' if gagal else 'semua baik'}", ""] + [f"- GAGAL: {x}" for x in gagal] + [f"- baik: {x}" for x in catatan]
