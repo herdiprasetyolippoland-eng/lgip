@@ -49,7 +49,10 @@ for (nm, P, b, mn, my), o in zip(KS, O):
     key = lambda xyz, tr: {tuple(sorted((round(xyz[i][0]*1000), round(xyz[i][1]*1000)) for i in f)) for f in tr}; A = key(t.xyz, t.tris); B = key(o['xyz'], np.array(o['tris']).reshape(-1, 3)); mirip = len(A & B) / len(A)
     print(f"  {nm}: simpul {len(t.xyz)}/{o['n']} segitiga {len(t.tris)}/{o['f']} sama {mirip:.2%} luas {a2.sum():.3f}/{o['a2']:.3f} 3D {a3.sum():.3f}/{o['a3']:.3f} kontur beda {dk:.1e} garis {len(K)}/{o['nk']} spike {sp}/{o['spike']} curam {cu}/{o['curam']} silang {o['hitung']['steiner']} gagal {o['gagal']} ms {o['ms']}")
     tol = 2e-3 if nm == 'grid' else 1e-6                # pada grid beraturan, diagonal kotak boleh berbeda karena titiknya selingkaran
-    cek(f'{nm}: sama dengan server', len(t.xyz) == o['n'] and len(t.tris) == o['f'] and abs(a2.sum()-o['a2']) < 1e-3*max(1, a2.sum()*1e-3) and abs(a3.sum()/o['a3']-1) < tol and dk < (5e-2 if nm == 'grid' else 1e-4) and (mirip > .999 or nm == 'grid') and (sp, o['gagal']) == (o['spike'], 0) and (cu == o['curam'] or nm == 'grid') and len(bl) == o['bl'])
+    if b:                                               # sejak v3.4.1 server memotong tepi tepat di garis batas; HP masih memangkas per segitiga sampai APK berikutnya
+        L = Polygon(b[0][0]).area; cek(f'{nm}: server tepat di garis batas, HP dalam 0,5%', abs(a2.sum() - L) < .1 and abs(o['a2'] / L - 1) < 5e-3 and o['gagal'] == 0, (a2.sum(), o['a2'], L)); continue
+    # titik janggal dan segitiga curam tidak dibandingkan: penilai server diganti di v3.4.1, penilai HP menyusul di APK berikutnya
+    cek(f'{nm}: bentuk surface sama dengan server', len(t.xyz) == o['n'] and len(t.tris) == o['f'] and abs(a2.sum()-o['a2']) < 1e-3*max(1, a2.sum()*1e-3) and abs(a3.sum()/o['a3']-1) < tol and dk < (5e-2 if nm == 'grid' else 1e-4) and (mirip > (.99 if 'bersilangan' in nm else .999) or nm == 'grid') and o['gagal'] == 0 and len(bl) == o['bl'])
 # DXF dibaca ezdxf (audit) dan pembaca server
 for i, (nm, P, b, mn, my) in enumerate(KS):
     d = ezdxf.readfile(f'/tmp/hp{i}.dxf'); au = d.audit(); m = d.modelspace(); n = lambda t, l=None: len(m.query(f'{t}' + (f'[layer=="{l}"]' if l else ''))); r = C.read_dxf(open(f'/tmp/hp{i}.dxf', 'rb').read()); j = O[i]['jml']

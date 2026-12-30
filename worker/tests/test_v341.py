@@ -42,6 +42,11 @@ with V.db() as conn, conn.cursor() as c:
     r = V.enqueue(c, "surface_compare", [], {"base_surface_id": U[0], "compare_surface_id": U[1], "cell": .5, "boundary": "project"})["result"]; g, t = r["galian_di_atas_ambang_m3"], r["timbunan_di_atas_ambang_m3"]
     check("Volume di atas ambang dalam 1,5% dari volume sebenarnya", abs(g / L.V_GAL - 1) < .015 and abs(t / L.V_TIM - 1) < .015, (round(g, 1), L.V_GAL, round(t, 1), L.V_TIM))
 # mesin saja
+r2 = np.random.default_rng(7)
+for n, w, h, batas in ((3200, 400, 200, 8), (2000, 500, 400, 12), (1000, 500, 400, 10), (20000, 1500, 1300, 20)):      # lahan bergelombang tanpa breakline, titik rapat sampai jarang
+    x, y = r2.uniform(0, w, n), r2.uniform(0, h, n); zz = 20 + 2.5 * np.sin(x / 37) + 1.8 * np.cos(y / 29) + r2.normal(0, .02, n); d = np.flatnonzero((abs(x - w / 2) < w / 2 - 30) & (abs(y - h / 2) < h / 2 - 30))[:: max(1, n // 12)][:10]; zz[d] += 3
+    a, _ = T.anomalies(T.TIN.build(np.column_stack([x + 5e5, y + 9.3e6, zz])), None, 4, .3); f = {int(np.argmin(np.hypot(x + 5e5 - i["x"], y + 9.3e6 - i["y"]))) for i in a if i["kind"] == "spike_vertex"}; b = set(map(int, d))
+    check(f"Lahan bergelombang {n} titik, jarak rata-rata {np.sqrt(w * h / n):.0f} m: titik salah 3 m tertangkap, salah tuduh paling banyak {batas}", b <= f and len(f - b) <= batas, (len(b & f), len(b), len(f - b)))
 q = np.array([(x, y, 10.0) for x in range(0, 50, 5) for y in range(0, 50, 5)], float); w = np.vstack([q, [[100, 0, 10], [100, 5, 10]]])
 F = T.TIN.build(q).tris; cacat = np.vstack([F, [[0, 11, 5]]])
 try: T.TIN(q, np.vstack([F] + [F[:, [0, 2, 1]]] * 1)); ok = False

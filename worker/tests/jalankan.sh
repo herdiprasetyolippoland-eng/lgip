@@ -20,7 +20,9 @@ for t in $(ls worker/tests/test_*.py | sort); do
   nama=$(basename "$t" .py); db=lgip_uji_${nama#test_}
   q postgres -c "drop database if exists $db" -c "create database $db template $TPL" > /dev/null 2>&1; mkdir -p "$SIMPAN/$db"
   (cd worker && LGIP_DB_URL="$PG/$db" LGIP_STORAGE=local LGIP_LOCAL_STORAGE="$SIMPAN/$db" LGIP_PAR="$PWD/tests/tools/n.js" timeout 900 $PY tests/$nama.py > "$SIMPAN/$nama.txt" 2>&1); kode=$?
-  if [ $kode -eq 0 ]; then echo "  LULUS $nama"; else gagal=1; echo "  GAGAL $nama (kode $kode)"; grep -E "GAGAL|Error|Traceback" "$SIMPAN/$nama.txt" | head -8 | cut -c1-400; fi
+  # berkas uji lama tidak memberi kode keluar: baca juga baris hasilnya (mis. HASIL 35/36)
+  if [ $kode -eq 0 ] && grep -E '^HASIL' "$SIMPAN/$nama.txt" | grep -oE '[0-9]+/[0-9]+' | awk -F/ '$1 != $2 { x = 1 } END { exit !x }'; then kode=99; fi
+  if [ $kode -eq 0 ]; then echo "  LULUS $nama"; else gagal=1; echo "  GAGAL $nama (kode $kode)"; grep -E "GAGAL|^XX|Error|Traceback" "$SIMPAN/$nama.txt" | head -8 | cut -c1-400; fi
   q postgres -c "drop database if exists $db" > /dev/null 2>&1
 done
 q postgres -c "drop database if exists $TPL" > /dev/null 2>&1; rm -rf "$SIMPAN"

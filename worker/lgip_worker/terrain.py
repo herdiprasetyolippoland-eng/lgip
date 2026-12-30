@@ -533,9 +533,12 @@ def contours(tin: TIN, minor: float, major: float):
 # ---------------------------------------------------------------------------
 # Anomali TIN
 # ---------------------------------------------------------------------------
+LENGKUNG = 4.0     # titik janggal harus menyimpang sekian kali simpangan yang wajar menurut jarak tetangga dan kelengkungan umum surface-nya
+
+
 def _janggal(tin: TIN):
     """Selisih tinggi tiap simpul terhadap tetangganya, tanpa menuduh lereng dan dinding.
-    Titik biasa dibandingkan dengan bidang yang paling cocok melalui tetangganya; karena sisi TIN tidak menyeberangi breakline,
+    Titik biasa dibandingkan dengan bidang yang paling cocok melalui tetangganya (yang dekat berbobot lebih besar); karena sisi TIN tidak menyeberangi breakline,
     tetangga itu berada di sisi lereng yang sama. Simpul breakline dibandingkan dengan garisnya sendiri (simpul sebelum dan sesudah).
     Hasil: fungsi hitung(z, simpul) -> (selisih, selisih terbobot), daftar tetangga, dan simpul yang dinilai."""
     n = len(tin.xyz)
@@ -564,34 +567,41 @@ def _janggal(tin: TIN):
             if la > 0 and lb > 0 and (u @ w) / (la * lb) > 0.707:
                 lurus[i] = (a, b, la / (la + lb))
     d = xy[q] - xy[p]
+    w = 1 / np.maximum((d ** 2).sum(1), 1e-4)             # tetangga dekat lebih menentukan daripada yang jauh
     M = np.zeros((n, 3, 3))
     for a, b, v in ((0, 0, np.ones(len(p))), (0, 1, d[:, 0]), (0, 2, d[:, 1]), (1, 1, d[:, 0] ** 2), (1, 2, d[:, 0] * d[:, 1]), (2, 2, d[:, 1] ** 2)):
-        M[:, a, b] = M[:, b, a] = np.bincount(p, v, n)
+        M[:, a, b] = M[:, b, a] = np.bincount(p, v * w, n)
     derajat = np.diff(awal)
-    nilai = ~tepi & ~lg & (derajat >= 4) & (np.abs(np.linalg.det(M)) > 1e-6)
+    skala = np.sqrt(np.maximum(M[:, [0, 1, 2], [0, 1, 2]], 1e-12))
+    nilai = ~tepi & ~lg & (derajat >= 4) & (np.linalg.cond(np.where(np.isfinite(M), M, 0) / skala[:, :, None] / skala[:, None, :]) < 1e6)
     inv = np.zeros_like(M)
     inv[nilai] = np.linalg.inv(M[nilai])
-    ragam = np.sqrt(1 + np.clip(inv[:, 0, 0], 0, None))   # makin timpang letak tetangga, makin longgar penilaiannya
+    koef = w * (inv[p, 0, 0] + inv[p, 0, 1] * d[:, 0] + inv[p, 0, 2] * d[:, 1])
+    ragam = np.sqrt(1 + np.bincount(p, koef ** 2, n))     # makin timpang letak tetangga, makin longgar penilaiannya
+    lengkung = np.bincount(p, np.abs(koef) / w, n)        # besar simpangan yang wajar bila tanahnya melengkung: koefisien kali jarak kuadrat
+    for i, (a, b, _w) in lurus.items():
+        ragam[i] = 1.0
+        lengkung[i] = np.hypot(*(xy[i] - xy[a])) * np.hypot(*(xy[i] - xy[b]))
 
     def semua(z):
-        k = np.stack([np.bincount(p, z[q] * v, n) for v in (np.ones(len(p)), d[:, 0], d[:, 1])], 1)
+        k = np.stack([np.bincount(p, z[q] * w * v, n) for v in (np.ones(len(p)), d[:, 0], d[:, 1])], 1)
         dev = np.where(nilai, z - np.einsum("ij,ij->i", inv[:, 0, :], k), 0.0)
-        for i, (a, b, w) in lurus.items():
-            dev[i] = z[i] - (z[a] * (1 - w) + z[b] * w)
+        for i, (a, b, u) in lurus.items():
+            dev[i] = z[i] - (z[a] * (1 - u) + z[b] * u)
         return dev
 
     def satu(z, i):
         if i in lurus:
-            a, b, w = lurus[i]
-            return z[i] - (z[a] * (1 - w) + z[b] * w)
+            a, b, u = lurus[i]
+            return z[i] - (z[a] * (1 - u) + z[b] * u)
         if not nilai[i]:
             return 0.0
         s_ = slice(awal[i], awal[i + 1])
-        zq = z[q[s_]]
+        zq = z[q[s_]] * w[s_]
         return z[i] - inv[i, 0] @ np.array([zq.sum(), (zq * d[s_, 0]).sum(), (zq * d[s_, 1]).sum()])
 
     terkait = lambda i: set(q[awal[i]:awal[i + 1]].tolist()) | sblh.get(i, set())
-    return semua, satu, terkait, ragam, nilai | np.isin(np.arange(n), list(lurus)), lg
+    return semua, satu, terkait, ragam, lengkung, nilai | np.isin(np.arange(n), list(lurus)), lg
 
 
 def anomalies(tin: TIN, names: list[str] | None, k: float = 4.0, min_abs: float = 0.3, steep_pct: float = 100.0):
@@ -599,11 +609,15 @@ def anomalies(tin: TIN, names: list[str] | None, k: float = 4.0, min_abs: float 
     tanpa titik itu, sehingga satu titik salah tidak menyeret tetangganya."""
     out = []
     z = tin.xyz[:, 2].copy()
-    semua, satu, terkait, ragam, dinilai, lg = _janggal(tin)
+    semua, satu, terkait, ragam, lengkung, dinilai, lg = _janggal(tin)
     dev = semua(z)
-    bobot = np.where(dinilai, np.abs(dev) / ragam, 0.0)
     mad = (1.4826 * np.median(np.abs(dev[dinilai] - np.median(dev[dinilai]))) if dinilai.any() else 0.0) or 0.01
     thr = max(k * mad, min_abs)
+    # kelengkungan tanah yang umum di surface ini; simpangan sampai LENGKUNG kali itu dianggap bentuk tanah
+    for g in (dinilai & ~lg, dinilai & lg):
+        if g.any():
+            ragam = np.where(g, np.maximum(ragam, LENGKUNG * np.median(np.abs(dev[g]) / np.maximum(lengkung[g], 1e-9)) * lengkung / thr), ragam)
+    bobot = np.where(dinilai, np.abs(dev) / ragam, 0.0)
     for _ in range(5000):
         i = int(bobot.argmax())
         if bobot[i] <= thr:
