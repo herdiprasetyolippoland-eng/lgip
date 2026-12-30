@@ -117,6 +117,7 @@ DXF_JENIS_GARIS = {"C": "Continuous", "D": "DASHED", "DD": "DASHDOT", "CT": "CEN
 L_TITIK, L_TITIK_AB, L_LABEL = "V-SM02-PNT-TOPO-PT-EXST", "V-SM05-LEVEL-AB-PT-AB", "V-SM02-PNT-LBL-EXST"
 L_MAYOR, L_MINOR, L_KONTUR_LABEL = "V-SM02-CNTR-MAJ-LN-EXST", "V-SM02-CNTR-MIN-LN-EXST", "V-SM02-CNTR-LBL-EXST"
 L_BATAS, L_TIN, L_BREAKLINE = "V-SM02-SURF-BOUND-PG-EXST", "V-SM02-SURF-TIN-LN-EXST", "V-SM02-BRK-GEN-LN-EXST"
+L_DTA, L_ALUR, L_CEKUNGAN = "V-SM02-HYD-WSHD-PG-EXST", "V-SM02-HYD-STRM-LN-EXST", "V-SM02-HYD-POND-PG-EXST"      # hidrologi dari surface (v3.7.0)
 # Layer objek surface menurut statusnya: tanah asli (EXST), as-built (AB), rencana (DESN). Urutan: kontur mayor, kontur minor, angka kontur, batas, TIN, breakline.
 DXF_SURFACE = {"EXST": (L_MAYOR, L_MINOR, L_KONTUR_LABEL, L_BATAS, L_TIN, L_BREAKLINE),
                "AB": ("V-SM05-CNTR-MAJ-LN-AB", "V-SM05-CNTR-MIN-LN-AB", "V-SM05-CNTR-LBL-AB", "V-SM05-SURF-BOUND-PG-AB", "V-SM05-SURF-TIN-LN-AB", "V-SM05-BRK-GEN-LN-AB"),
@@ -134,12 +135,12 @@ def status_surface(kind=None, points=None) -> str:
 
 
 def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines=None, lines=None, layers=None, layers_ab=None, garis=None,
-              status: str = "EXST", text_height: float = 0.5) -> bytes:
+              status: str = "EXST", text_height: float = 0.5, hidro=None) -> bytes:
     """DXF R2013 berlapis. points = [(no, e, n, z, kode[, deskripsi])], lines = [(kode, [(e, n, z)...])] garis dan poligon menurut kode,
     layers = {kode dasar: layer induk}, layers_ab = {kode dasar: layer as-built} untuk kode berawalan ab-, garis = kode yang berupa garis atau poligon.
     Titik berkode titik masuk layer kodenya; simpul garis dan poligon serta titik tanpa kode baku masuk layer titik topografi
     (as-built: V-SM05-LEVEL-AB-PT-AB); garisnya di layer kodenya. status = EXST, AB atau DESN menentukan layer kontur, angka kontur,
-    batas surface, TIN dan breakline (lihat DXF_SURFACE)."""
+    batas surface, TIN dan breakline (lihat DXF_SURFACE). hidro = hasil hidrologi.hitung: daerah tangkapan air, alur, dan cekungan."""
     doc = ezdxf.new("R2013", setup=True)
     msp = doc.modelspace()
 
@@ -192,6 +193,23 @@ def write_dxf(*, points=None, contours=None, boundary=None, tin=None, breaklines
             msp.add_3dface([pa, pb, pc, pc], dxfattribs={"layer": l_tin})
     for line in breaklines or []:
         msp.add_polyline3d([tuple(map(float, p)) for p in line], dxfattribs={"layer": l_brk})
+    if hidro:
+        poligon = lambda g: [r for p in getattr(g, "geoms", [g]) for r in (p.exterior, *p.interiors)]
+        tulis = lambda t, x, y, la, k=1.0: msp.add_text(t, height=text_height * k, dxfattribs={"layer": la}).set_placement((x, y), align=ezdxf.enums.TextEntityAlignment.MIDDLE_CENTER)
+        for d in hidro["dta"]:
+            la = pakai(L_DTA)
+            for r in poligon(d["geom"]):
+                msp.add_lwpolyline(list(r.coords)[:-1], close=True, dxfattribs={"layer": la})
+            t = d["geom"].representative_point()
+            tulis(f"DTA {d['nomor']}  {d['luas_m2'] / 1e4:.3f} HA", t.x, t.y, la, 2.0)
+        for a in hidro["alur"]:
+            msp.add_lwpolyline(list(a["geom"].coords), dxfattribs={"layer": pakai(L_ALUR)})
+        for g in hidro["genangan"]:
+            for r in poligon(g):
+                msp.add_lwpolyline(list(r.coords)[:-1], close=True, dxfattribs={"layer": pakai(L_CEKUNGAN)})
+        for d in hidro["dta"]:
+            if d["akhir"] == "cekungan":
+                tulis(f"LIMPAS {d['elevasi_limpas_m']:.2f}  {d['volume_m3']:.0f} M3", *d["titik"], pakai(L_CEKUNGAN), 1.5)
     buf = io.StringIO()
     doc.write(buf)
     return buf.getvalue().encode("utf-8")

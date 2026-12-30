@@ -17,7 +17,7 @@ from shapely import wkt as swkt
 from shapely.geometry import LineString, MultiPolygon, Polygon, mapping, shape
 from shapely.ops import transform as shp_transform
 
-from . import civil3d, terrain as T, validasi as V
+from . import civil3d, hidrologi, terrain as T, validasi as V
 from .core import Job, JobError
 
 # ===========================================================================
@@ -139,7 +139,7 @@ def load_breaklines(job: Job) -> list[np.ndarray]:
     for fid in p.get("breakline_file_ids") or []:
         f, data = job.read_file(fid)
         if f["format"] == "DXF":
-            out += [ln["xyz"] for ln in civil3d.read_dxf(data)["lines"]]
+            out += [ln["xyz"] for ln in civil3d.read_dxf(data)["lines"] if ln["layer"] not in (civil3d.L_DTA, civil3d.L_ALUR, civil3d.L_CEKUNGAN)]      # garis hidrologi bukan breakline
         elif f["format"] == "LANDXML":
             for s in civil3d.read_landxml(data)["surfaces"]:
                 out += s["breaklines"]
@@ -534,7 +534,13 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
                                                               data=T.geotiff(np.where(np.isfinite(Z), np.nan_to_num(hs) * 254 + 1, 0).astype("uint8"), tfm, job.epsg, "uint8"),
                                                               product="hillshade_raster", sources=sources, subdir=sub,
                                                               extra_meta={"surface_id": sid})}
-    dxf = civil3d.write_dxf(**(objects or {"points": points_for_export}), status=civil3d.status_surface(kind, (objects or {}).get("points") or points_for_export), text_height=dxf_text_height(tin), contours=[(z, m, ln) for z, m, ln in cons], boundary=outer,
+    hid = None
+    try:                                                     # tambahan; surface tetap jadi walau bagian ini gagal
+        hid = hidrologi.hitung(tin)
+        st["hidrologi"] = hid["ringkas"] | {"param": hid["param"]}
+    except Exception as x:                                   # noqa: BLE001
+        job.log(f"Hidrologi dilewati: {type(x).__name__} {x}")
+    dxf = civil3d.write_dxf(hidro=hid, **(objects or {"points": points_for_export}), status=civil3d.status_surface(kind, (objects or {}).get("points") or points_for_export), text_height=dxf_text_height(tin), contours=[(z, m, ln) for z, m, ln in cons], boundary=outer,
                             tin=(tin.xyz, tin.tris) if len(tin.tris) <= int(p.get("dxf_max_faces", 60000)) else None, breaklines=breaklines)
     products["dxf"] = {"file_id": job.register_file(name=f"{_safe(name)}_kontur_tin.dxf", fmt="DXF", data=dxf, product="contours_dxf",
                                                     sources=sources, subdir=sub, extra_meta={"surface_id": sid})}
