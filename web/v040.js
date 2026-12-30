@@ -451,14 +451,14 @@ window.preportForm = async (hoId) => {
 // =====================================================================
 PAGES.dpdaily = async m => {
   const rows = await run(sb.from('dp_daily_reports').select('*').order('report_date', {ascending:false}).order('created_at', {ascending:false}).limit(200));
-  m.innerHTML = `<h1>Laporan Harian Data Processing</h1><div class="sub">Bagian KPI setiap kegiatan: pekerjaan pengolahan per hari dikaitkan ke job & serah terima. Ditinjau Section Head.</div>
+  m.innerHTML = `<h1>Laporan Harian Data Processing</h1><div class="sub">Catatan kegiatan per hari, ditinjau Section Head. Jam kerja 08.30 sampai 17.30, istirahat 12.00 sampai 13.00 (8 jam). Hasil sebuah job dihitung saat job itu selesai, bukan dari laporan harian.</div>
    <div class="toolbar">${isDP() ? '<button onclick="dpDailyForm()">+ Laporan harian</button>' : ''}</div>
    <div class="card" style="overflow-x:auto">${table(rows, [
      {l:'Tanggal', f:r => fmtD(r.report_date)}, {l:'Oleh', f:r => esc(userName(r.user_id))},
      {l:'Kegiatan', f:r => esc(r.activities) + (r.products ? `<div class="muted" style="font-size:12px">Produk: ${esc(r.products)}</div>` : '') + (r.obstacles ? `<div style="color:var(--warn);font-size:12px">Kendala: ${esc(r.obstacles)}</div>` : '')
         + (r.review_note ? `<div class="muted" style="font-size:12px">Catatan Section Head: ${esc(r.review_note)}</div>` : '')},
-     {l:'Job', cls:'right', f:r => r.assignment_ids.length}, {l:'Berkas', cls:'right', k:'files_processed'}, {l:'Titik', cls:'right', f:r => num(r.points_processed)},
-     {l:'Jam', cls:'right', f:r => num(r.work_hours, 1)}, {l:'Status', f:r => st(r.status)},
+     {l:'Job', cls:'right', f:r => r.assignment_ids.length},
+     {l:'Jam', cls:'right', f:r => num(r.work_hours, 1) + (r.work_hours != null && +r.work_hours !== 8 ? '<div style="color:var(--warn);font-size:11.5px">bukan 8 jam</div>' : '')}, {l:'Status', f:r => st(r.status)},
      {l:'', f:r => r.status === 'submitted' && isSH() ? `<button class="sm ok" onclick="decideUI('dp_daily_report','${r.id}','approved')">Setujui</button> <button class="sm bad" onclick="decideUI('dp_daily_report','${r.id}','returned')">Kembalikan</button>` : ''}
    ], 'Belum ada laporan harian')}</div>`;
 };
@@ -472,11 +472,11 @@ window.dpDailyForm = async (preJob) => {
     {n:'activities', l:'Kegiatan hari ini', type:'textarea', req:1, hint:'mis. Olah CSV GNSS batas Blok C, koreksi kode, QA/QC, LandXML surface'},
     {n:'assignment_ids', l:'Job yang dikerjakan (job studio Anda di atas)', type:'multi', v:preJob ? [preJob] : [], opts:as.map(a => [a.id, `${a.category === 'studio' ? 'Studio' : 'Lapangan'} · ${projCode(a.project_id)} — ${a.title}`])},
     {n:'handover_ids', l:'Serah terima yang diproses', type:'multi', opts:hos.map(h => [h.id, `${h.project_code} · ${h.assignment_title} · ${h.from_name} (${STAT[h.status][0]})`])},
-    {type:'row', items:[{n:'files_processed', l:'Berkas diolah', type:'number', v:0}, {n:'points_processed', l:'Titik diolah', type:'number', v:0}, {n:'work_hours', l:'Jam kerja', type:'number', step:'0.5', v:8}]},
+    {n:'work_hours', l:'Jam kerja', type:'number', step:'0.5', v:8, hint:'Jam kerja 08.30 sampai 17.30, istirahat 12.00 sampai 13.00, jadi 8 jam. Ubah hanya bila lembur atau tidak penuh, dan jelaskan di Kendala.'},
     {n:'products', l:'Produk yang dihasilkan', hint:'DTM, kontur, LandXML, peta A3, BA …'}, {n:'obstacles', l:'Kendala', type:'textarea', rows:2}
   ], async d => {
     await run(sb.from('dp_daily_reports').insert({client_id:uid(), user_id:S.me.id, report_date:d.report_date, activities:d.activities, assignment_ids:d.assignment_ids || [],
-      handover_ids:d.handover_ids || [], files_processed:+d.files_processed || 0, points_processed:+d.points_processed || 0, work_hours:d.work_hours ? +d.work_hours : null,
+      handover_ids:d.handover_ids || [], files_processed:0, points_processed:0, work_hours:d.work_hours ? +d.work_hours : null,
       products:d.products, obstacles:d.obstacles}));
     toast('Laporan harian terkirim ke Section Head'); go('dpdaily');
   }, 'Kirim');
