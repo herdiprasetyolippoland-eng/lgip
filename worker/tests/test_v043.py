@@ -60,7 +60,7 @@ check("Pemindaian ulang alert tidak menambah audit", q("select count(*) n from a
 q("update alerts set status='acknowledged' where id=%s", (al[0]["id"],)); check("Perubahan alert yang nyata tetap diaudit", q("select count(*) n from audit_log")[0]["n"] == b + 1)
 pr = q("select id from projects where code='LKC-LINTAS'")[0]["id"]
 q("insert into processing_jobs(project_id,kind,status,started_at,attempts) values (%s,'terrain','running',now()-interval '2 hours',1),(%s,'ingest','running',now()-interval '2 hours',3),(%s,'transform','running',now()-interval '10 minutes',1)", (pr,)*3)
-q("select generate_alerts()"); s = {r["kind"]: r["status"] for r in q("select kind,status from processing_jobs where attempts in (1,3) and project_id=%s and requested_at=now()", (pr,))}
+q("select generate_alerts()"); q("select olah_lewat_waktu()"); s = {r["kind"]: r["status"] for r in q("select kind,status from processing_jobs where attempts in (1,3) and project_id=%s and requested_at=now()", (pr,))}
 check("Pekerjaan worker yang terputus diantrekan ulang / digagalkan", s == {"terrain": "queued", "ingest": "failed", "transform": "running"}, s)
 g = q("select id from projects where code='GMTD-LINTAS'")[0]["id"]
 for x, y in ((pr, 1), (g, 2)):

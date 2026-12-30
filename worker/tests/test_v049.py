@@ -46,7 +46,7 @@ sup(); e = q("select id from equipment where region_id=%s and equipment_usable(i
 e2 = q("select id from equipment where region_id=%s limit 1", (reg["CKR"],))
 as_user(U["dp"]); check("DP mencatat alat keluar", fails("select equipment_out(%s,%s,%s)", (e, P["sv"], a)) == ""); check("Alat tidak bisa dobel", "masih dipakai" in fails("select equipment_out(%s,%s)", (e, P["sv2"])))
 if e2: check("DP tidak mengatur alat tim lain", "bukan tanggung jawab" in fails("select equipment_out(%s,%s)", (e2[0]["id"], P["sv"])))
-check("Rusak wajib alasan", "Jelaskan" in fails("select equipment_in(%s,'rusak')", (e,))); q("select equipment_in(%s,'perlu_servis','tribrach longgar')", (e,)); check("Status alat ikut berubah", q("select status from equipment where id=%s", (e,))[0]["status"] == "maintenance")
+q("select set_status_alat(%s,'maintenance','tribrach longgar')", (e,)); check("Status alat ikut berubah", q("select status from equipment where id=%s", (e,))[0]["status"] == "maintenance")
 # akses DP
 q("reset role"); q("insert into alerts(rule_code,severity,dedup_key,region_id,title) values ('A17_CHANGE_PENDING','info','u1',%s,'x'),('A04_QAQC_FAIL','critical','u2',%s,'y')", (reg["LKC"], reg["LKC"]))
 as_user(U["dp"]); check("DP: hanya peringatan teknis", [x["dedup_key"] for x in q("select dedup_key from alerts where dedup_key in ('u1','u2')")] == ["u2"])

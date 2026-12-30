@@ -405,7 +405,7 @@ PAGES.projects = async m => {
      {l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Progres',f:r=>meter(r.progress_pct)},{l:'Waktu berjalan',f:r=>r.elapsed_pct==null?'—':meter(r.elapsed_pct,'warn')},
      {l:'Peringatan',cls:'right',f:r=>r.open_alerts?tag(r.open_alerts, r.open_critical_alerts?'crit':'warn'):'0'}])}</div>`;
 };
-window.projectForm = async (id) => {
+window.projectForm = async (id) => { const CR = await crs310();
   let p = {crs_horizontal:'SRGI2013 / UTM 48S', crs_vertical:'INAGeoid2020 v1', utm_epsg:32748, status:'draft', spec:{}};
   if(id) p = await run(sb.from('projects').select('*').eq('id',id).single());
   form(id?'Ubah proyek':'Proyek survey baru', [
@@ -414,7 +414,7 @@ window.projectForm = async (id) => {
     {type:'row',items:[{n:'survey_type',l:'Jenis survey',type:'select',v:p.survey_type,opts:['Topografi','Batas lahan / handover','Stake out','As-built','Foto udara drone','Detail situasi','Leveling','Lainnya']},
                        {n:'landbank_code',l:'Kode landbank',v:p.landbank_code}]},
     {n:'objective',l:'Tujuan',type:'textarea',v:p.objective,rows:2},{n:'scope',l:'Lingkup pekerjaan',type:'textarea',v:p.scope,rows:2},
-    {type:'row',items:[{n:'crs_horizontal',l:'CRS horizontal',v:p.crs_horizontal,req:1},{n:'crs_vertical',l:'Datum tinggi',v:p.crs_vertical,req:1}]},
+    {type:'row',items:[{n:'crs_horizontal',l:'CRS horizontal',type:'select',opts:CR.h(p.crs_horizontal),v:p.crs_horizontal,req:1},{n:'crs_vertical',l:'Datum tinggi',type:'select',opts:CR.v(p.crs_vertical),v:p.crs_vertical,req:1}]},
     {type:'row',items:[{n:'utm_epsg',l:'EPSG zona UTM (tampilan peta)',type:'select',v:p.utm_epsg,req:1,
        opts:CRS14.ZONA.map(u=>[u,`${CRS14.nama(u)} (EPSG ${CRS14.srgi(u)||u})`])},
        {n:'status',l:'Status',type:'select',v:p.status,req:1,opts:Object.keys({draft:1,active:1,on_hold:1,completed:1,cancelled:1}).map(s=>[s,STAT[s][0]])}]},
@@ -600,11 +600,12 @@ window.uploadForm = async () => {
   const eq = await run(sb.from('v_equipment_register').select('id,id_instrumen,merk,tipe,status_kalibrasi,boleh_dipakai').order('id_instrumen'));
   window._eqOpts = eq.map(e => [e.id, `${e.id_instrumen} — ${[e.merk,e.tipe].filter(Boolean).join(' ')} · ${e.status_kalibrasi}${e.boleh_dipakai?'':' (TIDAK LAIK)'}`]);
   const p = S.projects.find(x=>x.id===S._repoProject) || S.projects[0];
+  const CR = await crs310();
   form('Unggah data survey (RAW)',[
     {n:'file',l:'Berkas',type:'file',req:1},
     {type:'row',items:[{n:'column_order',l:'Urutan kolom (CSV/TXT titik)',type:'select',v:'PNEZD',opts:[['PNEZD','P,N,E,Z,D'],['PENZD','P,E,N,Z,D'],['','Bukan berkas titik']]},
                        {n:'instrument',l:'Instrumen',type:'select',opts:['Stonex S850 (GNSS)','Sokkia CX-105 (Total Station)','Waterpass','DJI Mavic Air 2 (Drone)','LiDAR vendor','Lainnya']}]},
-    {type:'row',items:[{n:'crs_horizontal',l:'CRS horizontal',v:'SRGI2013 / UTM 48S',req:1},{n:'crs_vertical',l:'Datum tinggi',v:'INAGeoid2020 v1',req:1}]},
+    {type:'row',items:[{n:'crs_horizontal',l:'CRS horizontal',type:'select',opts:CR.h(p?.crs_horizontal),v:p?.crs_horizontal||'SRGI2013 / UTM 48S',req:1},{n:'crs_vertical',l:'Datum tinggi',type:'select',opts:CR.v(p?.crs_vertical),v:p?.crs_vertical||'INAGeoid2020 v1',req:1}]},
     {type:'row',items:[{n:'equipment_id',l:'Instrumen (dari register)',type:'select',opts:(window._eqOpts||[]),hint:'Status kalibrasi diperiksa QA/QC (Q12) pada tanggal ukur'},
                        {n:'survey_date',l:'Tanggal ukur',type:'date',v:new Date().toISOString().slice(0,10)}]},
     {n:'assignment_id',l:'Penugasan terkait (opsional)',type:'select',opts:[]},
@@ -1010,6 +1011,7 @@ window.addEventListener('DOMContentLoaded', () => { S.mulai = true; Promise.reso
 <script src="vt_gambar.js"></script>
 <script src="v370.js"></script>
 <script src="v390.js"></script>
+<script src="v3100.js"></script>
 <script src="penjelasan.js"></script>
 </body>
 </html>

@@ -174,7 +174,7 @@ def periksa_titik(lap: Laporan, job, f: dict, pts: list, src_epsg: int, tabel: b
     # ---- jarak pusat data ke blok ----
     try:
         with job.conn.transaction():  # savepoint: galat di sini tidak membatalkan pembacaan
-            acuan = job.q("""select st_y(st_centroid(boundary)) lat, st_x(st_centroid(boundary)) lon, 'batas proyek' nama from projects where id = %s and boundary is not null
+            acuan = job.q("""select st_y(st_centroid(geom)) lat, st_x(st_centroid(geom)) lon, sumber nama from batas_kerja(%s)
                              union all select lat, lon, name from ref_location where project_id = %s and kind <> 'umum' and lat is not null and lon is not null""",
                           (job.project["id"], job.project["id"]))
         if not acuan:
