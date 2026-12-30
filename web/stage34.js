@@ -97,7 +97,7 @@ window.jobForm = async (kind, pre = {}) => {
       {type:'row', items:[{n:'name', l:'Nama surface', v:`EG ${P.code}`, req:1}, {n:'kind', l:'Jenis', type:'select', req:1, v:'EG', opts:[['EG','EG — existing ground'],['DSM','DSM — permukaan atas'],['LIDAR','LiDAR']]}]},
       {type:'row', items:[{n:'cell', l:'Ukuran sel DTM (m, kosong = otomatis)', type:'number', step:'0.05'}, {n:'max_edge', l:'Sisi segitiga maks (m, pangkas tepi)', type:'number', step:'1'}]},
       {type:'row', items:[{n:'contour_minor', l:'Interval kontur minor (m)', type:'number', step:'0.05', v:0.5}, {n:'contour_major', l:'Interval kontur mayor (m)', type:'number', step:'0.05', v:2.5}]},
-      {type:'row', items:[{n:'boundary', l:'Batas surface', type:'select', v:'project', opts:[['project','Batas proyek'],['none','Tepi titik (TIN)']]}, {n:'boundary_buffer', l:'Buffer batas (m)', type:'number', v:0}]},
+      {type:'row', items:[{n:'boundary', l:'Batas surface', type:'select', v:'project', opts:[['project','Batas proyek'],['none','Tepi titik (TIN)']]}, {n:'boundary_buffer', l:'Ikutkan data di luar batas sampai (m)', type:'number', v:0}]},
       {n:'breakline_layer_id', l:'Layer breakline (opsional)', type:'select', opts: bl.map(l => [l.id, `${l.name} (${l.feature_count})`])},
       {n:'breakline_file_ids', l:'Berkas breakline DXF / LandXML (opsional)', type:'multi', opts: await projectFiles(pid, f => ['DXF','LANDXML'].includes(f.format))},
       {n:'exclude_codes', l:'Kode titik yang TIDAK masuk surface', v:'PHN,TL,BGN', hint:'pisahkan koma — mis. pohon, tiang, atap bangunan'},

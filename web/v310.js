@@ -34,7 +34,7 @@ if (typeof roomDraw === 'function') { const f = roomDraw; roomDraw = async funct
   } catch (e) { console.warn(e); } }; }
 
 // ---------- Data induk ----------
-if (typeof DI11 === 'object') DI11.batasvalidasi = ['Pengolahan data', 'Batas validasi baca berkas', 'ref_batas_validasi', 'kode', {u:'urut', ket:'Angka batas yang menentukan temuan berat saat berkas dibaca. Temuan berat menahan berkas hanya bila mode validasi "tahan"; dalam mode "catat saja" temuan hanya dicatat.', simpan:r => { delete r.kode; }},
+if (typeof DI11 === 'object') DI11.batasvalidasi = ['Pengolahan data', 'Batas validasi, jarak, dan perimeter', 'ref_batas_validasi', 'kode', {u:'urut', ket:'Angka batas yang menentukan temuan berat saat berkas dibaca. Temuan berat menahan berkas hanya bila mode validasi "tahan"; dalam mode "catat saja" temuan hanya dicatat. Angka jarak posisi dan perimeter hanya memberi peringatan.', simpan:r => { delete r.kode; }},
   [['nama', 'Batas', 'text'], ['nilai', 'Nilai', 'des'], ['satuan', 'Satuan', 'text'], ['uraian', 'Arti', 'text']]];
 
 document.head.insertAdjacentHTML('beforeend', `<style>

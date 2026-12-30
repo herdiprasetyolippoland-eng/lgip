@@ -79,7 +79,7 @@ c.execute("""insert into projects (id, code, name, region_id, status, utm_epsg, 
              st_multi(st_transform(st_makeenvelope(%s,%s,%s,%s,32748),4326)), current_date-5, current_date+20)""", (PID, E0, N0, E0 + 400, N0 + 400))
 
 print("== Struktur dan hak ==")
-check("Tiga angka batas, mode awal catat, kolom validasi boleh kosong", one("select count(*) from ref_batas_validasi") == 3 and one("select value #>> '{}' from app_setting where key='validasi_mode'") == "catat"
+check("Tiga angka batas, mode awal catat, kolom validasi boleh kosong", one("select count(*) from ref_batas_validasi where urut < 10") == 3 and one("select value #>> '{}' from app_setting where key='validasi_mode'") == "catat"
       and one("select is_nullable from information_schema.columns where table_name='survey_files' and column_name='validasi'") == "YES")
 check("Berkas lama tidak tersentuh: status validasi kosong", one("select count(*) from survey_files where validasi is not null") == 0)
 anon(); x = [gagal("select count(*) from ref_batas_validasi"), gagal(f"select validasi_lepas('{uuid.uuid4()}','x')"), gagal(f"select validasi_ditahan('{uuid.uuid4()}')"), gagal(f"select validasi_simpan('{uuid.uuid4()}','{{}}')")]

@@ -553,7 +553,7 @@ PAGES.kpi = async m => {
      {l:`Serah terima ≤H+1 ≥${T.lap_serah_terima}%`, cls:'right', f:r => pctCell(r.lap_serah_terima_pct, T.lap_serah_terima)},
      {l:`Job tepat waktu ≥${T.lap_job_tepat}%`, cls:'right', f:r => pctCell(r.lap_job_tepat_pct, T.lap_job_tepat)},
      {l:`Terima WO ≤${T.lap_terima_wo_jam} jam`, cls:'right', f:r => pctCell(r.terima_wo_jam, T.lap_terima_wo_jam, true)},
-     {l:'Titik', cls:'right', f:r => num(r.titik)}, {l:'Skor', f:r => r.skor == null ? '—' : meter(r.skor, r.skor >= 85 ? 'good' : r.skor >= 70 ? 'warn' : 'crit')}], 'Belum ada data bulan ini')}</div>
+     {l:'Titik resmi', cls:'right', f:r => `${num(r.titik)}${r.titik_lapor != null && +r.titik_lapor !== +r.titik ? `<div class="muted" style="font-size:11px">dilaporkan ${num(r.titik_lapor)}</div>` : ''}`}, {l:'Skor', f:r => r.skor == null ? '—' : meter(r.skor, r.skor >= 85 ? 'good' : r.skor >= 70 ? 'warn' : 'crit')}], 'Belum ada data bulan ini')}</div>
    ${isField() ? '' : `<div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Data Processing</h2>${table(dp, [
      {l:'Nama', f:r => `<b>${esc(r.full_name)}</b><div class="muted" style="font-size:11px">${esc(regCode(r.region_id))}</div>`},
      {l:'Hari kerja', cls:'right', f:r => num(r.hari_kerja)}, {l:'Hari lapor', cls:'right', f:r => num(r.dp_hari_lapor)},
@@ -577,7 +577,7 @@ PAGES.kpi = async m => {
 };
 window.kpiCsv = async bulan => {
   const rows = await run(sb.from('v_kpi_person_month').select('*').eq('bulan', bulan));
-  const cols = ['full_name','role','region_id','hari_hadir','lap_hari_lapor','lap_kepatuhan_pct','lap_ok_pertama_pct','lap_serah_terima_pct','lap_job_tepat_pct','terima_wo_jam','titik',
+  const cols = ['full_name','role','region_id','hari_hadir','lap_hari_lapor','lap_kepatuhan_pct','lap_ok_pertama_pct','lap_serah_terima_pct','lap_job_tepat_pct','terima_wo_jam','titik','titik_lapor',
     'hari_kerja','dp_hari_lapor','dp_kepatuhan_pct','dp_respon_jam','dp_olah_hari','dp_ok_pertama_pct','dp_qaqc_lulus_pct','titik_olah','skor'];
   const q = v => v == null ? '' : `"${String(v).replace(/"/g, '""')}"`;
   const csv = '\ufeff' + [cols.join(';'), ...(isField() ? rows.filter(r => r.user_id === S.me.id) : rows)
