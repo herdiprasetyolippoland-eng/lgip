@@ -17,7 +17,7 @@ from shapely import wkt as swkt
 from shapely.geometry import LineString, MultiPolygon, Polygon, mapping, shape
 from shapely.ops import transform as shp_transform
 
-from . import civil3d, hidrologi, terrain as T, validasi as V
+from . import civil3d, hidrologi, spasial, terrain as T, validasi as V
 from .core import Job, JobError
 
 # ===========================================================================
@@ -369,14 +369,56 @@ def handle_layer_import(job: Job):
             V.periksa_layer(lap, f, len(feats), hit)
             res["layer"].append({"layer_id": lid, "nama": name, "fitur": len(feats), "validasi": V.simpan(job, fid, lap)})
             continue
+        if f["format"] in ("GEOTIFF", "PNG") or f["format"] == "ZIP" and p.get("raster"):
+            try:
+                png, bounds, ket = spasial.raster_acuan(data, f["file_name"], int(p.get("source_epsg") or job.epsg), int(p.get("maks_piksel") or 4096))
+            except ValueError as ex:
+                raise JobError(str(ex)) from ex
+            lid = str(uuid.uuid4())
+            path = f"{job.project['id']}/layer/{lid}.png"
+            job.put("processed", path, png, "PNG")
+            job.exec("""insert into spatial_layers (id, project_id, region_id, name, category, source_file_id, source_crs, feature_count, attr_fields, created_by, raster)
+                        values (%s,%s,%s,%s,%s,%s,%s,0,'{}',%s,%s)""", (lid, job.project["id"], job.project["region_id"], name, cat, fid, f"EPSG:{ket['epsg']}", job.row.get("requested_by"),
+                                                                      json.dumps({"bucket": "processed", "path": path, "bounds": bounds, **ket})))
+            lap = V.Laporan(batas)
+            V.periksa_layer(lap, f, 1, {}, 0, ket["epsg"] if ket["sumber_crs"] == "anggapan" and not p.get("source_epsg") else None)
+            res["layer"].append({"layer_id": lid, "nama": name, "fitur": 0, "raster": True, "epsg_sumber": ket["epsg"], "validasi": V.simpan(job, fid, lap)})
+            job.log(f"Gambar {name}: {ket['piksel'][0]} x {ket['piksel'][1]} piksel, EPSG:{ket['epsg']} dari {ket['sumber_crs']}")
+            continue
+        if f["format"] == "LANDXML":
+            feats = civil3d.landxml_vektor(data)
+            if not feats:
+                raise JobError(f"{f['file_name']}: LandXML tidak berisi bidang, garis, alignment, atau batas. Untuk surface, pakai Impor Civil 3D.")
+            hit = {}
+            src = civil3d.read_landxml(data)["epsg"] or int(p.get("source_epsg") or job.epsg)
+            lid = _create_layer(job, name=name, category=cat, feats=feats, src_epsg=src, source_file=fid, attr_fields=["jenis", "sta_awal", "panjang", "luas"], hitung=hit)
+            lap = V.Laporan(batas)
+            V.periksa_layer(lap, f, len(feats), hit)
+            res["layer"].append({"layer_id": lid, "nama": name, "fitur": len(feats), "epsg_sumber": src, "validasi": V.simpan(job, fid, lap)})
+            continue
         with tempfile.TemporaryDirectory() as td:
-            ext = {"SHP": ".zip", "ZIP": ".zip", "GEOJSON": ".geojson", "KML": ".kml", "GPKG": ".gpkg"}.get(f["format"])
+            ext = {"KMZ": ".kml", "SHP": ".zip", "ZIP": ".zip", "GEOJSON": ".geojson", "KML": ".kml", "GPKG": ".gpkg"}.get(f["format"])
             if not ext:
                 raise JobError(f"Format {f['format']} bukan berkas vektor")
             fp = os.path.join(td, "in" + ext)
+            if f["format"] == "KMZ":
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    k = [n for n in z.namelist() if n.lower().endswith(".kml")]
+                    if not k:
+                        raise JobError(f"{f['file_name']}: KMZ tidak berisi KML.")
+                    data = z.read("doc.kml" if "doc.kml" in k else k[0])
             with open(fp, "wb") as fh:
                 fh.write(data)
-            gdf = gpd.read_file(f"zip://{fp}" if ext == ".zip" else fp)
+            if ext == ".kml":                                  # KML menyimpan tiap folder sebagai lapisan sendiri; semuanya dibaca
+                import pandas as pd
+                import pyogrio
+                bag = [gpd.read_file(fp, layer=n).assign(folder=n) for n, _ in pyogrio.list_layers(fp)]
+                bag = [b for b in bag if len(b)]
+                if not bag:
+                    raise JobError(f"{f['file_name']}: tidak ada objek di dalam berkas.")
+                gdf = gpd.GeoDataFrame(pd.concat(bag, ignore_index=True), crs=4326)
+            else:
+                gdf = gpd.read_file(f"zip://{fp}" if ext == ".zip" else fp)
         dianggap = None
         if gdf.crs is None:
             dianggap = int(p.get("source_epsg") or 4326)
@@ -384,7 +426,7 @@ def handle_layer_import(job: Job):
         src = gdf.crs.to_epsg() or 4326
         semula = len(gdf)
         gdf = gdf[gdf.geometry.notna()]
-        name_col = p.get("name_field")
+        name_col = p.get("name_field") or ("Name" if f["format"] in ("KML", "KMZ") and "Name" in gdf.columns else None)
         cat_col = p.get("category_field")
         attrs = [c for c in gdf.columns if c != "geometry"]
         feats = [{"name": str(r[name_col]) if name_col and name_col in gdf.columns else None,
@@ -536,7 +578,10 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
                                                               extra_meta={"surface_id": sid})}
     hid = None
     try:                                                     # tambahan; surface tetap jadi walau bagian ini gagal
-        hid = hidrologi.hitung(tin)
+        gor = [[float(v) for v in q] for q in p.get("gorong") or [] if len(q) == 4]
+        hid = hidrologi.hitung(tin, gorong=gor)
+        if gor:
+            st["gorong"] = gor
         st["hidrologi"] = hid["ringkas"] | {"param": hid["param"]}
     except Exception as x:                                   # noqa: BLE001
         job.log(f"Hidrologi dilewati: {type(x).__name__} {x}")
@@ -880,5 +925,112 @@ def handle_civil3d_import(job: Job):
 
 from .qfield import handle_qfield_import, handle_qfield_package  # noqa: E402
 
-HANDLERS = {"qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+# ===========================================================================
+# FOTO UDARA: DSM -> surface dan uji titik cek
+# ===========================================================================
+def handle_uav(job: Job):
+    p = job.params
+    fid = job.row["input_file_ids"][0]
+    f, data = job.read_file(fid)
+    bnd, bnd_txt = resolve_boundary(job, p.get("boundary", "project"))
+    if bnd is not None:
+        bnd = bnd.buffer(float(p.get("boundary_buffer", 0)))
+    job.progress(10, "Membaca DSM")
+    cek = spasial.baca_cek(p.get("titik_cek") or "")
+    try:
+        xyz, tinggi, ket = spasial.dsm(data, f["file_name"], job.epsg, bnd, p.get("cell"))
+    except ValueError as ex:
+        raise JobError(str(ex)) from ex
+    if len(xyz) < 3:
+        raise JobError("DSM terlalu sedikit isinya di dalam batas proyek.")
+    job.log(f"DSM {ket['resolusi_asli_m']} m, EPSG:{ket['epsg_berkas']}; surface memakai {len(xyz)} titik berjarak {ket['sel_m']} m")
+    u = spasial.uji_cek(tinggi, cek) if cek else None
+    job.progress(20, "Triangulasi")
+    s = ket["sel_m"]
+    tin = T.TIN.build(xyz, None, bnd, 3 * s)              # celah DSM tidak dijembatani
+    if len(tin.tris) == 0:
+        raise JobError("Tidak ada segitiga tersisa. Periksa batas proyek dan DSM.")
+    name = p.get("name") or f"DSM {job.project['code']}"
+    gsd = p.get("gsd_cm")
+    ex = {"uav": {**ket, "gsd_cm": gsd, "orthofoto": p.get("orthofoto") or None, "uji": {k: v for k, v in (u or {}).items() if k != "titik"} or None}, "batas": bnd_txt}
+    sid, st, ncons, nanom = _build_products(job, tin=tin, name=name, kind="DSM", sources=[fid], names=None, points_for_export=None, breaklines=None, boundary_txt=bnd_txt,
+                                            method="DSM foto udara, titik beraturan dari raster", extra_stats=ex)
+    if u and u["jumlah"]:
+        iv = float(p.get("contour_minor", 0.5))
+        le = u["le90_m"]
+        job.exec("""insert into uji_surface (surface_id, project_id, interval_m, jumlah, di_luar, rata_m, rmse_m, le90_m, maks_m, kelas, sumber, catatan, titik, oleh)
+                    values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                 (sid, job.project["id"], iv, u["jumlah"], u["di_luar"], round(u["rata_m"], 4), round(u["rmse_m"], 4), round(le, 4), round(u["maks_m"], 4),
+                  "1" if le <= .5 * iv else "2" if le <= .75 * iv else "3" if le <= 1.25 * iv else "luar", "Titik cek foto udara (ICP)",
+                  f"Planimetrik {u['jumlah_h']} titik: RMSEr {u['rmse_r_m']:.3f} m, CE90 {u['ce90_m']:.3f} m" if u.get("jumlah_h") else None,
+                  json.dumps([{"no": q["no"], "e": q["e"], "n": q["n"], "z": q["z"], "zs": round(q["zs"], 4)} for q in u["titik"]]), job.row.get("requested_by")))
+    elif cek:
+        job.log("Peringatan: semua titik cek berada di luar DSM")
+    t = f", RMSEz {u['rmse_m']:.3f} m dari {u['jumlah']} titik cek" if u and u["jumlah"] else ", belum ada titik cek"
+    return {"surface_id": sid, "simpul": len(tin.xyz), "segitiga": len(tin.tris), "uji": (ex["uav"]["uji"]), "ringkasan": f"Surface DSM {name}: {len(tin.tris)} segitiga, luas {st['luas_2d_m2'] / 10000:.3f} ha{t}"}
+
+
+# ===========================================================================
+# SARINGAN LAHAN
+# ===========================================================================
+def _geom_layer(job: Job, layer_id, kategori=None, radius: float = 2000.0):
+    """Gabungan objek satu layer dalam UTM, hanya yang berada di sekitar proyek."""
+    r = job.q1("""select st_astext(st_union(st_transform(st_makevalid(f.geom), %s))) g, count(*) n from spatial_features f join spatial_layers l on l.id = f.layer_id
+                 where f.layer_id = %s and (l.project_id = %s or l.project_id is null) and (%s::text is null or f.category = %s)""", (job.epsg, layer_id, job.project["id"], kategori, kategori))
+    return swkt.loads(r["g"]) if r and r["g"] else None
+
+
+def handle_saring_lahan(job: Job):
+    p = job.params
+    s, tin = load_surface(job, p["surface_id"])
+    if str(s["project_id"]) != str(job.project["id"]):
+        raise JobError("Surface bukan milik proyek ini.")
+    area, txt = resolve_boundary(job, p.get("boundary", "project"))
+    nm = {str(r["id"]): r["name"] for r in job.q("select id, name from spatial_layers where project_id = %s or project_id is null", (job.project["id"],))}
+    KR, LR = [], []
+    for k in p.get("kriteria") or []:
+        k = dict(k)
+        if k.get("jenis") == "jarak":
+            if str(k.get("layer_id")) not in nm:
+                raise JobError(f"Layer untuk kriteria {k.get('nama')} tidak ditemukan di proyek ini.")
+            k["geom"] = _geom_layer(job, k["layer_id"], k.get("kategori"))
+        KR.append(k)
+    for k in p.get("larangan") or []:
+        k = dict(k)
+        if k.get("genangan"):
+            hid = hidrologi.hitung(tin, gorong=(s["stats"] or {}).get("gorong"))
+            k["geom"] = _poligon_genangan(hid)
+        elif k.get("layer_id"):
+            if str(k["layer_id"]) not in nm:
+                raise JobError(f"Layer untuk larangan {k.get('nama')} tidak ditemukan di proyek ini.")
+            k["geom"] = _geom_layer(job, k["layer_id"], k.get("kategori"))
+        LR.append(k)
+    if not KR:
+        raise JobError("Isi paling sedikit satu kriteria.")
+    job.progress(30, "Menghitung kesesuaian")
+    try:
+        r = spasial.saring(tin, KR, LR, area, p.get("cell"))
+    except (ValueError, KeyError, TypeError) as ex:
+        raise JobError(str(ex)) from ex
+    t = _tf(job.epsg, 4326)
+    from shapely.ops import transform as stf
+    wr = {i: (n, w) for i, (_, n, w) in enumerate(spasial.KELAS, 1)} | {9: ("Dikeluarkan", "#8A929C")}
+    gj = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kelas": wr[i][0], "warna": wr[i][1], "luas_m2": round(g.area, 1)}, "geometry": mapping(stf(t.transform, g))} for i, g in r["poligon"] if not g.is_empty]}
+    tif = job.register_file(name=f"{_safe(p.get('name') or 'saringan_lahan')}_nilai.tif", fmt="GEOTIFF", data=T.geotiff(r["nilai"], r["transform"], job.epsg, "float32"), product="saringan_raster", sources=[s["file_id"]], subdir="analisis")
+    hasil = {"nama": p.get("name") or "Saringan lahan", "surface": s["name"], "area": txt, "luas_m2": round(r["luas_m2"], 1), "luas_efektif_m2": round(r["efektif_m2"], 1), "persen_efektif": round(100 * r["efektif_m2"] / r["luas_m2"], 2),
+             "nilai_rata": None if r["nilai_rata"] is None else round(r["nilai_rata"], 1), "sel_m": round(r["sel_m"], 2), "kelas": [{**k, "luas_m2": round(k["luas_m2"], 1), "persen": round(k["persen"], 2)} for k in r["kelas"]],
+             "kriteria": [{**k, "rata": round(k["rata"], 2), "nilai_rata": round(k["nilai_rata"], 1)} for k in r["kriteria"]], "dikeluarkan_karena": [{**k, "luas_m2": round(k["luas_m2"], 1)} for k in r["larangan"]], "raster_file_id": tif}
+    aid = str(uuid.uuid4())
+    job.exec("insert into analysis_runs (id, project_id, kind, params, result, result_geojson, run_by, assignment_id) values (%s,%s,'saring_lahan',%s,%s,%s,%s,%s)",
+             (aid, job.project["id"], json.dumps(p), json.dumps(hasil), json.dumps(gj), job.row.get("requested_by"), job.row.get("assignment_id")))
+    return {"run_id": aid, "luas_efektif_m2": hasil["luas_efektif_m2"], "ringkasan": f"{hasil['nama']}: efektif {r['efektif_m2'] / 1e4:.3f} ha dari {r['luas_m2'] / 1e4:.3f} ha ({hasil['persen_efektif']}%)"}
+
+
+def _poligon_genangan(hid):
+    G = list(hid.get("genangan") or [])
+    from shapely.ops import unary_union
+    return unary_union([g if g.is_valid else g.buffer(0) for g in G]) if G else None
+
+
+HANDLERS = {"uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}

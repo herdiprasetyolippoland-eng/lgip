@@ -182,7 +182,7 @@ check("Fitur layer tetap tersimpan seperti sebelumnya", one("select count(*) fro
 print("== Laporan ==")
 check("Setiap laporan memuat angka batas yang dipakai dan waktu", all(k in v for k in ("batas", "pada", "status", "mode")) and v["batas"]["jarak_blok_km"] == 25, v)
 check("Ukuran laporan terbesar di bawah 4 kB", one("select max(octet_length((metadata -> 'validasi')::text)) from survey_files where project_id=%s", (PID,)) < 4096)
-check("Versi worker 2.5.1", core.VERSION == "2.5.1")
+check("Versi worker 2.6.0", core.VERSION == "2.6.0")
 
 print(f"HASIL: {sum(R)}/{len(R)} lulus")
 sys.exit(0 if all(R) else 1)

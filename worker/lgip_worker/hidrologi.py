@@ -23,11 +23,35 @@ SISI8 = [((0, 1), (-1, 1), 1), ((-1, 0), (-1, 1), -1), ((-1, 0), (-1, -1), 1), (
 MAKS_SEL = 400_000          # batas jumlah sel, supaya waktu olah tetap pendek; lahan luas memakai sel lebih besar
 
 
-def hitung(tin: T.TIN, sel: float | None = None, alur_min: float = 500.0, cek_dalam: float = 0.10, cek_luas: float = 25.0) -> dict:
+def tembus(Z, tf, sel, gorong) -> int:
+    """Gorong-gorong: sepanjang garis hulu ke hilir, sel yang lebih tinggi diturunkan ke dasar saluran (linear dari elevasi kedua ujungnya).
+    Sama dengan hidro({gorong}) di web/vt_mesin.js. Garis yang ujungnya di luar surface dilewati."""
+    ny, nx = Z.shape
+    n = 0
+    for x1, y1, x2, y2 in gorong or []:
+        L = math.hypot(x2 - x1, y2 - y1)
+        m = max(1, math.ceil(L / (sel / 4)))
+        P = []
+        for i in range(m + 1):
+            k, r = math.floor((x1 + (x2 - x1) * i / m - tf.c) / sel), math.floor((tf.f - (y1 + (y2 - y1) * i / m)) / sel)
+            P.append((r, k, i / m))
+        a, b = P[0], P[-1]
+        if not all(0 <= r < ny and 0 <= k < nx and math.isfinite(Z[r, k]) for r, k, _ in (a, b)):
+            continue
+        za, zb = float(Z[a[0], a[1]]), float(Z[b[0], b[1]])
+        for r, k, t in P:
+            if 0 <= r < ny and 0 <= k < nx and math.isfinite(Z[r, k]):
+                Z[r, k] = min(Z[r, k], za + (zb - za) * t)
+        n += 1
+    return n
+
+
+def hitung(tin: T.TIN, sel: float | None = None, alur_min: float = 500.0, cek_dalam: float = 0.10, cek_luas: float = 25.0, gorong: list | None = None) -> dict:
     luas_tin = float(tin.tri_geom()[0].sum())
     sel = max(float(sel or 0.5), math.ceil(math.sqrt(luas_tin / MAKS_SEL) * 10) / 10)
     Z, tf, sel = T.grid_from_tin(tin, sel)
     ny, nx = Z.shape
+    n_gorong = tembus(Z, tf, sel, gorong)
     ok = np.isfinite(Z)
     n = ny * nx
     zz, okl = np.where(ok, Z, 1e9).ravel().tolist(), ok.ravel().tolist()

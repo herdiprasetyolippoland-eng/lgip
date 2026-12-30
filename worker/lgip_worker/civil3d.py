@@ -16,6 +16,7 @@ from datetime import datetime
 
 import ezdxf
 import numpy as np
+from shapely.geometry import LineString, Polygon
 
 NS = "http://www.landxml.org/schema/LandXML-1.2"
 
@@ -251,3 +252,76 @@ def faces_to_tin(faces: np.ndarray, tol: float = 1e-4) -> tuple[np.ndarray, np.n
     key = np.round(flat[:, :2] / tol).astype(np.int64)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     return flat[first], inv.reshape(-1, 3)
+
+
+def landxml_vektor(data: bytes) -> list[dict]:
+    """Bidang tanah, alignment horizontal, garis PlanFeature, dan batas surface dari LandXML menjadi objek layer.
+    Busur dan spiral didekati garis: busur dengan penyimpangan paling besar 1 cm, spiral lewat titik PI-nya."""
+    root = ET.fromstring(data)
+    ns = root.tag.split("}")[0].strip("{") if root.tag.startswith("{") else ""
+    t = (lambda x: f"{{{ns}}}{x}") if ns else (lambda x: x)
+    pt = {p.get("name"): p for p in root.iter(t("CgPoint")) if p.get("name")}
+
+    def titik(e):
+        if e is None:
+            return None
+        r = e.get("pntRef")
+        v = ((pt[r].text if r in pt else e.text) or "").split()
+        return (float(v[1]), float(v[0])) if len(v) >= 2 else None
+
+    def garis(cg):
+        P = []
+
+        def tambah(q):
+            if q and (not P or math.hypot(P[-1][0] - q[0], P[-1][1] - q[1]) > 1e-6):
+                P.append(q)
+        for g in cg:
+            k = g.tag.split("}")[-1]
+            a, b = titik(g.find(t("Start"))), titik(g.find(t("End")))
+            if k == "Curve" and a and b:
+                c = titik(g.find(t("Center")))
+                tambah(a)
+                if c:
+                    r = math.hypot(a[0] - c[0], a[1] - c[1])
+                    w0, w1 = math.atan2(a[1] - c[1], a[0] - c[0]), math.atan2(b[1] - c[1], b[0] - c[0])
+                    d = (w1 - w0) % (2 * math.pi)                   # ccw; rot="cw" berarti kebalikannya
+                    if (g.get("rot") or "cw") == "cw":
+                        d -= 2 * math.pi
+                    n = max(2, math.ceil(abs(d) / (2 * math.acos(max(0.0, 1 - 0.01 / max(r, 0.02))))))
+                    for i in range(1, n):
+                        tambah((c[0] + r * math.cos(w0 + d * i / n), c[1] + r * math.sin(w0 + d * i / n)))
+                tambah(b)
+            elif k == "IrregularLine":
+                v = np.array((g.findtext(t("PntList2D")) or g.findtext(t("PntList3D")) or "").split(), float)
+                m = v.reshape(-1, 2 if g.find(t("PntList2D")) is not None else 3)
+                for q in [a, *[(x[1], x[0]) for x in m], b]:
+                    tambah(q)
+            elif k in ("Line", "Spiral"):
+                tambah(a)
+                if k == "Spiral":
+                    tambah(titik(g.find(t("PI"))))
+                tambah(b)
+        return P
+    O = []
+    for p in root.iter(t("Parcel")):
+        cg = p.find(t("CoordGeom"))
+        P = garis(cg) if cg is not None else []
+        if len(P) >= 3:
+            O.append({"name": p.get("name"), "category": "bidang", "geom": Polygon(P), "attrs": {"jenis": "bidang", "luas": float(p.get("area") or Polygon(P).area), "sta_awal": None, "panjang": None}})
+    for a in root.iter(t("Alignment")):
+        cg = a.find(t("CoordGeom"))
+        P = garis(cg) if cg is not None else []
+        if len(P) >= 2:
+            O.append({"name": a.get("name"), "category": "alignment", "geom": LineString(P), "attrs": {"jenis": "alignment", "sta_awal": float(a.get("staStart") or 0), "panjang": float(a.get("length") or LineString(P).length), "luas": None}})
+    for a in root.iter(t("PlanFeature")):
+        cg = a.find(t("CoordGeom"))
+        P = garis(cg) if cg is not None else []
+        if len(P) >= 2:
+            O.append({"name": a.get("name"), "category": "garis", "geom": LineString(P), "attrs": {"jenis": "garis", "sta_awal": None, "panjang": LineString(P).length, "luas": None}})
+    for s in root.iter(t("Surface")):
+        for b in s.iter(t("Boundary")):
+            for q in list(b.iter(t("PntList3D"))) + list(b.iter(t("PntList2D"))):
+                m = np.array((q.text or "").split(), float).reshape(-1, 3 if q.tag.endswith("3D") else 2)
+                if len(m) >= 3:
+                    O.append({"name": f"Batas {s.get('name') or 'surface'}", "category": "batas surface", "geom": Polygon([(x[1], x[0]) for x in m]), "attrs": {"jenis": "batas surface", "luas": None, "sta_awal": None, "panjang": None}})
+    return O

@@ -1395,6 +1395,36 @@ CREATE FUNCTION public.blok_lokasi() RETURNS jsonb
 
 
 --
+-- Name: blok_ringkas(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.blok_ringkas(p_loc uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare l ref_location%rowtype; begin
+  if my_role() is null or is_scoped() and not boleh_blok(p_loc) then raise exception 'Blok ini di luar wilayah kerja Anda.'; end if; select * into l from ref_location where id = p_loc; if not found then raise exception 'Blok tidak ditemukan.'; end if;
+  return jsonb_build_object('id_lokasi', l.id_lokasi, 'nama', l.name, 'klasifikasi', l.klas,
+    'batas', (select jsonb_build_object('kelas', b.kelas, 'versi', b.versi, 'luas_m2', b.luas_m2, 'keliling_m', b.keliling_m, 'metode', b.metode, 'tanggal', b.tanggal_ukur) from blok_batas b where b.location_id = l.id and b.status = 'berlaku' limit 1),
+    'job', (select jsonb_build_object('jumlah', count(*), 'selesai', count(*) filter (where status = 'approved'), 'berjalan', count(*) filter (where status not in ('approved', 'cancelled')), 'terakhir', max(work_date)) from assignments where location_id = l.id),
+    'surface', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'nama', s.name, 'jenis', s.kind, 'luas_m2', s.area_2d_m2, 'z_min', s.z_min, 'z_max', s.z_max, 'at', s.created_at, 'lereng', s.stats->'lereng_rata_pct', 'le90', (select u.le90_m from uji_surface u where u.surface_id = s.id order by u.at desc limit 1)) order by s.created_at desc), '[]') from (select * from surfaces where project_id = l.project_id order by created_at desc limit 5) s),
+    'saringan', (select jsonb_build_object('id', a.id, 'at', a.run_at, 'nama', a.result->'nama', 'luas_m2', a.result->'luas_m2', 'efektif_m2', a.result->'luas_efektif_m2', 'persen', a.result->'persen_efektif') from analysis_runs a where a.project_id = l.project_id and a.kind = 'saring_lahan' order by a.run_at desc limit 1),
+    'tumpang', (select coalesce(jsonb_agg(t order by t.luas_m2 desc), '[]') from (select o.name nama, o.id_lokasi, b2.kelas, round(st_area(st_intersection(b1.geom, b2.geom)::geography)::numeric, 1) luas_m2 from blok_batas b1 join blok_batas b2 on b2.status = 'berlaku' and b2.location_id <> b1.location_id and st_intersects(b1.geom, b2.geom) join ref_location o on o.id = b2.location_id where b1.location_id = l.id and b1.status = 'berlaku') t where t.luas_m2 > 1)); end $$;
+
+
+--
+-- Name: blok_tumpang(numeric); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.blok_tumpang(p_min numeric DEFAULT 1) RETURNS TABLE(a uuid, nama_a text, kelas_a text, b uuid, nama_b text, kelas_b text, luas_m2 numeric, persen_a numeric)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select * from (select x.location_id, la.name, x.kelas, y.location_id, lb.name, y.kelas, round(st_area(st_intersection(x.geom, y.geom)::geography)::numeric, 1) l, round((100 * st_area(st_intersection(x.geom, y.geom)::geography) / nullif(st_area(x.geom::geography), 0))::numeric, 2)
+    from blok_batas x join blok_batas y on x.location_id < y.location_id and x.status = 'berlaku' and y.status = 'berlaku' and st_intersects(x.geom, y.geom) join ref_location la on la.id = x.location_id join ref_location lb on lb.id = y.location_id
+    where (select my_role()) is not null and (not (select is_scoped()) or x.location_id in (select visible_locations()) and y.location_id in (select visible_locations()))) q where l > p_min order by l desc $$;
+
+
+--
 -- Name: boleh_ajukan_job(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2089,7 +2119,7 @@ CREATE TABLE public.processing_jobs (
     tinjau_catatan text,
     param_masalah jsonb,
     CONSTRAINT processing_jobs_golongan_galat_check CHECK ((golongan_galat = ANY (ARRAY['data'::text, 'sementara'::text, 'program'::text]))),
-    CONSTRAINT processing_jobs_kind_check CHECK ((kind = ANY (ARRAY['ingest'::text, 'transform'::text, 'terrain'::text, 'surface_compare'::text, 'civil3d_export'::text, 'civil3d_import'::text, 'layer_import'::text, 'qfield_package'::text, 'qfield_import'::text]))),
+    CONSTRAINT processing_jobs_kind_check CHECK ((kind = ANY (ARRAY['ingest'::text, 'transform'::text, 'terrain'::text, 'surface_compare'::text, 'civil3d_export'::text, 'civil3d_import'::text, 'layer_import'::text, 'qfield_package'::text, 'qfield_import'::text, 'uav'::text, 'saring_lahan'::text]))),
     CONSTRAINT processing_jobs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text, 'cancelled'::text]))),
     CONSTRAINT processing_jobs_tinjau_check CHECK ((tinjau = ANY (ARRAY['perlu'::text, 'ditutup'::text])))
 );
@@ -3939,7 +3969,7 @@ declare r record; n int; o jsonb := '[]'; t int := 0; lama int; begin
       ('assignments', 'team_member_ids', 'profiles', true), ('surfaces', 'source_file_ids', 'survey_files', true), ('processing_jobs', 'input_file_ids', 'survey_files', true), ('processing_jobs', 'output_file_ids', 'survey_files', true),
       ('processing_reports', 'handover_ids', 'data_handovers', true), ('processing_reports', 'file_ids', 'survey_files', true), ('dp_daily_reports', 'assignment_ids', 'assignments', true), ('dp_daily_reports', 'handover_ids', 'data_handovers', true), ('dp_daily_reports', 'work_order_ids', 'work_orders', true),
       ('assignment_rotations', 'old_team', 'profiles', true), ('assignment_rotations', 'new_team', 'profiles', true),
-      ('aktivitas', 'report_id', 'field_reports', false), ('data_handovers', 'report_id', 'field_reports', false), ('job_input', 'oleh', 'profiles', false), ('job_isu', 'oleh', 'profiles', false), ('job_isu', 'ditanggapi_oleh', 'profiles', false), ('job_peristiwa', 'oleh', 'profiles', false)) v(tabel, kolom, tujuan, daftar) loop
+      ('aktivitas', 'report_id', 'field_reports', false), ('data_handovers', 'report_id', 'processing_reports', false), ('job_input', 'oleh', 'profiles', false), ('job_isu', 'oleh', 'profiles', false), ('job_isu', 'ditanggapi_oleh', 'profiles', false), ('job_peristiwa', 'oleh', 'profiles', false)) v(tabel, kolom, tujuan, daftar) loop
     execute format(case when r.daftar then 'select count(*) from %I x, unnest(x.%I) i where i is not null and not exists (select 1 from %I y where y.id = i)' else 'select count(*) from %I x where x.%I is not null and not exists (select 1 from %3$I y where y.id = x.%2$I)' end, r.tabel, r.kolom, r.tujuan) into n;
     if n > 0 then t := t + n; o := o || jsonb_build_object('tabel', r.tabel, 'kolom', r.kolom, 'tujuan', r.tujuan, 'jumlah', n); end if; end loop;
   select masalah into lama from integritas_jalan order by id desc limit 1; insert into integritas_jalan (masalah, rincian) values (t, o);
@@ -6466,7 +6496,7 @@ CREATE FUNCTION public.processing_gate() RETURNS trigger
     AS $$
 declare f record; v_sow text; begin
   if auth.uid() is null or current_setting('lgip.bypass_guard', true) = 'on' then return new; end if;
-  if new.kind in ('terrain','surface_compare','civil3d_export','civil3d_import') and new.assignment_id is null then raise exception 'Buka job-nya di Ruang Olah dulu. Semua hasil harus terikat ke job.'; end if;
+  if new.kind in ('terrain','surface_compare','civil3d_export','civil3d_import','uav') and new.assignment_id is null then raise exception 'Buka job-nya di Ruang Olah dulu. Semua hasil harus terikat ke job.'; end if;
   if new.kind = 'terrain' then
     for f in select id, coalesce(std_name, file_name) n, stage, peran from survey_files where id = any(new.input_file_ids) loop
       if f.stage = 'raw' then raise exception 'Berkas % masih data mentah. Jalankan Olah & QA/QC dulu.', f.n; end if;
@@ -8085,6 +8115,20 @@ CREATE FUNCTION public.surface_datum() RETURNS trigger
     AS $$ begin
   if new.datum_tinggi is null then new.datum_tinggi := coalesce((select f.datum_tinggi from survey_files f where f.id = any(new.source_file_ids) and f.datum_tinggi is not null limit 1), (select datum_kenal(p.crs_vertical) from projects p where p.id = new.project_id)); end if;
   return new; end $$;
+
+
+--
+-- Name: surface_gorong(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.surface_gorong(p_surface uuid, p_garis jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare s surfaces%rowtype; begin
+  if not can_process() then raise exception 'Gorong-gorong disimpan oleh Data Processing atau Section Head.'; end if;
+  select * into s from surfaces where id = p_surface and project_id in (select visible_projects()) for update; if not found then raise exception 'Surface tidak ditemukan atau di luar wilayah kerja Anda.'; end if;
+  if jsonb_typeof(p_garis) is distinct from 'array' or jsonb_array_length(p_garis) > 200 or exists (select 1 from jsonb_array_elements(p_garis) g where jsonb_typeof(g) <> 'array' or jsonb_array_length(g) <> 4 or exists (select 1 from jsonb_array_elements(g) v where jsonb_typeof(v) <> 'number')) then raise exception 'Setiap gorong-gorong berisi E dan N hulu, lalu E dan N hilir.'; end if;
+  update surfaces set stats = coalesce(stats, '{}') || jsonb_build_object('gorong', p_garis) where id = p_surface; return jsonb_array_length(p_garis); end $$;
 
 
 --
@@ -14429,7 +14473,8 @@ CREATE TABLE public.spatial_layers (
     stage public.data_stage DEFAULT 'processed'::public.data_stage NOT NULL,
     created_by uuid DEFAULT auth.uid(),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT spatial_layers_category_check CHECK ((category = ANY (ARRAY['masterplan'::text, 'landbank'::text, 'batas_legal'::text, 'batas_ukur'::text, 'tata_guna'::text, 'jalan'::text, 'utilitas'::text, 'sungai_sempadan'::text, 'breakline'::text, 'rencana'::text, 'lainnya'::text])))
+    raster jsonb,
+    CONSTRAINT spatial_layers_category_check CHECK ((category = ANY (ARRAY['masterplan'::text, 'landbank'::text, 'batas_legal'::text, 'batas_ukur'::text, 'tata_guna'::text, 'jalan'::text, 'utilitas'::text, 'sungai_sempadan'::text, 'breakline'::text, 'rencana'::text, 'lainnya'::text, 'orthofoto'::text, 'citra'::text])))
 );
 
 
@@ -14487,6 +14532,13 @@ COMMENT ON COLUMN public.spatial_layers.created_by IS 'Akun yang membuat baris; 
 --
 
 COMMENT ON COLUMN public.spatial_layers.created_at IS 'Waktu baris dibuat';
+
+
+--
+-- Name: COLUMN spatial_layers.raster; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.spatial_layers.raster IS 'Layer gambar: wadah, alamat, batas [[S,W],[N,E]], EPSG dan resolusi asli. Kosong berarti layer vektor';
 
 
 --
@@ -26970,6 +27022,24 @@ GRANT ALL ON FUNCTION public.blok_lokasi() TO service_role;
 
 
 --
+-- Name: FUNCTION blok_ringkas(p_loc uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.blok_ringkas(p_loc uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.blok_ringkas(p_loc uuid) TO service_role;
+GRANT ALL ON FUNCTION public.blok_ringkas(p_loc uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION blok_tumpang(p_min numeric); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.blok_tumpang(p_min numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.blok_tumpang(p_min numeric) TO service_role;
+GRANT ALL ON FUNCTION public.blok_tumpang(p_min numeric) TO authenticated;
+
+
+--
 -- Name: FUNCTION boleh_ajukan_job(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -29946,6 +30016,15 @@ GRANT ALL ON FUNCTION public.surface_contours_geojson(p_surface uuid, p_major_on
 
 REVOKE ALL ON FUNCTION public.surface_datum() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.surface_datum() TO service_role;
+
+
+--
+-- Name: FUNCTION surface_gorong(p_surface uuid, p_garis jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.surface_gorong(p_surface uuid, p_garis jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.surface_gorong(p_surface uuid, p_garis jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.surface_gorong(p_surface uuid, p_garis jsonb) TO authenticated;
 
 
 --

@@ -19,7 +19,7 @@ const JOBK = {ingest:'Baca titik (ingest)', layer_import:'Impor layer vektor', t
   surface_compare:'Bandingkan surface / volume', civil3d_export:'Paket ke Civil 3D', civil3d_import:'Impor hasil Civil 3D'};
 const POINT_FMT = ['CSV','TXT','XLS','XLSX','DXF','LANDXML','LAS','LAZ'];
 const VECTOR_FMT = ['SHP','ZIP','GEOJSON','KML','GPKG','DXF'];
-const LAYER_CAT = ['masterplan','landbank','batas_legal','batas_ukur','tata_guna','jalan','utilitas','sungai_sempadan','breakline','rencana','lainnya'];
+const LAYER_CAT = ['orthofoto','citra','masterplan','landbank','batas_legal','batas_ukur','tata_guna','jalan','utilitas','sungai_sempadan','breakline','rencana','lainnya'];
 const num2 = v => num(v, 2);
 
 // tombol di Repositori Data

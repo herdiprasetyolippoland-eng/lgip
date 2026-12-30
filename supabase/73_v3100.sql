@@ -109,6 +109,7 @@ do $$ declare d text := pg_get_functiondef('run_qaqc(uuid)'::regprocedure); a te
     d := replace(d, 'elsif r.code = ''Q08_OUTSIDE_BOUNDARY'' and pr.boundary is not null then', 'elsif r.code = ''Q08_OUTSIDE_BOUNDARY'' and exists (select 1 from batas_kerja(pr.id)) then');
     d := replace(d, 'format(''Titik %s di luar batas proyek + %s m'', point_no, coalesce(p->>''buffer_m'',''200''))', 'format(''Titik %s di luar %s + %s m'', point_no, k.sumber, coalesce(p->>''buffer_m'',''200''))');
     d := regexp_replace(d, 'from _q\s+where g is not null\s+and not st_dwithin\(st_transform\(pr\.boundary, pr\.utm_epsg\)', 'from _q cross join batas_kerja(pr.id) k where g is not null and not st_dwithin(st_transform(k.geom, pr.utm_epsg)');
+    d := regexp_replace(d, '(belum diisi'', r\.recommendation\);)\s+end if;', E'\\1\n      end if;');   -- indentasi di produksi berbeda dari repo
     d := replace(d, '''CRS horizontal / vertikal berkas belum diisi'', r.recommendation);
       end if;', '''CRS horizontal / vertikal berkas belum diisi'', r.recommendation);
       elsif f.epsg is null or f.datum_tinggi is null then
