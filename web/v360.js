@@ -1,0 +1,12 @@
+// LGIP Portal v3.6.0 — paket 2.2: prioritas klasifikasi baru, dan pemeriksaan kolom hitungan job di Kesehatan sistem
+// "Muat baru" klasifikasi pada formulir job meminta prioritas
+document.addEventListener('change', e => { if (e.target?.id !== 'p12_klas') return; const k = document.getElementById('p12_klas_b'); if (!k || document.getElementById('p12_klas_p')) return;
+  k.insertAdjacentHTML('beforeend', '<select id="p12_klas_p" aria-label="Prioritas klasifikasi baru"><option value="">Prioritas *</option><option value="1">P1, paling tinggi</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option></select>'); });
+{ const f = sb.rpc.bind(sb); sb.rpc = (n, a, ...s) => f(n, n === 'opsi_baru' && a?.p_grup === 'klasifikasi' ? {...a, p_prioritas:+document.getElementById('p12_klas_p')?.value || null} : a, ...s); }
+window.samakan360 = async () => { const r = await run(sb.rpc('job_kolom_samakan')); toast(`${num(r.dibetulkan)} job disamakan`); go('sistem'); };
+{ const f = PAGES.sistem; if (f) PAGES.sistem = async m => { await f(m); try { if (!isSH() || !m.isConnected || m.querySelector('.kj360')) return; const {data:D, error} = await sb.rpc('job_kolom_periksa'); if (error || !D || D.job == null || !m.isConnected || m.querySelector('.kj360')) return;
+    const B = D.beda || [], betul = B.some(b => b.berjalan && b.kolom !== 'Tenggat');
+    m.insertAdjacentHTML('beforeend', `<div class="card kj360"><h2>Kolom hitungan job</h2><p class="muted" style="margin-top:0">Prioritas, object, lokasi, tenggat, aturan olah, dan judul dihitung dari satu sumber. Kartu ini mencari job yang isinya berbeda dari hitungan, misalnya setelah nama blok atau object diganti.</p>
+      <p>${tag(B.length ? `${num(B.length)} perbedaan` : 'Semua sama', B.length ? 'warn' : 'good')} ${num(D.job)} job diperiksa${D.tanpa_object ? `, ${num(D.tanpa_object)} job lama tanpa object tidak dihitung ulang` : ''}.</p>
+      ${B.length ? table(B, [{l:'Job', f:b => `<span class="mono">${esc(b.kode)}</span>`}, {l:'Kolom', k:'kolom'}, {l:'Tersimpan', f:b => esc(b.isi ?? 'kosong')}, {l:'Hitungan', f:b => esc(b.hitungan ?? 'kosong')}, {l:'', f:b => b.berjalan ? '' : '<span class="muted">job selesai, tidak diubah</span>'}]) : ''}
+      ${betul ? '<div class="toolbar" style="margin-top:10px"><button class="ghost" onclick="samakan360()">Samakan job yang berjalan</button></div>' : ''}</div>`); } catch (e) { console.warn(e); } }; }

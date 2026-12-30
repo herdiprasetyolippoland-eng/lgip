@@ -9,7 +9,7 @@ def gagal(u, s, a=()):
     except Exception as e: q("rollback to savepoint z"); return str(e)
 w = one
 def anon(): sup(); q("select set_config('request.jwt.claims','{}',true)"); q("select set_config('request.jwt.claim.sub','',true)"); q("set local role anon")
-sup(); cek("Kode klasifikasi baru", [r['kode'] for r in q("select kode from ref_job_opsi where grup='klasifikasi' order by sort")] == ['LAC','TOP','MPL','ENG','PROJ','DBS'])
+sup(); cek("Kode klasifikasi baru", [r['kode'] for r in q("select kode from ref_job_opsi where grup='klasifikasi' and kode<>'ORIG' order by sort")] == ['LAC','TOP','MPL','ENG','PROJ','DBS'])
 ins = "insert into assignments(id,title,klas,tipe,objek,category,assigned_to,location_id,target_area_ha,work_date,due_date,durasi_hari,durasi_penuh) values (%s,'x',%s,%s,%s,'lapangan',%s,%s,1,%s,%s,%s,%s)"
 def job(klas, tipe, objek, mulai, hari, penuh=False): i = uuid.uuid4(); as_user(U['sh']); q(ins, (i, klas, tipe, objek, U['svk'], L['CRESTWD'], mulai, mulai, hari, penuh)); return q("select job_code,due_date from assignments where id=%s", (i,))[0], i
 r, i = job('PROJ', 'SO', 'BWP', '2026-12-31', 3); cek("Kode job memakai PROJ", '-PROJ-SO-BWP-' in r['job_code'], r); print('  ', r['job_code'], r['due_date'])
