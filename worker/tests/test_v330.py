@@ -1,4 +1,4 @@
-"""Uji v3.3.0: laporan pengolahan ditolak bila data ukur mentah belum diperiksa QA/QC server; jam kerja laporan harian paling banyak 16 jam (rollback)."""
+"""Uji v3.3.0: laporan pengolahan ditolak bila data ukur mentah belum diperiksa QA/QC server; jam kerja laporan harian dibatasi (rollback)."""
 import os, uuid, sys, json
 import psycopg
 src = open(os.path.join(os.path.dirname(__file__), "test_v051.py")).read().split('J = {}; as_user(U["sh"])')[0].replace('"KWC"', '"LKC"')
@@ -39,11 +39,11 @@ check("Laporan tanpa job tidak diperiksa gerbang baru", "belum diperiksa QA/QC s
 
 print("== Jam kerja laporan harian ==")
 def harian(jam, tgl): as_user(U["dpk1"]); x = fails("insert into dp_daily_reports(client_id,user_id,report_date,activities,work_hours) values (%s,%s,%s,'uji',%s) returning 1", (uuid.uuid4(), U["dpk1"], tgl, jam)); sup(); return x
-x = harian(24, "2030-01-02"); y = harian(16.5, "2030-01-03"); z = harian(16, "2030-01-04"); w = harian(None, "2030-01-05")
-check("24 jam dan 16,5 jam ditolak dengan pesan; 16 jam dan kosong diterima", "paling banyak 16 jam" in x and "paling banyak 16 jam" in y and z == "" and w == "", (x, y, z, w))
+x = harian(24, "2030-01-02"); y = harian(16.5, "2030-01-03"); z = harian(8, "2030-01-04"); w = harian(None, "2030-01-05")
+check("24 jam dan 16,5 jam ditolak dengan pesan; 8 jam dan kosong diterima", "paling banyak" in x and "paling banyak" in y and z == "" and w == "", (x, y, z, w))
 sup(); q("alter table dp_daily_reports disable trigger trg_jam_wajar"); q("insert into dp_daily_reports(client_id,user_id,report_date,activities,work_hours) values (%s,%s,'2030-01-06','lama',24) returning 1", (uuid.uuid4(), U["dpk1"])); q("alter table dp_daily_reports enable trigger trg_jam_wajar")
 x = fails("update dp_daily_reports set activities = 'lama, diubah' where report_date = '2030-01-06' returning 1"); y = fails("update dp_daily_reports set work_hours = 20 where report_date = '2030-01-06' returning 1"); z = fails("update dp_daily_reports set work_hours = 8 where report_date = '2030-01-06' returning 1")
-check("Baris lama 24 jam tetap bisa diubah isinya; jam hanya bisa diganti ke nilai yang wajar", x == "" and "paling banyak 16 jam" in y and z == "", (x, y, z))
+check("Baris lama 24 jam tetap bisa diubah isinya; jam hanya bisa diganti ke nilai yang wajar", x == "" and "paling banyak" in y and z == "", (x, y, z))
 
 print("== Hak ==")
 anon(); a = [fails("select report_gate()"), fails("select dp_jam_wajar()")]; as_user(U["dpk1"]); b = [fails("select report_gate()"), fails("select dp_jam_wajar()")]; sup()

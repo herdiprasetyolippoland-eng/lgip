@@ -472,13 +472,14 @@ window.dpDailyForm = async (preJob) => {
     {n:'activities', l:'Kegiatan hari ini', type:'textarea', req:1, hint:'mis. Olah CSV GNSS batas Blok C, koreksi kode, QA/QC, LandXML surface'},
     {n:'assignment_ids', l:'Job yang dikerjakan (job studio Anda di atas)', type:'multi', v:preJob ? [preJob] : [], opts:as.map(a => [a.id, `${a.category === 'studio' ? 'Studio' : 'Lapangan'} · ${projCode(a.project_id)} — ${a.title}`])},
     {n:'handover_ids', l:'Serah terima yang diproses', type:'multi', opts:hos.map(h => [h.id, `${h.project_code} · ${h.assignment_title} · ${h.from_name} (${STAT[h.status][0]})`])},
-    {n:'work_hours', l:'Jam kerja', type:'number', step:'0.5', v:8, hint:'Jam kerja 08.30 sampai 17.30, istirahat 12.00 sampai 13.00, jadi 8 jam. Ubah hanya bila lembur atau tidak penuh, dan jelaskan di Kendala.'},
+    {n:'work_hours', l:'Jam kerja', type:'number', step:'0.5', v:8, max:8, hint:'Jam kerja 08.30 sampai 17.30, istirahat 12.00 sampai 13.00, jadi paling banyak 8 jam. Lembur tidak dihitung: pekerjaan sesudah 17.30 dilanjutkan pada hari kerja berikutnya.'},
     {n:'products', l:'Produk yang dihasilkan', hint:'DTM, kontur, LandXML, peta A3, BA …'}, {n:'obstacles', l:'Kendala', type:'textarea', rows:2}
   ], async d => {
     await run(sb.from('dp_daily_reports').insert({client_id:uid(), user_id:S.me.id, report_date:d.report_date, activities:d.activities, assignment_ids:d.assignment_ids || [],
       handover_ids:d.handover_ids || [], files_processed:0, points_processed:0, work_hours:d.work_hours ? +d.work_hours : null,
       products:d.products, obstacles:d.obstacles}));
-    toast('Laporan harian terkirim ke Section Head'); go('dpdaily');
+    let lanjut = ''; try { const {data:b} = await sb.rpc('hari_kerja_berikut', {p_user:S.me.id, p_tgl:d.report_date}); if (b) lanjut = '. Hari kerja berikutnya: ' + fmtD(b); } catch (e) {}
+    toast('Laporan harian terkirim ke Section Head' + lanjut); go('dpdaily');
   }, 'Kirim');
 };
 
