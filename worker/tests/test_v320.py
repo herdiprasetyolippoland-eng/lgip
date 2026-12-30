@@ -9,10 +9,9 @@ def kini(j):
 def papan(j, u="sh"):
     as_user(U[u]); r = q("select step, tahap_kode, tahap_nama, tahap_persen, stage_code, stage_name, stage_pct from v_job_board where id=%s", (j,)); sup(); return r[0] if r else None
 def tahap(j): sup(); r = q("select tahap_kode k, tahap_nama n, tahap_persen p, stage_code, stage_name, progress_pct from v_job_stage where id=%s", (j,)); return r[0]
-def lama(j):   # kolom lama dihitung dengan aturan sebelum v3.2.0
-    sup(); return q("""select s.code, s.name, round(100 * bs.progress, 0) pct from assignments a join ref_job_status bs on bs.code = job_base_stage(a.id)
-                       join ref_job_status s on s.code = case when a.status = 'cancelled' or a.job_approval = 'rejected' then '99' when a.on_hold then '90' else job_base_stage(a.id) end where a.id=%s""", (j,))[0]
-def lama_sama(j): t = tahap(j); o = lama(j); return (t["stage_code"], t["stage_name"], t["progress_pct"]) == (o["code"], o["name"], o["pct"])
+def lama_sama(j):   # sejak v3.4.0 kolom lama diturunkan dari tahap: kode, nama, dan persennya harus sama dengan ref_tahap
+    t = tahap(j); r = q("select status_kode, nama from ref_tahap where kode=%s", (t["k"],))[0]; return (t["stage_code"], t["stage_name"], float(t["progress_pct"])) == (r["status_kode"], r["nama"], float(t["p"] or 0))
+def lama(j): return tahap(j)
 
 print("== Data induk ==")
 sup(); T = {r["kode"]: r for r in q("select * from ref_tahap order by urut")}

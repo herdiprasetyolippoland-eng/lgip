@@ -24,6 +24,7 @@ const CAT = {lapangan:['Lapangan','info'], studio:['Studio','serious']};
 const sowName = c => { const s = (S.sow || []).find(x => x.code === c); return s ? `${s.code} ${s.name}` : ''; };
 const sowTag = c => c ? `<span class="tag" title="${esc(sowName(c))}">SOW ${esc(c)}</span>` : '';
 const sowField = v => ({n:'sow_code', l:'Lingkup kerja (kosong = otomatis dari jenis)', type:'select', v, opts:(S.sow || []).filter(s => s.active || s.code === v).map(s => [s.code, `${s.code} — ${s.name}`])});
+const tahapKind = k => ({terbit:'good', selesai:'good', tahan:'crit', tinjau:'warn', tutup:'warn'})[k] || 'info';
 const stageKind = c => ({'70':'good','80':'good','90':'crit','99':'info','60':'warn'})[c] || 'info';
 const jobType = k => (JOB_TYPES.find(x => x[0] === k) || [k, k || '—'])[1];
 const WO_SRC = [['masterplanning','Divisi Masterplanning'],['divisi_lain','Divisi lain'],['internal','Internal tim survey']];
@@ -245,7 +246,7 @@ PAGES.assignments = async (m, fixedCat) => {
   if (fs === 'aktif') q = q.in('status', ['planned','in_progress','submitted','returned']);
   if (cat) q = q.eq('category', cat);
   if (fixedCat === 'studio') q = q.eq('assigned_to', S.me.id);
-  const [rows, wos, stg] = await Promise.all([run(q.limit(400)).then(x => x.sort(ur24)), run(sb.from('work_orders').select('id,code')), run(sb.from('v_job_stage').select('id,stage_code,stage_name,progress_pct'))]);
+  const [rows, wos, stg] = await Promise.all([run(q.limit(400)).then(x => x.sort(ur24)), run(sb.from('work_orders').select('id,code')), run(sb.from('v_job_stage').select('id,tahap_kode,tahap_nama,tahap_persen'))]);
   const sg = id => stg.find(x => x.id === id) || {};
   const woc = id => wos.find(w => w.id === id)?.code;
   const today = todayW(), mine = r => r.assigned_to === S.me.id || (r.team_member_ids || []).includes(S.me.id);
@@ -267,8 +268,8 @@ PAGES.assignments = async (m, fixedCat) => {
      {l:'Diterima', f:r => r.accepted_at ? `<span class="muted" style="font-size:12px">${fmtDT(r.accepted_at)}</span>` : tag('Belum', 'warn')},
      {l:'Prioritas', f:r => prT(r.prio)},
      {l:'Tenggat', f:r => fmtD(r.due_date) + (r.due_date < today && ['planned','in_progress','returned'].includes(r.status) ? ' ' + tag('Terlambat', 'crit') : '')},
-     {l:'Tahap', f:r => { const g = sg(r.id); return tag(`${g.stage_code || ''} ${g.stage_name || ''}`, stageKind(g.stage_code)) + (r.status === 'returned' ? tag('Dikembalikan', 'serious') : '') + (r.on_hold ? `<div class="muted" style="font-size:11.5px">Hold sejak ${fmtDT(r.hold_at)}: ${esc(r.hold_reason)}</div>` : ''); }},
-     {l:'Progres', f:r => meter(sg(r.id).progress_pct || 0) + (r.progress_pct ? `<div class="muted" style="font-size:11px">Laporan PIC ${num(r.progress_pct)}%</div>` : '')},
+     {l:'Tahap', f:r => { const g = sg(r.id); return tag(g.tahap_nama || 'Belum tercatat', tahapKind(g.tahap_kode)) + (r.status === 'returned' ? tag('Dikembalikan', 'serious') : '') + (r.on_hold ? `<div class="muted" style="font-size:11.5px">Hold sejak ${fmtDT(r.hold_at)}: ${esc(r.hold_reason)}</div>` : ''); }},
+     {l:'Progres', f:r => meter(sg(r.id).tahap_persen || 0) + (r.progress_pct ? `<div class="muted" style="font-size:11px">Laporan PIC ${num(r.progress_pct)}%</div>` : '')},
      {l:'', f:r => `<div style="display:flex;gap:4px;flex-wrap:wrap">${
         isSH() && r.job_approval === 'pending' ? `<button class="sm ok" onclick="decideUI('job_proposal','${r.id}','approved')">Setujui job</button><button class="sm bad" onclick="decideUI('job_proposal','${r.id}','returned')">Tolak</button>` : ''}${
         isSH() && r.status === 'submitted' ? `<button class="sm ok" onclick="decideUI('assignment','${r.id}','approved')">Setujui selesai</button><button class="sm bad" onclick="decideUI('assignment','${r.id}','returned')">Kembalikan</button>` : ''}${
@@ -610,9 +611,9 @@ PAGES.reference = async m => {
      {l:'Frekuensi', k:'frequency'}, {l:'Section Head', f:r => rc(r.raci_sh)}, {l:'Data Processing', f:r => rc(r.raci_dp)}, {l:'Surveyor', f:r => rc(r.raci_svy)}, {l:'Asisten', f:r => rc(r.raci_ast)},
      {l:'', f:r => sh ? `<button class="sm ghost" onclick="sowEdit('${r.code}')">Edit</button>` : ''}])}
      <div class="muted" style="font-size:12px;margin-top:6px">${Object.entries(RC).map(([k, v]) => `${k} = ${v}`).join(' · ')}</div></div>
-   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Tahap status job</h2>${table(S.jstat, [{l:'Kode', f:r => tag(r.code, stageKind(r.code))}, {l:'Status', f:r => `<b>${esc(r.name)}</b>`}, {l:'Arti', k:'meaning'}, {l:'Diubah oleh', k:'changed_by'},
-     {l:'Progres kumulatif', f:r => r.progress == null ? '<span class="muted">tidak berubah</span>' : meter(100 * r.progress)}])}
-     <div class="muted" style="font-size:12px;margin-top:6px">Tahap terisi otomatis: job diterbitkan → 10, diterima PIC → 20, laporan lapangan → 30, data diterima Data Processing → 40, laporan olah data → 50, diajukan selesai → 60, disetujui → 70, Work Order ditutup → 80.</div></div>
+   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Tahap status job</h2>${table(S.tahap || [], [{l:'Tahap', f:r => tag(r.nama, tahapKind(r.kode))}, {l:'Giliran', f:r => esc(r.pelaku)},
+     {l:'Progres', f:r => r.persen == null ? `<span class="muted">${r.kode === 'tahan' ? 'tetap di persen terakhir' : 'tidak dihitung'}</span>` : meter(+r.persen)}])}
+     <div class="muted" style="font-size:12px;margin-top:6px">Tahap terisi otomatis dari kejadian di job, dan menjadi satu-satunya ukuran tahap di Portal, Command Center, tautan, dan aplikasi HP. Persen yang dilaporkan petugas ditampilkan terpisah sebagai laporan petugas.</div></div>
    <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Peran tim</h2>${table([...S.refRole].sort((a, b) => codes[a.code] - codes[b.code]), [{l:'Kode', f:r => `<b class="mono">${esc(r.code)}</b>`}, {l:'Peran', k:'name'}, {l:'Tanggung jawab', k:'responsibility'}, {l:'Isian di Portal', k:'portal_input'}])}</div>`;
 };
 window.sowEdit = code => { const s = S.sow.find(x => x.code === code), R = ['A/R','A','R','S','C','I'].map(x => [x, x]);

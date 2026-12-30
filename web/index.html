@@ -277,9 +277,9 @@ async function loadMaster(){
     sb.from('projects').select('id,code,name,region_id,status,utm_epsg').order('code'),
     sb.from('profiles').select('id,full_name,role,region_id,active').order('full_name'),
     sb.from('survey_code_dictionary').select('*').order('code'),
-    sb.from('ref_sow').select('*').order('code'), sb.from('ref_job_status').select('*').order('code'), sb.from('ref_role').select('*')]);
+    sb.from('ref_sow').select('*').order('code'), sb.from('ref_tahap').select('*').order('urut'), sb.from('ref_role').select('*')]);
   S.regions=r.data||[]; S.projects=p.data||[]; S.profiles=u.data||[]; S.dict=d.data||[];
-  S.sow=sw.data||[]; S.jstat=js.data||[]; S.refRole=rl.data||[];
+  S.sow=sw.data||[]; S.tahap=js.data||[]; S.refRole=rl.data||[];
 }
 const regName = id => S.regions.find(r=>r.id===id)?.name || '—';
 const userName = id => S.profiles.find(p=>p.id===id)?.full_name || '—';
@@ -1000,6 +1000,7 @@ window.addEventListener('DOMContentLoaded', () => { S.mulai = true; Promise.reso
 <script src="v311.js"></script>
 <script src="v321.js"></script>
 <script src="v322.js"></script>
+<script src="v340.js"></script>
 <script src="penjelasan.js"></script>
 </body>
 </html>

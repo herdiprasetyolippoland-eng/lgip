@@ -2,8 +2,8 @@
 // ---------- 1. Data induk: tabel ref_ yang belum punya layar ubah ----------
 if (typeof DI11 === 'object') {
   const SF29 = [['ukur', 'Mengukur kondisi lapangan'], ['stakeout', 'Memasang titik rencana']];
-  DI11.tahapbaku = ['Standar kerja', 'Tahap baku alur kerja', 'ref_tahap', 'kode', {u:'urut', ket:'Satu daftar tahap untuk Portal, Android, KPI dan laporan. Kode, urutan dan padanan kode status dipakai sistem; yang bisa diubah nama tahap dan pelakunya.'},
-    [['kode', 'Kode', 'text', null, T1k], ['urut', 'Urutan', 'num', null, {...T1, k:1}], ['nama', 'Nama tahap', 'text', null, T1w], ['pelaku', 'Pelaku', 'text', null, T1], ['status_kode', 'Kode status', 'text', null, {...T1, k:1}], ['aktif', 'Aktif', 'bool', null, T1]]];
+  DI11.tahapbaku = ['Standar kerja', 'Tahap baku alur kerja', 'ref_tahap', 'kode', {u:'urut', ket:'Satu daftar tahap untuk Portal, Android, KPI dan laporan. Kode, urutan dan padanan kode status dipakai sistem; yang bisa diubah nama tahap, pelaku, dan persennya. Perubahan langsung berlaku di Portal, Command Center, tautan, dan HP.'},
+    [['kode', 'Kode', 'text', null, T1k], ['urut', 'Urutan', 'num', null, {...T1, k:1}], ['nama', 'Nama tahap', 'text', null, T1w], ['pelaku', 'Pelaku', 'text', null, T1], ['persen', 'Persen', 'num', null, T1], ['status_kode', 'Kode status', 'text', null, {...T1, k:1}], ['aktif', 'Aktif', 'bool', null, T1]]];
   DI11.ba = ['Standar kerja', 'Templat berita acara', 'ref_ba', ['objek', 'sifat'], {u:'kode', ket:'Menentukan nomor dan judul berita acara untuk tiap Object dan cara kerja. Kode Object dan cara kerja tidak bisa diganti.'},
     [['objek', 'Object', 'text', null, T1k], ['sifat', 'Cara kerja', 'sel', SF29, T1k], ['kode', 'Kode berita acara', 'text', null, T1w], ['nama', 'Judul', 'text', null, T1], ['templat', 'Templat', 'text']]];
   DI11.syaratdata = ['Standar kerja', 'Syarat data kerja', 'ref_job_syarat', ['objek', 'sifat', 'arah', 'k'], {u:'objek', u2:'sort', ket:'Data kerja yang disiapkan sebelum pengukuran dan keluaran yang diminta, per Object dan cara kerja. Tanda * berarti berlaku untuk semua Object.'},

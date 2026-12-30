@@ -1,0 +1,19 @@
+// LGIP Portal v3.4.0 — Kesehatan sistem: kartu "Aturan retensi" (masa simpan catatan)
+//   Mode "hitung" hanya menghitung. Mode "hapus" membuang catatan yang lewat masa simpan setiap Minggu malam.
+//   Berkas ukur, foto, dan hasil tidak punya aturan retensi: tidak pernah dihapus otomatis.
+const LM340 = h => h % 365 === 0 ? `${h / 365 * 12} bulan` : h % 30 === 0 && h >= 180 ? `${h / 30} bulan` : `${num(h)} hari`;
+{ const f = PAGES.sistem; if (f) PAGES.sistem = async m => { await f(m); try { if (!isSH() || !m.isConnected || m.querySelector('.rt340')) return;
+    const {data:D, error} = await sb.rpc('retensi_lihat'); if (error || !D?.aturan?.length || !m.isConnected || m.querySelector('.rt340')) return; const hapus = D.mode === 'hapus', akhir = D.aturan.map(a => a.terakhir?.at).filter(Boolean).sort().at(-1);
+    m.insertAdjacentHTML('beforeend', `<div class="card rt340"><h2>Aturan retensi</h2><p class="muted" style="margin-top:0">Masa simpan catatan sistem. Berkas ukur, foto, dan hasil tidak pernah dihapus otomatis.</p>
+      <p>Mode sekarang: <b>${hapus ? 'menghapus' : 'hanya menghitung'}</b>. ${hapus ? 'Catatan yang lewat masa simpan dibuang setiap Minggu malam.' : 'Belum ada yang dihapus; angka di bawah menunjukkan apa yang akan terkena.'} ${akhir ? `Terakhir dijalankan ${fmtDT(akhir)}.` : 'Belum pernah dijalankan oleh jadwal.'}</p>
+      ${table(D.aturan, [{l:'Catatan', f:a => `<b>${esc(a.nama)}</b>${a.aktif ? '' : ' ' + tag('Nonaktif', 'warn')}<div class="muted" style="font-size:12px">${esc(a.uraian || '')}</div>`}, {l:'Disimpan', f:a => LM340(a.hari)}, {l:'Cara', f:a => a.cara === 'hapus' ? 'Dihapus' : 'Isi dikosongkan'},
+        {l:'Lewat masa simpan', cls:'right', f:a => a.kena == null ? '—' : num(a.kena)}, {l:'Jalan terakhir', f:a => !a.terakhir ? '<span class="muted">—</span>' : a.terakhir.galat ? tag('Galat', 'crit') + `<div class="muted" style="font-size:12px">${esc(a.terakhir.galat)}</div>` : a.terakhir.mode === 'hapus' ? `${num(a.terakhir.diproses)} diproses` : `${num(a.terakhir.kena)} dihitung`},
+        {l:'Arsip', f:a => !a.arsip ? '<span class="muted">tidak perlu</span>' : a.arsip_sampai ? `sampai ${fmtD(a.arsip_sampai)}` : tag('Belum ada arsip', 'info')}])}
+      <div class="toolbar" style="margin-top:10px"><button class="ghost" onclick="mode340(${!hapus})">${hapus ? 'Kembali ke hanya menghitung' : 'Aktifkan penghapusan'}</button><button class="ghost" onclick="S.d11='retensi';go('data11')">Ubah masa simpan</button></div></div>`);
+  } catch (e) { console.warn(e); } }; }
+window.mode340 = hapus => { const kirim = async () => { const {error} = await sb.from('app_setting').update({value:hapus ? 'hapus' : 'hitung'}).eq('key', 'retensi_mode'); if (error) throw new Error(error.message); toast(hapus ? 'Penghapusan aktif mulai Minggu malam' : 'Retensi kembali hanya menghitung'); go('sistem'); };
+  if (!hapus) return kirim().catch(e => toast(e.message, true));
+  form('Aktifkan penghapusan', [{type:'html', html:'<p>Mulai Minggu malam, catatan yang lewat masa simpan dibuang dari database dan <b>tidak bisa dikembalikan</b> kecuali dari cadangan (30 hari terakhir). Berkas ukur, foto, dan hasil tidak tersentuh. Catatan audit hanya dibuang sampai tanggal yang sudah diarsipkan.</p>'}, {n:'y', l:'Ketik HAPUS untuk melanjutkan', req:1}],
+    async v => { if (String(v.y).trim().toUpperCase() !== 'HAPUS') throw new Error('Ketik HAPUS untuk melanjutkan.'); await kirim(); }, 'Aktifkan'); };
+if (typeof DI11 === 'object') DI11.retensi = ['Target dan aturan', 'Masa simpan catatan', 'ref_retensi', 'kode', {u:'urut', ket:'Masa simpan dalam hari, paling sedikit 30; catatan audit paling sedikit 365. Berkas ukur, foto, dan hasil tidak diatur di sini karena tidak pernah dihapus otomatis.'},
+  [['nama', 'Catatan', 'text', null, T1k], ['hari', 'Disimpan (hari)', 'num', null, T1w], ['arsip_sampai', 'Sudah diarsipkan sampai', 'date', null, T1], ['aktif', 'Dipakai', 'bool', null, T1]]];
