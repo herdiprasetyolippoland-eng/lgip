@@ -501,7 +501,7 @@ window.kirimLokasi = async id => {
   if (F.gpsBusy) return toast('Tunggu, GPS sedang dibaca…'); F.gpsBusy = true; const T = [...document.querySelectorAll('[data-lok]')]; T.forEach(b => b.disabled = true);
   toast('Membaca GPS…'); let g = null; try { g = await getGPS(); } catch (e) { console.warn(e); } finally { F.gpsBusy = false; T.forEach(b => b.disabled = false); }
   if (!g) return toast('Lokasi belum terbaca. Nyalakan GPS, izinkan lokasi, lalu coba lagi.', true);
-  const a = (await cacheGet('assignments') || []).find(x => x.id === id), row = {client_id:uuid(), user_id:F.me.id, assignment_id:id, kind:'position', at:new Date().toISOString(), equipment_ids:[], geom:ewkt(g), accuracy_m:g.acc ?? null, device_info:navigator.userAgent.slice(0,120)};
+  const a = (await cacheGet('assignments') || []).find(x => x.id === id), jauh = window.jauh51 ? await jauh51(id, g) : {}, row = {...jauh, client_id:uuid(), user_id:F.me.id, assignment_id:id, kind:'position', at:new Date().toISOString(), equipment_ids:[], geom:ewkt(g), accuracy_m:g.acc ?? null, device_info:navigator.userAgent.slice(0,120)};
   await DB.put('outbox', {id:row.client_id, owner:F.me.id, type:'checkin', row, title:a?.title, created:Date.now()}); await cacheSet('lokasi:' + id, {at:row.at, acc:g.acc});
   toast(navigator.onLine ? `Lokasi terkirim ke Section Head (±${Math.round(g.acc || 0)} m)` : 'Lokasi tersimpan di HP, terkirim saat ada sinyal'); sync(); window.ulang7 ? ulang7() : show('home'); };
 
@@ -873,7 +873,7 @@ async function sync(){
             if(ex) continue;
             const fmt = f.fmt || fmtOf(f.name), qf = it.meta.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
             const {error:e4} = await sb.from('survey_files').insert({peran:f.peran||'ukur', project_id:it.project_id, assignment_id:it.assignment_id, handover_id:it.id, file_name:f.name, format:fmt,
-              storage_path:path, size_bytes:f.size, sha256:await sha14(f.blob), stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':f.alat||null, column_order:qf?'QField GPKG':f.urut||null,
+              storage_path:path, size_bytes:f.size, sha256:await sha14(f.blob), stage:'raw', survey_date:it.meta.survey_date, instrument:qf?'QField':f.alat||null, ...(f.alat_id?.length?{equipment_ids:f.alat_id}:{}), column_order:qf?'QField GPKG':f.urut||null,
               metadata:qf?{source:'qfield', client_id:it.id, handover_id:it.id}:{source:'handover', handover_id:it.id, ...(f.meta||{})}});
             if(e4) throw e4;
           }
@@ -948,5 +948,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v284.js"></script>
 <script src="v285.js"></script>
 <script src="v286.js"></script>
+<script src="v3110.js"></script>
 </body>
 </html>

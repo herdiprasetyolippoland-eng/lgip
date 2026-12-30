@@ -51,7 +51,8 @@ for (nm, P, b, mn, my), o in zip(KS, O):
     tol = 2e-3 if nm == 'grid' else 1e-6                # pada grid beraturan, diagonal kotak boleh berbeda karena titiknya selingkaran
     if b:                                               # sejak v3.4.1 server memotong tepi tepat di garis batas; HP masih memangkas per segitiga sampai APK berikutnya
         L = Polygon(b[0][0]).area; cek(f'{nm}: server tepat di garis batas, HP dalam 0,5%', abs(a2.sum() - L) < .1 and abs(o['a2'] / L - 1) < 5e-3 and o['gagal'] == 0, (a2.sum(), o['a2'], L)); continue
-    # titik janggal dan segitiga curam tidak dibandingkan: penilai server diganti di v3.4.1, penilai HP menyusul di APK berikutnya
+    # sejak build 51 penilai titik janggal di HP sama dengan server
+    cek(f'{nm}: titik janggal dan segitiga curam sama dengan server', sp == o['spike'] and cu == o['curam'] and abs(thr - o['ambang']) < 1e-6, (sp, o['spike'], cu, o['curam'], thr, o['ambang']))
     cek(f'{nm}: bentuk surface sama dengan server', len(t.xyz) == o['n'] and len(t.tris) == o['f'] and abs(a2.sum()-o['a2']) < 1e-3*max(1, a2.sum()*1e-3) and abs(a3.sum()/o['a3']-1) < tol and dk < (5e-2 if nm == 'grid' else 1e-4) and (mirip > (.99 if 'bersilangan' in nm else .999) or nm == 'grid') and o['gagal'] == 0 and len(bl) == o['bl'])
 # DXF dibaca ezdxf (audit) dan pembaca server
 for i, (nm, P, b, mn, my) in enumerate(KS):

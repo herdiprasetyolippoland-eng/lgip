@@ -487,13 +487,13 @@ CREATE FUNCTION public.aturan_qa() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select case when my_role() is null then null else jsonb_build_object('at', now(),
+  select case when my_role() is null then null else jsonb_build_object('at', now(), 'perimeter', jsonb_build_object('kali', batas_angka('perimeter_kali', 3), 'min', batas_angka('perimeter_min_m', 5), 'dalam', batas_angka('perimeter_dalam_m', 50)), 'jarak', jsonb_build_object('batas', batas_angka('jarak_proyek_km', .5), 'titik', batas_angka('jarak_blok_titik_km', 5)),
     'rules', (select jsonb_agg(jsonb_build_object('code', code, 'name', name, 'severity', severity, 'weight', weight, 'params', params, 'saran', recommendation) order by code) from qaqc_rules where active),
     'dict', (select jsonb_agg(jsonb_build_object('c', code, 'g', geom_type, 't', attrs, 'k', active, 's', surface, 'l', cad_layer, 'la', cad_layer_ab, 'd', description)) from survey_code_dictionary),
     'alias', (select coalesce(jsonb_agg(jsonb_build_object('a', alias, 'c', code, 't', attrs)), '[]') from survey_code_alias),
     'job', (select coalesce(jsonb_object_agg(a.id, jsonb_build_object('epsg', p.utm_epsg, 'crs', coalesce(trim(p.crs_horizontal), '') <> '' and coalesce(trim(p.crs_vertical), '') <> '', 'jarak', (select t.kerapatan_m from ref_job_type t where t.key = a.job_type), 'blok', l.name, 'zona', l.id is not null,
         'lat', coalesce(st_y(st_centroid(p.boundary)), l.lat), 'lon', coalesce(st_x(st_centroid(p.boundary)), l.lon), 'batas', case when p.boundary is not null then st_asgeojson(p.boundary, 8)::jsonb end,
-        'alat', (select coalesce(jsonb_agg(jsonb_build_object('code', e.code, 'baik', e.status in ('available','in_use') and coalesce(e.condition, '') = 'baik', 'wajib', e.calibration_required, 'sampai', (select max(k.valid_until) from equipment_calibrations k where k.equipment_id = e.id))), '[]') from jsonb_array_elements_text(coalesce(a.kerja->'alat', '[]')) x join equipment e on e.id::text = x))), '{}')
+        'kerja', (select jsonb_build_object('geom', st_asgeojson(k.geom, 7)::jsonb, 'sumber', k.sumber, 'pasti', k.pasti) from batas_kerja(p.id) k), 'alat', (select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'code', e.code, 'baik', e.status in ('available','in_use') and coalesce(e.condition, '') = 'baik', 'wajib', e.calibration_required, 'sampai', (select max(k.valid_until) from equipment_calibrations k where k.equipment_id = e.id))), '[]') from jsonb_array_elements_text(coalesce(a.kerja->'alat', '[]')) x join equipment e on e.id::text = x))), '{}')
       from assignments a join projects p on p.id = a.project_id left join lateral (select * from ref_location z where z.project_id = p.id and z.kind <> 'umum' and z.lat is not null limit 1) l on true
       where a.assigned_to = auth.uid() and a.category = 'lapangan' and a.status not in ('approved','cancelled'))) end $$;
 
@@ -4400,14 +4400,13 @@ CREATE FUNCTION public.job_make_code(a public.assignments, p_old text DEFAULT NU
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
-declare v_reg smallint; v_rc text; v_loc text; v_t text; v_d text; v_no int; begin
-select p.region_id, r.code into v_reg, v_rc from projects p join regions r on r.id = p.region_id where p.id = a.project_id;
-select code into v_loc from ref_location where id = a.location_id; select short into v_t from ref_job_type where key = a.job_type;
-v_d := to_char(coalesce(a.work_date, region_today(v_reg)), 'YYMMDD');
-if p_old like coalesce(v_rc, 'LGIP') || '-%-' || v_d || '-%' then v_no := substring(p_old from '\d+$')::int;   -- wilayah & tanggal sama: nomor urut tetap
-else insert into job_counter as j (region_id, ym, last_no) values (coalesce(v_reg, 0), v_d, 1) on conflict (region_id, ym) do update set last_no = j.last_no + 1 returning last_no into v_no; end if;
-return concat_ws('-', coalesce(v_rc, 'LGIP'), coalesce(v_loc, 'LINTAS'), coalesce(a.klas, v_t, 'TOP'), coalesce(a.tipe, 'SM'), coalesce(a.objek, job_object_code(a.object_name)), v_d, lpad(v_no::text, greatest(2, length(v_no::text)), '0'));
-end $_$;
+declare v_reg smallint; v_rc text; v_lama text; v_loc text; v_t text; v_d text; v_no int; begin
+  select p.region_id, r.code into v_reg, v_lama from projects p join regions r on r.id = p.region_id where p.id = a.project_id; v_rc := coalesce(kode_regional(a.location_id, v_reg), 'LGIP');
+  select code into v_loc from ref_location where id = a.location_id; select short into v_t from ref_job_type where key = a.job_type;
+  v_d := to_char(coalesce(a.work_date, region_today(v_reg)), 'YYMMDD');
+  if p_old like v_rc || '-%-' || v_d || '-%' or p_old like v_lama || '-%-' || v_d || '-%' then v_no := substring(p_old from '\d+$')::int;   -- wilayah dan tanggal sama: nomor urut tetap
+  else insert into job_counter as j (region_id, ym, last_no) values (coalesce(v_reg, 0), v_d, 1) on conflict (region_id, ym) do update set last_no = j.last_no + 1 returning last_no into v_no; end if;
+  return concat_ws('-', v_rc, coalesce(v_loc, 'LINTAS'), coalesce(a.klas, v_t, 'TOP'), coalesce(a.tipe, 'SM'), coalesce(a.objek, job_object_code(a.object_name)), v_d, lpad(v_no::text, greatest(2, length(v_no::text)), '0')); end $_$;
 
 
 --
@@ -5086,6 +5085,25 @@ CREATE FUNCTION public.kode_gambar(p text) RETURNS text
 
 
 --
+-- Name: kode_regional(uuid, smallint); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kode_regional(p_loc uuid, p_region smallint) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((select a.regional_kode from ref_location l join ref_area a on a.code = l.area_code where l.id = p_loc and l.kind <> 'umum'),
+    (select g.kode from ref_regional g where g.kode = case (select r.code from regions r where r.id = p_region) when 'LKC' then 'LKR' when 'CKR' then 'LCK' when 'GMTD' then 'GMT' end), (select r.code from regions r where r.id = p_region)) $$;
+
+
+--
+-- Name: FUNCTION kode_regional(p_loc uuid, p_region smallint); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.kode_regional(p_loc uuid, p_region smallint) IS 'Kode regional tiga huruf untuk job dan proyek baru: dari kawasan bloknya, atau dari tim bila job lintas blok';
+
+
+--
 -- Name: kontrol_qa(integer); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5429,8 +5447,10 @@ declare l ref_location%rowtype; t text; e int; v uuid; begin
   select * into l from ref_location where id = p_loc for update; if l.project_id is not null then return l.project_id; end if;
   if l.status <> 'baku' then return (select p.id from projects p join regions r on r.id = p.region_id where r.id = l.region_id and p.code = r.code || '-LINTAS'); end if;
   select code, utm_epsg into t, e from regions where id = l.region_id; e := coalesce(l.utm_epsg, e, 32748);
-  insert into projects (code, name, region_id, status, utm_epsg, crs_horizontal, start_date, created_by) values (t || '-' || l.code, l.name, l.region_id, 'active', e, crs_label(e), wib_today(), null)
-  on conflict (code) do update set name = excluded.name returning id into v;
+  -- proyek berkode lama untuk blok yang sama dipakai lagi, bukan dibuat ganda
+  select p.id into v from projects p where p.code = t || '-' || l.code and p.region_id = l.region_id;
+  if v is null then insert into projects (code, name, region_id, status, utm_epsg, crs_horizontal, start_date, created_by) values (kode_regional(l.id, l.region_id) || '-' || l.code, l.name, l.region_id, 'active', e, crs_label(e), wib_today(), null)
+    on conflict (code) do update set name = excluded.name returning id into v; end if;
   update ref_location set project_id = v where id = p_loc; return v; end $$;
 
 
@@ -28616,6 +28636,14 @@ GRANT ALL ON FUNCTION public.kode_alat() TO service_role;
 
 REVOKE ALL ON FUNCTION public.kode_gambar(p text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.kode_gambar(p text) TO service_role;
+
+
+--
+-- Name: FUNCTION kode_regional(p_loc uuid, p_region smallint); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kode_regional(p_loc uuid, p_region smallint) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kode_regional(p_loc uuid, p_region smallint) TO service_role;
 
 
 --
