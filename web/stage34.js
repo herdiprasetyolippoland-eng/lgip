@@ -104,7 +104,7 @@ window.jobForm = async (kind, pre = {}) => {
       {type:'html', html:'<h2>Kesesuaian lahan & anomali</h2>'},
       {type:'row', items:[{n:'s1', l:'S1: lereng maks (%)', type:'number', v:8}, {n:'s2', l:'S2: lereng maks (%)', type:'number', v:15}]},
       {type:'row', items:[{n:'s3', l:'S3: lereng maks (%)', type:'number', v:25}, {n:'flood', l:'Elevasi rawan genangan (m, opsional)', type:'number', step:'0.01'}]},
-      {type:'row', items:[{n:'anomaly_min_abs', l:'Spike: selisih minimum (m)', type:'number', step:'0.05', v:1.0}, {n:'steep_pct', l:'Segitiga curam > (%)', type:'number', v:100}]});
+      {type:'row', items:[{n:'anomaly_min_abs', l:'Titik janggal: selisih minimum (m)', type:'number', step:'0.05', v:0.3}, {n:'steep_pct', l:'Segitiga curam > (%)', type:'number', v:100}]});
     build = d => [d.inputs, {name:d.name, kind:d.kind, cell:d.cell?+d.cell:null, max_edge:d.max_edge?+d.max_edge:null,
       contour_minor:+d.contour_minor, contour_major:+d.contour_major, boundary:d.boundary, boundary_buffer:+d.boundary_buffer||0,
       breakline_layer_id:d.breakline_layer_id, breakline_file_ids:d.breakline_file_ids,
@@ -239,8 +239,9 @@ function terrainBody(s, cmps) {
      {l:'Galian (m³)', cls:'right', f:r => num(r.cut_m3, 1)}, {l:'Timbunan (m³)', cls:'right', f:r => num(r.fill_m3, 1)}, {l:'Netto (m³)', cls:'right', f:r => `<b>${num(r.net_m3, 1)}</b>`},
      {l:'Luas galian / timbunan (m²)', cls:'right', f:r => `${num(r.cut_area_m2)} / ${num(r.fill_area_m2)}`},
      {l:'Berubah > ambang', cls:'right', f:r => r.stats?.perubahan_signifikan_m2 != null ? num(r.stats.perubahan_signifikan_m2) + ' m²' : '—'},
+     {l:'Galian / timbunan di atas ambang (m³)', cls:'right', f:r => r.stats?.galian_di_atas_ambang_m3 != null ? `<b>${num(r.stats.galian_di_atas_ambang_m3, 1)} / ${num(r.stats.timbunan_di_atas_ambang_m3, 1)}</b><div class="muted" style="font-size:11px">selisih > ${num(r.stats.ambang_perubahan_m, 2)} m</div>` : '—'},
      {l:'', f:r => `<button class="sm ghost" onclick="showDiff('${r.id}')">Peta selisih</button>`}], 'Belum ada perhitungan volume')}
-     <div class="muted" style="font-size:12px;margin-top:6px">Metode grid TIN-ke-TIN (interpolasi linear di pusat sel). Untuk elevasi rencana datar tanpa batas, hasil juga dibandingkan dengan integrasi eksak per segitiga (setara TIN volume Civil 3D).</div></div>`;
+     <div class="muted" style="font-size:12px;margin-top:6px">Metode grid TIN-ke-TIN (interpolasi linear di pusat sel). Kolom galian dan timbunan menghitung semua selisih, termasuk derau ukur beberapa sentimeter yang di lahan luas menumpuk menjadi volume semu; kolom di atas ambang hanya menghitung selisih yang melewati ambang, jadi lebih tepat untuk dua survei lapangan. Lapisan yang lebih tipis dari ambang tidak terhitung di sana. Untuk elevasi rencana datar tanpa batas, hasil juga dibandingkan dengan integrasi eksak per segitiga (setara TIN volume Civil 3D).</div></div>`;
 }
 async function signed(prod) { if (!prod?.path) return null; const {data} = await sb.storage.from(prod.bucket).createSignedUrl(prod.path, 3600); return data?.signedUrl; }
 async function terrainMap(s, cmps) {

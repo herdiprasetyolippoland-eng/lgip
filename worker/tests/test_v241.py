@@ -42,6 +42,7 @@ cek("Daftar lisensi pihak ketiga tersedia", os.path.exists(os.path.join(AKAR, "P
 # ============================== B. mesin terrain ==============================
 R = np.random.default_rng(241)
 E0, N0 = 680123.4, 9300456.7
+TOL = 1.5e-4      # titik potong dibulatkan ke ketelitian LandXML (0,1 mm), jadi letaknya di garis sampai 0,07 mm
 
 
 def luas(V, F):
@@ -58,14 +59,14 @@ def periksa(v, s, V, F):
     P = V[:, :2] - V[0, :2]; fx = set(); hilang = zsalah = bad = 0
     for k in range(len(s)):
         a, b = v[s[k, 0]], v[s[k, 1]]; d = b[:2] - a[:2]; L2 = (d ** 2).sum(); w = V[:, :2] - a[:2]; u = (w * d).sum(1) / L2; j = np.abs(w[:, 0] * d[1] - w[:, 1] * d[0]) / np.sqrt(L2)
-        on = np.flatnonzero((j < 2e-6) & (u > -1e-9) & (u < 1 + 1e-9)); on = on[np.argsort(u[on])]
+        on = np.flatnonzero((j < TOL) & (u > -1e-9) & (u < 1 + 1e-9)); on = on[np.argsort(u[on])]
         for p, q in zip(on[:-1], on[1:]):
             e = (min(p, q), max(p, q)); fx.add(e); hilang += e not in E
     for i in range(len(v), len(V)):                       # titik potong: tinggi dari breakline yang paling dulu di daftar
         for k in range(len(s)):
             a, b = v[s[k, 0]], v[s[k, 1]]; d = b[:2] - a[:2]; L2 = (d ** 2).sum(); w = V[i, :2] - a[:2]; u = (w * d).sum() / L2
-            if 0 <= u <= 1 and abs(w[0] * d[1] - w[1] * d[0]) / np.sqrt(L2) < 2e-6:
-                zsalah += abs(V[i, 2] - (a[2] + u * (b[2] - a[2]))) > 1e-6; break
+            if 0 <= u <= 1 and abs(w[0] * d[1] - w[1] * d[0]) / np.sqrt(L2) < TOL:
+                zsalah += abs(V[i, 2] - (a[2] + u * (b[2] - a[2]))) > 1e-4; break
         else: zsalah += 1
     for (a, b), op in E.items():
         if len(op) != 2 or (a, b) in fx: continue

@@ -50,7 +50,7 @@ c.execute("""insert into projects (id, code, name, region_id, status, utm_epsg, 
              st_multi(st_transform(st_makeenvelope(655000,9309000,655400,9309400,32748),4326)), current_date-5, current_date+20)""", (PID,))
 
 print("== Struktur dan hak ==")
-check("Sembilan jenis olah, 60 parameter, 9 kode galat, mode awal peringatan", one("select count(*) from ref_jenis_olah") == 9 and one("select count(*) from ref_param_olah") == 60 and one("select count(*) from ref_galat") == 9 and one("select value #>> '{}' from app_setting where key='param_mode'") == "peringatan")
+check("Sembilan jenis olah, 61 parameter, 9 kode galat, mode awal peringatan", one("select count(*) from ref_jenis_olah") == 9 and one("select count(*) from ref_param_olah") == 61 and one("select count(*) from ref_galat") == 9 and one("select value #>> '{}' from app_setting where key='param_mode'") == "peringatan")
 check("Tujuh kolom baru di antrean semuanya boleh kosong; daftar status tidak berubah", one("select count(*) from information_schema.columns where table_name='processing_jobs' and column_name in ('golongan_galat','ulang_setelah','tinjau','tinjau_oleh','tinjau_pada','tinjau_catatan','param_masalah') and is_nullable='YES'") == 7 and "cancelled" in one("select pg_get_constraintdef(oid) from pg_constraint where conrelid='processing_jobs'::regclass and pg_get_constraintdef(oid) like '%queued%'"))
 anon(); x = [gagal(f"select count(*) from {t}") for t in ("ref_param_olah", "ref_jenis_olah", "ref_galat", "olah_galat")] + [gagal("select param_periksa('terrain','{}')"), gagal("select olah_rekap()"), gagal("select olah_gagal(gen_random_uuid(),'data','X','x')")]; sup()
 check("Tanpa login: tabel dan fungsi baru tidak bisa dipakai", all(x), x)
@@ -167,5 +167,5 @@ check("Tombol Ulangi (retry_job) tetap bekerja; kegagalan worker lama terhitung 
 bersih(); j = str(one("insert into processing_jobs (project_id, kind, params, requested_by) values (%s,'ingest','{}'::jsonb,%s) returning id", (PID, U_DP))); r = jalankan(j); n = notif()
 check("Ingest selesai mengirim satu notifikasi ke peminta (bukan PIC job itu)", r["status"] == "done" and [x["kind"] for x in n] == ["olah_selesai"], (r["status"], n))
 c.execute(open(os.path.join(os.path.dirname(__file__), "..", "..", "supabase", "61_v300.sql"), encoding="utf-8").read())
-check("Skrip dijalankan ulang: data induk yang diubah, catatan galat, dan pemicu tetap; tercatat di buku migrasi", one("select count(*) from olah_galat") > 10 and one("select count(*) from skema_migrasi where nomor = 61") == 1 and one("select count(*) from pg_trigger where tgname='trg_zz_olah_kabar'") == 1 and one("select count(*) from ref_param_olah") == 60)
+check("Skrip dijalankan ulang: data induk yang diubah, catatan galat, dan pemicu tetap; tercatat di buku migrasi", one("select count(*) from olah_galat") > 10 and one("select count(*) from skema_migrasi where nomor = 61") == 1 and one("select count(*) from pg_trigger where tgname='trg_zz_olah_kabar'") == 1 and one("select count(*) from ref_param_olah") == 61)
 print("HASIL v3.0.0: %d/%d uji lulus" % (sum(R), len(R))); sys.exit(0 if all(R) else 1)

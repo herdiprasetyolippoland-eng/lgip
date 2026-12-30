@@ -38,7 +38,10 @@ ASPECT_NAMES = ["Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Da
 # ---------------------------------------------------------------------------
 # Delaunay terbatas
 # ---------------------------------------------------------------------------
-def pecah_breakline(v: np.ndarray, seg: np.ndarray, tol: float = 1e-6, rapat: float = 0.001):
+DESIMAL = 4        # angka di belakang titik untuk koordinat simpul, sama dengan penulis LandXML (0,1 mm)
+
+
+def pecah_breakline(v: np.ndarray, seg: np.ndarray, tol: float = 1.5e-4, rapat: float = 0.001):
     """Menyiapkan breakline agar tidak ada yang bersilangan, sama dengan `pecah` di mesin terrain HP
     (field/www/tin.js): breakline yang melewati titik lain dipecah di titik itu, dan dua breakline yang
     bersilangan dipecah di titik potongnya. Tinggi titik potong diambil dari breakline yang lebih dulu
@@ -90,10 +93,18 @@ def pecah_breakline(v: np.ndarray, seg: np.ndarray, tol: float = 1e-6, rapat: fl
         for qq, rr, tt, kk, x, y, za, zb in zip(q.tolist(), r.tolist(), t.tolist(), k.tolist(), px.tolist(), py.tolist(), z1.tolist(), z2.tolist()):
             key = (round(x / rapat), round(y / rapat))
             idx = kunci.get(key)
+            if idx is None:                               # simpul yang jaraknya ≤ `rapat` bisa berada di kotak pembulatan sebelahnya
+                for kx in (-1, 0, 1):
+                    for ky in (-1, 0, 1):
+                        c = kunci.get((key[0] + kx, key[1] + ky))
+                        if idx is None and c is not None:
+                            cx, cy = v[c, :2] if c < n0 else tambah[c - n0][:2]
+                            if (cx - x) ** 2 + (cy - y) ** 2 <= rapat ** 2:
+                                idx = c
             if idx is None:
                 idx = n0 + len(tambah)
                 kunci[key] = idx
-                tambah.append((x, y, zb))
+                tambah.append((round(x, DESIMAL), round(y, DESIMAL), zb))
                 baru += 1
             if abs(za - zb) > 0.05:
                 beda += 1
@@ -137,6 +148,12 @@ def delaunay_terbatas(v: np.ndarray, seg: np.ndarray, info: dict | None = None):
     if n < 3 or np.linalg.matrix_rank(lok[:, :2] - lok[0, :2], tol=1e-9) < 2:
         raise ValueError("Semua titik berada pada satu garis, jadi surface belum bisa dibentuk")
     lok, seg2, baru, beda = pecah_breakline(lok, seg)
+    for _ in range(4):                                    # titik potong yang dibulatkan bisa menggeser garis sepersepuluh mm: ulangi sampai tidak ada yang bersilangan
+        lok, seg3, b2, _b = pecah_breakline(lok, seg2)
+        tetap = b2 == 0 and len(seg3) == len(seg2)
+        seg2 = seg3
+        if tetap:
+            break
     gagal = 0
     while True:
         t = cdt.Triangulation(cdt.VertexInsertionOrder.AUTO, cdt.IntersectingConstraintEdges.TRY_RESOLVE, 0.0)
@@ -163,7 +180,7 @@ def delaunay_terbatas(v: np.ndarray, seg: np.ndarray, info: dict | None = None):
     if len(va) < len(lok) or not (np.array_equal(va["x"][:len(lok)], lok[:, 0]) and np.array_equal(va["y"][:len(lok)], lok[:, 1])):
         raise RuntimeError("Urutan simpul hasil triangulasi berubah")
     V = np.empty((len(va), 3))
-    V[:, 0], V[:, 1] = va["x"] + asal[0], va["y"] + asal[1]
+    V[:, 0], V[:, 1] = np.round(va["x"] + asal[0], DESIMAL), np.round(va["y"] + asal[1], DESIMAL)
     V[:len(lok), 2] = lok[:, 2]
     V[:n, :2] = v[:, :2]                                  # titik masukan dikembalikan persis
     if len(V) > len(lok):                                 # titik potong yang masih ditambahkan pustaka: tinggi dari breakline terdekat yang lebih dulu
@@ -177,10 +194,69 @@ def delaunay_terbatas(v: np.ndarray, seg: np.ndarray, info: dict | None = None):
             dekat = np.flatnonzero(jarak <= 1e-6)
             k = int(dekat[0]) if len(dekat) else int(jarak.argmin())
             V[i, 2] = A[k, 2] + u[k] * (B[k, 2] - A[k, 2])
+    if len(V) > n:
+        # titik tambahan yang setelah dibulatkan jatuh di simpul yang sudah ada digabung ke simpul itu
+        kunci = {t: i for i, t in reversed(list(enumerate(map(tuple, np.round(V[:, :2] * 10 ** DESIMAL).astype(np.int64).tolist()))))}
+        ke = np.arange(len(V))
+        for i in range(n, len(V)):
+            ke[i] = kunci[tuple(np.round(V[i, :2] * 10 ** DESIMAL).astype(np.int64).tolist())]
+        F = ke[F]
+        F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0])]
     if info is not None:
         info["silang_beda_tinggi"] = int(beda)
         info["breakline_dilewati"] = int(gagal)
+        info["_sisi"] = seg2
     return V, F
+
+
+def _tajamkan_batas(V, F, sisi, boundary):
+    """Menyisipkan garis batas ke TIN. Simpul baru hanya di perpotongan batas dengan sisi TIN dan di sudut batas,
+    tingginya diambil dari segitiga yang dilewati, jadi bentuk permukaannya tidak berubah."""
+    e = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    garis = shapely.linestrings(np.stack([V[e[:, 0], :2], V[e[:, 1], :2]], axis=1))
+    pohon = shapely.STRtree(garis)
+    cincin = [r for g in getattr(boundary, "geoms", [boundary]) for r in (g.exterior, *g.interiors)]
+    ruas = np.vstack([np.stack([np.asarray(r.coords)[:-1, :2], np.asarray(r.coords)[1:, :2]], axis=1) for r in cincin])
+    dalam = mtri.LinearTriInterpolator(mtri.Triangulation(V[:, 0], V[:, 1], F), V[:, 2])
+    baru, seg, n = [], [], len(V)
+    for a, b in ruas:
+        d = b - a
+        L2 = float(d @ d)
+        if L2 < 1e-6:
+            continue
+        i = pohon.query(shapely.linestrings([a, b]), predicate="intersects")
+        p, q = V[e[i, 0]], V[e[i, 1]]
+        w = q[:, :2] - p[:, :2]
+        den = d[0] * w[:, 1] - d[1] * w[:, 0]
+        ok = np.abs(den) > 1e-9
+        p, q, w, den = p[ok], q[ok], w[ok], den[ok]
+        ap = p[:, :2] - a
+        t = (ap[:, 0] * w[:, 1] - ap[:, 1] * w[:, 0]) / den
+        k = np.clip((ap[:, 0] * d[1] - ap[:, 1] * d[0]) / den, 0, 1)
+        titik = np.column_stack([a + np.outer(t, d), p[:, 2] + k * (q[:, 2] - p[:, 2]), t])
+        ujung = np.array([[*a, 0, 0.0], [*b, 0, 1.0]])
+        ujung[:, 2] = np.ma.filled(dalam(ujung[:, 0], ujung[:, 1]).astype(float), np.nan)
+        titik = np.vstack([titik, ujung[np.isfinite(ujung[:, 2])]])
+        titik = titik[np.argsort(titik[:, 3])]
+        if len(titik) < 2:
+            continue
+        titik = titik[np.r_[True, np.diff(titik[:, 3]) * np.sqrt(L2) > 0.002]]      # lebih rapat dari 2 mm dianggap satu titik
+        m = n + sum(map(len, baru))
+        baru.append(titik[:, :3])
+        seg += [(m + j, m + j + 1) for j in range(len(titik) - 1)]
+    if not baru:
+        raise ValueError("Batas tidak memotong surface")
+    semua = np.vstack([V, *baru])
+    semua[:, :2] = np.round(semua[:, :2], DESIMAL)
+    _, dulu, balik = np.unique(np.round(semua[:, :2] / 0.001).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    s = balik.ravel()[np.vstack([np.asarray(sisi, int).reshape(-1, 2), np.array(seg, int).reshape(-1, 2)])]
+    info = {}
+    V2, F2 = delaunay_terbatas(semua[dulu], s[s[:, 0] != s[:, 1]], info)
+    if info["breakline_dilewati"]:
+        raise ValueError("Batas tidak bisa dipasang")
+    mtri.Triangulation(V2[:, 0], V2[:, 1], F2).get_trifinder()      # RuntimeError bila ada segitiga tumpang: pemanggil kembali ke cara lama
+    asli = balik.ravel()[np.asarray(sisi, int).reshape(-1, 2)]       # hanya breakline asli yang dilaporkan sebagai garis
+    return V2, F2, asli[asli[:, 0] != asli[:, 1]]
 
 
 # ---------------------------------------------------------------------------
@@ -190,6 +266,24 @@ class TIN:
     def __init__(self, xyz: np.ndarray, tris: np.ndarray):
         self.xyz = np.asarray(xyz, float)
         self.tris = np.asarray(tris, int)
+        self.dibuang = 0                                  # segitiga cacat yang dibuang (hanya terjadi pada berkas dari luar)
+        self.garis = np.empty((0, 2), int)                # sisi breakline, indeks simpul
+        try:
+            self._pasang()
+        except RuntimeError:                              # segitiga terbalik atau tanpa luas: buang, lalu coba sekali lagi
+            p = self.xyz[self.tris][:, :, :2]
+            a = (p[:, 1, 0] - p[:, 0, 0]) * (p[:, 2, 1] - p[:, 0, 1]) - (p[:, 1, 1] - p[:, 0, 1]) * (p[:, 2, 0] - p[:, 0, 0])
+            baik = a * (np.sign(np.median(a)) or 1) > 1e-9
+            self.dibuang = int((~baik).sum())
+            if self.dibuang > 0.02 * len(baik) or not baik.any():
+                raise ValueError(f"Surface cacat: {self.dibuang} dari {len(baik)} segitiga terbalik atau tanpa luas. Bangun ulang surface-nya.") from None
+            self.tris = self.tris[baik]
+            try:
+                self._pasang()
+            except RuntimeError as e:
+                raise ValueError("Surface memuat segitiga yang saling tumpang. Bangun ulang surface-nya.") from e
+
+    def _pasang(self):
         self._tri = mtri.Triangulation(self.xyz[:, 0], self.xyz[:, 1], self.tris)
         self._interp = mtri.LinearTriInterpolator(self._tri, self.xyz[:, 2])
 
@@ -211,16 +305,27 @@ class TIN:
             segs += [(off + i, off + i + 1) for i in range(len(line) - 1)]
             off += len(line)
         allp = np.vstack(pts)
+        allp[:, :2] = np.round(allp[:, :2], DESIMAL)      # sama dengan ketelitian LandXML: yang disimpan = yang dihitung
         key = np.round(allp[:, :2] / dedupe_tol).astype(np.int64)
         _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
         info["titik_masuk"] = int(len(allp))
         info["titik_duplikat_xy"] = int(len(allp) - len(first))
+        beda = np.abs(allp[:, 2] - allp[first][inv.ravel(), 2])
+        info["duplikat_beda_tinggi"] = int((beda > 0.05).sum())      # titik kembar yang tingginya berbeda > 5 cm; yang dipakai titik pertama
         v = allp[first]
         s = np.array([(inv[a], inv[b]) for a, b in segs if inv[a] != inv[b]], int).reshape(-1, 2)
         if len(v) < 3:
             raise ValueError("Titik terlalu sedikit untuk membentuk surface")
         V, F = delaunay_terbatas(v, s, info)
         info["titik_steiner"] = int(len(V) - len(v))
+        info["batas_tajam"] = False
+        if boundary is not None:                          # titik potong batas dengan sisi TIN dijadikan simpul, supaya tepi surface tepat di garis batas
+            try:
+                V2, F2, S2 = _tajamkan_batas(V, F, info.pop("_sisi"), boundary)
+                info["_sisi"], info["batas_tajam"], info["titik_batas"] = S2, True, int(len(V2) - len(V))
+                V, F = V2, F2
+            except (ValueError, RuntimeError):            # gagal: kembali ke pemangkasan menurut titik berat segitiga
+                V, F = delaunay_terbatas(v, s, info)
         # pangkas segitiga di luar batas / sisi terlalu panjang (tepi cembung)
         keep = np.ones(len(F), bool)
         if boundary is not None:
@@ -234,7 +339,9 @@ class TIN:
         used = np.unique(F)
         remap = -np.ones(len(V), int)
         remap[used] = np.arange(len(used))
+        sisi = info.pop("_sisi")
         tin = cls(V[used], remap[F])
+        tin.garis = remap[sisi][(remap[sisi] >= 0).all(1)] if len(sisi) else sisi
         tin.info = info
         tin.n_breaklines = len(breaklines or [])
         return tin
@@ -426,31 +533,101 @@ def contours(tin: TIN, minor: float, major: float):
 # ---------------------------------------------------------------------------
 # Anomali TIN
 # ---------------------------------------------------------------------------
-def anomalies(tin: TIN, names: list[str] | None, k: float = 4.0, min_abs: float = 1.0, steep_pct: float = 100.0):
+def _janggal(tin: TIN):
+    """Selisih tinggi tiap simpul terhadap tetangganya, tanpa menuduh lereng dan dinding.
+    Titik biasa dibandingkan dengan bidang yang paling cocok melalui tetangganya; karena sisi TIN tidak menyeberangi breakline,
+    tetangga itu berada di sisi lereng yang sama. Simpul breakline dibandingkan dengan garisnya sendiri (simpul sebelum dan sesudah).
+    Hasil: fungsi hitung(z, simpul) -> (selisih, selisih terbobot), daftar tetangga, dan simpul yang dinilai."""
+    n = len(tin.xyz)
+    e = np.sort(np.vstack([tin.tris[:, [0, 1]], tin.tris[:, [1, 2]], tin.tris[:, [2, 0]]]), 1)
+    e, c = np.unique(e, axis=0, return_counts=True)
+    tepi = np.zeros(n, bool)
+    tepi[e[c == 1].ravel()] = True
+    p, q = np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]]
+    urut = np.argsort(p, kind="stable")
+    p, q = p[urut], q[urut]
+    awal = np.searchsorted(p, np.arange(n + 1))
+    xy = tin.xyz[:, :2]
+    lg = np.zeros(n, bool)
+    if len(tin.garis):
+        lg[tin.garis.ravel()] = True
+    sblh = {}
+    for a, b in tin.garis.tolist():
+        sblh.setdefault(a, set()).add(b)
+        sblh.setdefault(b, set()).add(a)
+    lurus = {}                                            # simpul breakline yang punya tepat dua tetangga segaris (belok < 45 derajat)
+    for i, t in sblh.items():
+        if len(t) == 2:
+            a, b = t
+            u, w = xy[i] - xy[a], xy[b] - xy[i]
+            la, lb = np.hypot(*u), np.hypot(*w)
+            if la > 0 and lb > 0 and (u @ w) / (la * lb) > 0.707:
+                lurus[i] = (a, b, la / (la + lb))
+    d = xy[q] - xy[p]
+    M = np.zeros((n, 3, 3))
+    for a, b, v in ((0, 0, np.ones(len(p))), (0, 1, d[:, 0]), (0, 2, d[:, 1]), (1, 1, d[:, 0] ** 2), (1, 2, d[:, 0] * d[:, 1]), (2, 2, d[:, 1] ** 2)):
+        M[:, a, b] = M[:, b, a] = np.bincount(p, v, n)
+    derajat = np.diff(awal)
+    nilai = ~tepi & ~lg & (derajat >= 4) & (np.abs(np.linalg.det(M)) > 1e-6)
+    inv = np.zeros_like(M)
+    inv[nilai] = np.linalg.inv(M[nilai])
+    ragam = np.sqrt(1 + np.clip(inv[:, 0, 0], 0, None))   # makin timpang letak tetangga, makin longgar penilaiannya
+
+    def semua(z):
+        k = np.stack([np.bincount(p, z[q] * v, n) for v in (np.ones(len(p)), d[:, 0], d[:, 1])], 1)
+        dev = np.where(nilai, z - np.einsum("ij,ij->i", inv[:, 0, :], k), 0.0)
+        for i, (a, b, w) in lurus.items():
+            dev[i] = z[i] - (z[a] * (1 - w) + z[b] * w)
+        return dev
+
+    def satu(z, i):
+        if i in lurus:
+            a, b, w = lurus[i]
+            return z[i] - (z[a] * (1 - w) + z[b] * w)
+        if not nilai[i]:
+            return 0.0
+        s_ = slice(awal[i], awal[i + 1])
+        zq = z[q[s_]]
+        return z[i] - inv[i, 0] @ np.array([zq.sum(), (zq * d[s_, 0]).sum(), (zq * d[s_, 1]).sum()])
+
+    terkait = lambda i: set(q[awal[i]:awal[i + 1]].tolist()) | sblh.get(i, set())
+    return semua, satu, terkait, ragam, nilai | np.isin(np.arange(n), list(lurus)), lg
+
+
+def anomalies(tin: TIN, names: list[str] | None, k: float = 4.0, min_abs: float = 0.3, steep_pct: float = 100.0):
+    """Titik janggal ditandai satu per satu dari yang paling menyimpang; sesudah satu ditandai, tetangganya dinilai ulang
+    tanpa titik itu, sehingga satu titik salah tidak menyeret tetangganya."""
     out = []
-    edges = np.vstack([tin.tris[:, [0, 1]], tin.tris[:, [1, 2]], tin.tris[:, [2, 0]]])
-    edges = np.unique(np.sort(edges, 1), axis=0)
-    nb = [[] for _ in range(len(tin.xyz))]
-    for a, b in edges:
-        nb[a].append(b)
-        nb[b].append(a)
-    z = tin.xyz[:, 2]
-    dev = np.array([z[i] - np.median(z[n]) if len(n) >= 3 else 0.0 for i, n in enumerate(nb)])
-    mad = 1.4826 * np.median(np.abs(dev - np.median(dev))) or 0.01
+    z = tin.xyz[:, 2].copy()
+    semua, satu, terkait, ragam, dinilai, lg = _janggal(tin)
+    dev = semua(z)
+    bobot = np.where(dinilai, np.abs(dev) / ragam, 0.0)
+    mad = (1.4826 * np.median(np.abs(dev[dinilai] - np.median(dev[dinilai]))) if dinilai.any() else 0.0) or 0.01
     thr = max(k * mad, min_abs)
-    for i in np.where(np.abs(dev) > thr)[0]:
-        out.append({"kind": "spike_vertex", "severity": "warning", "x": tin.xyz[i, 0], "y": tin.xyz[i, 1], "z": z[i],
-                    "value": float(dev[i]), "point_no": names[i] if names and i < len(names) else None,
-                    "message": f"Simpul {'naik' if dev[i] > 0 else 'turun'} {abs(dev[i]):.2f} m dari median tetangga (ambang {thr:.2f} m)"})
+    for _ in range(5000):
+        i = int(bobot.argmax())
+        if bobot[i] <= thr:
+            break
+        dv = float(satu(z, i))
+        out.append({"kind": "spike_vertex", "severity": "warning", "x": tin.xyz[i, 0], "y": tin.xyz[i, 1], "z": tin.xyz[i, 2],
+                    "value": dv, "point_no": names[i] if names and i < len(names) else None,
+                    "message": f"{'Titik breakline' if lg[i] else 'Titik'} {'naik' if dv > 0 else 'turun'} {abs(dv):.2f} m dari {'garisnya' if lg[i] else 'permukaan di sekitarnya'} (ambang {thr:.2f} m)"})
+        z[i] -= dv
+        bobot[i] = 0.0
+        dinilai[i] = False
+        for j in terkait(i):
+            if dinilai[j]:
+                bobot[j] = abs(satu(z, j)) / ragam[j]
     a2, a3, slope, asp, P = tin.tri_geom()
     # segitiga yang menyentuh tepi luar TIN (sliver di batas) bukan indikasi kesalahan data → dilewati
     e_all = np.sort(np.stack([tin.tris[:, [0, 1]], tin.tris[:, [1, 2]], tin.tris[:, [2, 0]]], 1), axis=2)
-    uniq, inv, cnt = np.unique(e_all.reshape(-1, 2), axis=0, return_inverse=True, return_counts=True)
+    _, inv, cnt = np.unique(e_all.reshape(-1, 2), axis=0, return_inverse=True, return_counts=True)
     on_hull = (cnt[inv.ravel()] == 1).reshape(-1, 3).any(1)
-    for j in np.where((slope > steep_pct) & ~on_hull)[0]:
+    antar_garis = lg[tin.tris].all(1)                     # lereng, dinding, dan tebing yang dibatasi breakline memang curam
+    for j in np.where((slope > steep_pct) & ~on_hull & ~antar_garis)[0]:
         c = P[j].mean(0)
         out.append({"kind": "steep_triangle", "severity": "info", "x": c[0], "y": c[1], "z": c[2], "value": float(slope[j]),
-                    "point_no": None, "message": f"Segitiga lereng {slope[j]:.0f}% (> {steep_pct:.0f}%) — cek breakline / titik salah"})
+                    "point_no": None, "message": f"Segitiga lereng {slope[j]:.0f}% (> {steep_pct:.0f}%) dan tidak dibatasi breakline — cek breakline / titik salah"})
     return out, float(thr)
 
 

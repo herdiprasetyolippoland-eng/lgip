@@ -512,7 +512,7 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
     job.progress(55, "Kontur dari TIN")
     cons = T.contours(tin, minor, major)
     job.progress(60, "Anomali")
-    anom, thr = T.anomalies(tin, names, k=float(p.get("anomaly_k", 4)), min_abs=float(p.get("anomaly_min_abs", 1.0)),
+    anom, thr = T.anomalies(tin, names, k=float(p.get("anomaly_k", 4)), min_abs=float(p.get("anomaly_min_abs", 0.3)),
                             steep_pct=float(p.get("steep_pct", 100)))
     st["anomali"] = {"jumlah": len(anom), "ambang_spike_m": thr,
                      "spike": sum(a["kind"] == "spike_vertex" for a in anom), "segitiga_curam": sum(a["kind"] == "steep_triangle" for a in anom)}
@@ -584,6 +584,26 @@ def _safe(s: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in s)[:60]
 
 
+def titik_janggal(job: Job, surface_id) -> set:
+    """Titik yang ditandai janggal di surface yang dipilih, berikut yang sudah dikeluarkan pada pembangunan sebelumnya.
+    Dikenali dari koordinat dan tingginya (mm), bukan dari nomor titik, karena nomor bisa berulang di berkas lain."""
+    out, sudah = set(), set()
+    while surface_id and str(surface_id) not in sudah and len(sudah) < 20:
+        sudah.add(str(surface_id))
+        s = job.q1("select params from surfaces where id=%s and project_id=%s", (surface_id, job.project["id"]))
+        if not s:
+            raise JobError("Surface asal titik janggal tidak ditemukan di proyek ini")
+        for r in job.q("""select st_x(g) x, st_y(g) y, z from (select st_transform(geom, %s) g, z from terrain_anomalies
+                          where surface_id=%s and kind='spike_vertex' and geom is not null) t""", (job.epsg, surface_id)):
+            out.add((float(r["x"]), float(r["y"]), float(r["z"])))
+        surface_id = (s["params"] or {}).get("tanpa_janggal_dari")
+    return out
+
+
+def _di(pt, buang) -> bool:
+    return any(abs(pt[0] - x) < 0.002 and abs(pt[1] - y) < 0.002 and abs(pt[2] - z) < 0.002 for x, y, z in buang)
+
+
 def handle_terrain(job: Job):
     p = job.params
     files = job.row["input_file_ids"]
@@ -610,6 +630,13 @@ def handle_terrain(job: Job):
             bls = list(bls) + sop_bl
             job.log(f"MPD-SVY-STD-01: {int(m.sum())} titik masuk surface, {len(sop_bl)} breakline dari kode garis, {nn} titik hanya digambar, {unk} kode di luar standar tidak dipakai"
                     + (f"; {arcs} busur didekati garis lurus" if arcs else ""))
+    buang = titik_janggal(job, p["tanpa_janggal_dari"]) if p.get("tanpa_janggal_dari") else set()
+    if buang:                                             # keputusan pengguna: titik ukur tetap tersimpan, hanya tidak dipakai di surface ini
+        m = np.array([not _di(t, buang) for t in xyz])
+        nomor = [n for n, k in zip(names, m) if not k]
+        xyz, names, codes = xyz[m], [n for n, k in zip(names, m) if k], [c for c, k in zip(codes, m) if k]
+        bls = [b for b in (np.array([t for t in ln if not _di(t, buang)], float).reshape(-1, 3) for ln in bls) if len(b) > 1]
+        job.log(f"Tanpa titik janggal: {len(nomor)} titik tidak dipakai ({', '.join(filter(None, nomor[:30]))}{', …' if len(nomor) > 30 else ''})")
     bnd, bnd_txt = resolve_boundary(job, p.get("boundary", "project"))
     if bnd is not None:
         bnd = bnd.buffer(float(p.get("boundary_buffer", 0)))
@@ -619,16 +646,22 @@ def handle_terrain(job: Job):
         raise JobError("Tidak ada segitiga tersisa — periksa batas / max_edge / zona UTM titik")
     job.log(f"TIN: {len(tin.xyz)} simpul, {len(tin.tris)} segitiga; duplikat XY {tin.info['titik_duplikat_xy']}, "
             f"dipangkas {tin.info['segitiga_dipangkas']}")
+    if tin.info.get("duplikat_beda_tinggi"):
+        job.log(f"Peringatan: {tin.info['duplikat_beda_tinggi']} titik kembar berbeda tinggi lebih dari 5 cm; yang dipakai titik yang diukur lebih dulu")
     # nama titik untuk simpul (urutan simpul TIN ≠ urutan titik) — cocokkan via koordinat
     key = {(round(x, 3), round(y, 3)): nm for (x, y, _), nm in zip(xyz, names)}
     vnames = [key.get((round(x, 3), round(y, 3)), "") for x, y, _ in tin.xyz]
+    obj = dxf_objects(job, files) if p.get("include_points", True) else None
+    if obj and buang:
+        obj["points"] = [t for t in obj["points"] if t[3] is None or not _di(t[1:4], buang)]
+        obj["lines"] = [(k, g) for k, g in ((k, [t for t in ln if not _di(t, buang)]) for k, ln in obj["lines"]) if len(g) > 1]
     pts_export = [(nm, x, y, z, c) for (x, y, z), nm, c in zip(xyz, names, codes)] if p.get("include_points", True) else None
     name = p.get("name") or f"EG {job.project['code']}"
     sid, st, ncons, nanom = _build_products(job, tin=tin, name=name, kind=p.get("kind", "EG"), sources=files, names=vnames,
                                             points_for_export=pts_export, breaklines=bls, boundary_txt=bnd_txt,
-                                            objects=dxf_objects(job, files) if p.get("include_points", True) else None,
+                                            objects=obj,
                                             method="TIN Delaunay terbatas + breakline (linear, tanpa smoothing)",
-                                            extra_stats={"tahap_sumber": stages, "batas": bnd_txt})
+                                            extra_stats={"tahap_sumber": stages, "batas": bnd_txt, **({"titik_janggal_dikeluarkan": nomor} if buang else {})})
     return {"surface_id": sid, "simpul": len(tin.xyz), "segitiga": len(tin.tris), "kontur": ncons, "anomali": nanom,
             "luas_2d_m2": st["luas_2d_m2"], "z_min": st["z_min"], "z_max": st["z_max"],
             "ringkasan": f"Surface {name}: {len(tin.tris)} segitiga, {ncons} garis kontur, {nanom} anomali, "
@@ -696,6 +729,10 @@ def handle_surface_compare(job: Job):
     thr = float(p.get("change_threshold", 0.10))
     res["perubahan_signifikan_m2"] = float((v & (np.abs(D) > thr)).sum() * A)
     res["ambang_perubahan_m"] = thr
+    # selisih di bawah ambang adalah derau ukur kedua survei; di lahan luas derau itu menumpuk menjadi galian dan timbunan semu
+    res["galian_di_atas_ambang_m3"] = float(-D[v & (D < -thr)].sum() * A)
+    res["timbunan_di_atas_ambang_m3"] = float(D[v & (D > thr)].sum() * A)
+    res["netto_di_atas_ambang_m3"] = res["timbunan_di_atas_ambang_m3"] - res["galian_di_atas_ambang_m3"]
     hist, edges = np.histogram(D[v], bins=20)
     res["histogram"] = [{"dari": float(edges[i]), "sampai": float(edges[i + 1]), "sel": int(hist[i])} for i in range(20)]
     tfm = __import__("rasterio.transform", fromlist=["from_origin"]).from_origin(x0, y1, cell, cell)
