@@ -290,7 +290,7 @@ class TIN:
     # -- konstruksi --
     @classmethod
     def build(cls, xyz: np.ndarray, breaklines: list[np.ndarray] | None = None, boundary: Polygon | None = None,
-              max_edge: float | None = None, dedupe_tol: float = 0.001):
+              max_edge: float | None = None, dedupe_tol: float = 0.001, tepi_sisi: float | None = None, tepi_sudut: float | None = None):
         """Delaunay terbatas (pustaka CDT): breakline menjadi sisi TIN, tanpa titik tambahan kecuali
         di perpotongan breakline. Titik dengan XY sama (≤ 1 mm) diambil yang pertama."""
         info = {}
@@ -336,6 +336,10 @@ class TIN:
             keep &= e.max(1) <= max_edge
         info["segitiga_dipangkas"] = int((~keep).sum())
         F = F[keep]
+        if (tepi_sisi or tepi_sudut) and len(F):
+            buang = kupas_tepi(V, F, tepi_sisi, tepi_sudut)
+            info["segitiga_tepi_dibuang"] = int(buang.sum())
+            F = F[~buang]
         used = np.unique(F)
         remap = -np.ones(len(V), int)
         remap[used] = np.arange(len(used))
@@ -401,6 +405,47 @@ def _ring_area(r):
 # ---------------------------------------------------------------------------
 # Raster
 # ---------------------------------------------------------------------------
+def kupas_tepi(V: np.ndarray, F: np.ndarray, sisi_maks: float | None = None, sudut_maks: float | None = None) -> np.ndarray:
+    """Segitiga tepi yang dibuang, dikupas dari luar ke dalam (v3.8.0). Sudut di depan sisi tepi diperiksa dulu, lalu sisi terpanjang.
+    Celah di tengah lahan tidak pernah berlubang karena hanya tepi luar yang dikupas. Aturan yang sama ada di web/vt_mesin.js."""
+    buang = np.zeros(len(F), bool)
+    P = V[:, :2]
+    d = [np.linalg.norm(P[F[:, k]] - P[F[:, (k + 1) % 3]], axis=1) for k in range(3)]        # sisi k = simpul k ke k+1
+    maks = np.max(d, axis=0)
+    tetangga: dict = {}
+    for i, t in enumerate(F.tolist()):
+        for k in range(3):
+            tetangga.setdefault((min(t[k], t[(k + 1) % 3]), max(t[k], t[(k + 1) % 3])), []).append(i)
+    jumlah = {q: len(s) for q, s in tetangga.items()}
+    FL = F.tolist()
+    kunci = lambda i, k: (min(FL[i][k], FL[i][(k + 1) % 3]), max(FL[i][k], FL[i][(k + 1) % 3]))
+    for sudut in (True, False):
+        if not (sudut_maks if sudut else sisi_maks):
+            continue
+        T_ = [i for q, s in tetangga.items() if jumlah[q] == 1 for i in s if not buang[i]]
+        while T_:
+            i = T_.pop()
+            if buang[i]:
+                continue
+            for k in range(3):
+                if jumlah[kunci(i, k)] != 1:
+                    continue
+                if sudut:
+                    t, p, r = d[k][i], d[(k + 1) % 3][i], d[(k + 2) % 3][i]
+                    if math.degrees(math.acos(max(-1.0, min(1.0, (p * p + r * r - t * t) / (2 * p * r or 1e-12))))) > sudut_maks:
+                        break
+                elif maks[i] > sisi_maks:
+                    break
+            else:
+                continue
+            buang[i] = True
+            for k in range(3):
+                q = kunci(i, k)
+                jumlah[q] -= 1
+                T_ += [j for j in tetangga[q] if not buang[j]]
+    return buang
+
+
 def auto_cell(tin: TIN) -> float:
     a2 = tin.tri_geom()[0].sum()
     s = math.sqrt(a2 / max(len(tin.xyz), 1)) / 2

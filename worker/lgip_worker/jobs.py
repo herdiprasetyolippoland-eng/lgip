@@ -647,11 +647,13 @@ def handle_terrain(job: Job):
     if bnd is not None:
         bnd = bnd.buffer(float(p.get("boundary_buffer", 0)))
     job.progress(15, f"Triangulasi {len(xyz)} titik, {len(bls)} breakline, batas: {bnd_txt}")
-    tin = T.TIN.build(xyz, bls, bnd, p.get("max_edge"))
+    tin = T.TIN.build(xyz, bls, bnd, p.get("max_edge"), tepi_sisi=p.get("tepi_sisi_maks"), tepi_sudut=p.get("tepi_sudut_maks"))
     if len(tin.tris) == 0:
         raise JobError("Tidak ada segitiga tersisa — periksa batas / max_edge / zona UTM titik")
     job.log(f"TIN: {len(tin.xyz)} simpul, {len(tin.tris)} segitiga; duplikat XY {tin.info['titik_duplikat_xy']}, "
             f"dipangkas {tin.info['segitiga_dipangkas']}")
+    if tin.info.get("segitiga_tepi_dibuang"):
+        job.log(f"Tepi dirapikan: {tin.info['segitiga_tepi_dibuang']} segitiga dibuang (sisi maks {p.get('tepi_sisi_maks') or '-'} m, sudut maks {p.get('tepi_sudut_maks') or '-'} derajat)")
     if tin.info.get("duplikat_beda_tinggi"):
         job.log(f"Peringatan: {tin.info['duplikat_beda_tinggi']} titik kembar berbeda tinggi lebih dari 5 cm; yang dipakai titik yang diukur lebih dulu")
     # nama titik untuk simpul (urutan simpul TIN ≠ urutan titik) — cocokkan via koordinat
