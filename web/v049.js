@@ -49,18 +49,7 @@ loadMaster = async function () {
   if (S.scope.sow.length) [JOB_TYPES_L, JOB_TYPES_S].forEach(T => { const keep = T.filter(([k]) => S.scope.sow.includes(jtOf(k).sow_code)); T.splice(0, 99, ...keep); });
   S.refRole = (S.refRole || []).filter(r => r.code !== 'SH'); S.sow = (S.sow || []).filter(s => !['01','04','13'].includes(s.code));
 };
-const _assign49 = window.assignForm;      // blok dipilih → PIC & asisten pemegang blok terisi
-window.assignForm = async (id, pre) => {
-  await _assign49(id, pre); if (id) return;
-  const [sc, pe] = await Promise.all([run(sb.from('location_scope').select('location_id,personnel_id,duty')), run(sb.from('personnel').select('id,profile_id'))]), acc = p => pe.find(x => x.id === p)?.profile_id;
-  const L = $('#f_location'), A = $('#f_assigned_to'), T = $('#f_team_member_ids'); if (!L || !A) return;
-  L.addEventListener('change', () => { const l = S.loc.find(x => x.status === 'baku' && x.name.toLowerCase() === L.value.trim().toLowerCase()); if (!l) return;
-    const mine = sc.filter(s => s.location_id === l.id), pic = mine.filter(s => s.duty === (pre?.category === 'studio' ? 'dp' : 'pic')).map(s => acc(s.personnel_id)).find(x => x && [...A.options].some(o => o.value === x));
-    if (pic) { A.value = pic; toast('PIC diisi dari pembagian wilayah — boleh diganti'); }
-    const as = mine.filter(s => s.duty === 'asisten').map(s => acc(s.personnel_id)); if (T) [...T.options].forEach(o => { if (as.includes(o.value)) o.selected = true; }); });
-  // semua blok bisa dipilih, tidak hanya milik tim proyek
-  const dl = $('#dlLoc'); if (dl) dl.innerHTML = S.loc.map(l => `<option value="${esc(l.name)}">${esc(l.code)} · ${esc(S.areas.find(a => a.code === l.area_code)?.name || 'usulan')}</option>`).join('');
-};
+      // blok dipilih → PIC & asisten pemegang blok terisi
 
 // ---------- alur terintegrasi & status realtime ----------
 const FLOW = [['Work Order', 'Section Head', 'workorders', null], ['Usulan & penerimaan job', 'Section Head / PIC', 'board', ['sh_usulan','pic_terima','dp_terima_job']], ['Akuisisi lapangan', 'PIC Surveyor', 'board', ['pic_ukur','pic_hold']], ['Kirim data', 'PIC Surveyor', 'board', ['pic_kirim','pic_ulang']],

@@ -16,7 +16,6 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 const _lm50 = loadMaster;
 loadMaster = async function () {
   await _lm50();
-  { const {data} = await sb.from('assignments').select('id,job_code_lama').not('job_code_lama', 'is', null); S.lama = Object.fromEntries((data || []).map(x => [x.id, x.job_code_lama])); }
   const [d, s, w] = await Promise.all([sb.from('ref_division').select('*').eq('active', true).order('sort').order('name'), sb.from('app_setting').select('*'), sb.rpc('wo_can_create')]);
   S.div = d.data || []; S.set = Object.fromEntries((s.data || []).map(x => [x.key, x.value])); S.canWO = w.data === true; S.dict.sort((a, b) => a.sort - b.sort);
   document.body.classList.toggle('usul', S.set.usulan_job === true);

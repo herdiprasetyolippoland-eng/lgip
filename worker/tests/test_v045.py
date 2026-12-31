@@ -34,7 +34,7 @@ check("NIK tidak bisa disisipkan surveyor", (as_user(V), fails("insert into pers
 as_user(H); q("insert into work_orders(source,title,job_type,region_id,priority) values ('masterplanning','Batas blok A','batas',%s,2)", (kwc,))
 w = q("select * from v_work_orders where title='Batas blok A'")[0]; check("SOW Work Order terisi dari jenis pekerjaan (batas → 06)", w["sow_code"] == "06" and w["sow_name"], w["sow_code"])
 def job(title, **k):
-    a = uuid.uuid4(); r = dict(id=a, project_id=pr, title=title, job_type="topografi", category="lapangan", assigned_to=V, priority=2, work_date="2026-01-02", due_date="2026-01-03"); r.update(k)
+    a = uuid.uuid4(); r = dict(id=a, project_id=pr, title=title, job_type="topografi", category="lapangan", assigned_to=V, work_date="2026-01-02", due_date="2026-01-03"); r.update(k)
     q(f"insert into assignments({','.join(r)}) values ({','.join(['%s']*len(r))})", list(r.values())); return a
 def stg(a): r = q("select stage_code s, progress_pct p from v_job_stage where id=%s", (a,))[0]; return r["s"], int(r["p"] or 0)
 a = job("J1", work_order_id=w["id"]); j = q("select sow_code from assignments where id=%s", (a,))[0]["sow_code"]; check("SOW job mewarisi Work Order", j == "06", j)

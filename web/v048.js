@@ -31,32 +31,6 @@ function wireJob(getReg) {   // lokasi baku, nama job & tenggat terisi sesuai je
 const PREV = {type:'html', html:'<div id="jobPrev" style="background:var(--chip);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:12.5px"></div>'};
 
 // ---------- formulir job Section Head ----------
-window.assignForm = async (id, pre = {}) => {
-  let a = {priority:2, work_date:todayW(), category:'lapangan', ...pre};
-  if (id) a = await run(sb.from('assignments').select('*').eq('id', id).single());
-  const studio = a.category === 'studio';
-  const [wos, lv] = await Promise.all([run(sb.from('work_orders').select('id,code,title').in('status', ['baru','diproses']).order('code')),
-    run(sb.from('leaves').select('profile_id,start_date,end_date,kind').gte('end_date', todayW()))]);
-  const away = u => lv.filter(l => l.profile_id === u).map(l => ` · ${l.kind} ${fmtD(l.start_date)}–${fmtD(l.end_date)}`).join('');
-  const ppl = S.profiles.filter(u => u.active && (studio ? u.role === 'data_processor' : FIELD.includes(u.role))).map(u => [u.id, `${u.full_name} — ${regCode(u.region_id)} · ${ROLE[u.role]}${away(u.id)}`]);
-  form(id ? `Ubah ${a.job_code || 'job'}` : studio ? 'Job studio baru (Data Processing)' : 'Job lapangan baru (Surveyor)', [
-    {type:'row', items:[{n:'work_order_id', l:'Work Order', type:'select', v:a.work_order_id, opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])}, {n:'project_id', l:'Proyek', type:'select', req:1, v:a.project_id, opts:projOpts(), hint:'Belum ada proyek: pilih <TIM>-LINTAS'}]},
-    {type:'row', items:[{n:'job_type', l:'Klasifikasi job', type:'select', req:1, v:a.job_type, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}, {n:'location', l:'Lokasi (pilih dari daftar, atau ketik bila baru)', v:a.location_text, req:!studio && !id}]},
-    {n:'object', l:'Objek / bagian yang dikerjakan', v:a.object_name || (id ? null : a.title), req:!id, hint:id && !a.object_name ? `Nama sekarang: ${a.title}. Isi bila ingin memakai nama baku.` : 'mis. Blok A sisi barat, Kavling K6-11'}, PREV,
-    {n:'description', l:studio ? 'Instruksi pengolahan / keluaran yang diminta' : 'Instruksi lapangan', type:'textarea', rows:2, v:a.description}, sowField(a.sow_code),
-    {type:'row', items:[{n:'assigned_to', l:studio ? 'PIC Data Processing' : 'PIC Surveyor', type:'select', req:1, v:a.assigned_to, opts:ppl}, {n:'priority', l:'Prioritas', type:'select', req:1, v:a.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}]},
-    {n:'team_member_ids', l:studio ? 'Data Processing lain (opsional)' : 'Asisten / anggota tim (Ctrl+klik untuk banyak)', type:'multi', v:a.team_member_ids || [], opts:ppl},
-    {type:'row', items:[{n:'work_date', l:'Tanggal mulai', type:'date', v:a.work_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:a.due_date, req:1}, ...(studio ? [] : [{n:'target_points', l:'Estimasi jumlah titik (opsional)', type:'number', v:a.target_points}])]},
-    ...(id ? [{n:'status', l:'Status', type:'select', req:1, v:a.status, opts:['planned','in_progress','submitted','returned','approved','cancelled'].map(s => [s, STAT[s][0]])}] : [])
-  ], async d => {
-    if (d.due_date < d.work_date) throw new Error('Tenggat tidak boleh sebelum tanggal mulai.');
-    const {location, object, ...row} = d, loc = (location || '').trim(), hit = locList().find(l => l.name.toLowerCase() === loc.toLowerCase() && l.region_id === S.projects.find(p => p.id === d.project_id)?.region_id);
-    Object.assign(row, {category:a.category, priority:+d.priority, target_points:d.target_points ? +d.target_points : null, team_member_ids:(d.team_member_ids || []).filter(x => x !== d.assigned_to), location_text:loc || null, location_id:hit?.id || null, object_name:(object || '').trim() || null});
-    const jid = id || uid(); await run(id ? sb.from('assignments').update(row).eq('id', id) : sb.from('assignments').insert({id:jid, title:row.object_name || 'Job', ...row})); const r = await run(sb.from('assignments').select('job_code').eq('id', jid).single());
-    toast(id ? `${r.job_code} diperbarui` : `${r.job_code} diterbitkan — muncul di aplikasi PIC`); await loadMaster(); go(['workorders','home','board'].includes(S.page) ? S.page : 'assignments');
-  }, id ? 'Simpan' : 'Terbitkan job');
-  wireJob(() => S.projects.find(p => p.id === $('#f_project_id')?.value)?.region_id);
-};
 window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
   const studio = cat === 'studio', [wos] = await Promise.all([run(sb.from('work_orders').select('id,code,title').in('status', ['baru','diproses']).order('code')), muat12()]);
   const projs = S.projects.filter(p => p.region_id === S.me.region_id && ['active','draft'].includes(p.status)), rutin = projs.find(p => p.code.endsWith('-LINTAS'));
@@ -88,7 +62,7 @@ window.papan82 = async (kol0 = '*', nSelesai = 60, cari = '') => { const kol = k
   A.sort((a, b) => a.due_date && b.due_date ? ur24(a, b) : 0); return id.length ? [...A, ...await run(sb.from('v_job_board').select(kol).in('id', id.map(x => x.id)))] : A; };
 PAGES.board = async m => {
   const all = (await papan82('*', 60, S._bd?.q || '')).filter(r => r.step !== 'batal'), F = S._bd || {q:'', r:'', mine:false};
-  const rows = all.filter(r => (!F.r || r.region_code === F.r) && (!F.mine || myTurn(r)) && (!F.q || [r.job_code, S.lama?.[r.id], r.title, r.pic_name, r.wo_code, r.location_name].join(' ').toLowerCase().includes(F.q.toLowerCase())));
+  const rows = all.filter(r => (!F.r || r.region_code === F.r) && (!F.mine || myTurn(r)) && (!F.q || [r.job_code, r.title, r.pic_name, r.wo_code, r.location_name].join(' ').toLowerCase().includes(F.q.toLowerCase())));
   const mine = all.filter(myTurn).length, cols = ['Section Head','Surveyor','Data Processing','Selesai'], done = rows.filter(r => r.giliran === 'Selesai').sort((a, b) => (b.submitted_at || b.created_at).localeCompare(a.submitted_at || a.created_at)).slice(0, 15);
   m.innerHTML = `<style>.bd{display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:12px;overflow-x:auto}.bd h2{margin:0 0 8px;font-size:14px;display:flex;justify-content:space-between}
     .jc{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer}.jc:hover{border-color:var(--ink2)}.jc.late{border-left:4px solid var(--crit)}.jc .nx{margin:6px 0;font-weight:600;font-size:12.5px}</style>
@@ -123,7 +97,7 @@ window.jobCardOpen = async id => {
     ...pr.map(p => [p.submitted_at, `Laporan hasil olah ${userName(p.submitted_by)}`, p.summary + (p.issues ? ' · Kendala: ' + p.issues : '')]), ...pr.filter(p => p.reviewed_at).map(p => [p.reviewed_at, `Hasil olah ${p.status === 'approved' ? 'disetujui' : 'dikembalikan'}`, p.review_note]),
     [r.submitted_at, 'Diajukan selesai', r.submit_note], ...ap.map(x => [x.decided_at, `${x.entity_type === 'job_proposal' ? 'Usulan job' : 'Penyelesaian job'} ${x.decision === 'approved' ? 'disetujui' : 'dikembalikan'} — ${userName(x.decided_by)}`, x.note])].filter(e => e[0]).sort((x, y) => x[0].localeCompare(y[0]));
   const tl = r.category === 'studio' ? STEPS.map((s, i) => [2,3,4].includes(i) ? null : s) : STEPS;
-  $('#modalBox').innerHTML = `<div class="mono muted">${esc(r.job_code)}${r.wo_code ? ' · ' + esc(r.wo_code) : ''} · ${esc(r.project_code)}${S.lama?.[r.id] ? ` · kode lama ${esc(S.lama[r.id])}` : ''}</div><h1 style="margin:2px 0 6px">${esc(r.title)}</h1>
+  $('#modalBox').innerHTML = `<div class="mono muted">${esc(r.job_code)}${r.wo_code ? ' · ' + esc(r.wo_code) : ''} · ${esc(r.project_code)}</div><h1 style="margin:2px 0 6px">${esc(r.title)}</h1>
    <div>${prT(r.prio)}${tag(r.type_name || jobType(r.job_type), 'info')}${sowTag(r.sow_code)}${tag(r.tahap_nama || r.stage_name, tahapKind(r.tahap_kode))}${r.terlambat ? tag('Terlambat', 'crit') : ''}</div>
    <div style="display:flex;gap:3px;margin:14px 0 4px">${tl.map((s, i) => s ? `<div style="flex:1;border-top:4px solid ${i < n ? 'var(--good)' : i === n ? 'var(--warn)' : 'var(--line)'};padding-top:4px;font-size:11px;${i === n ? 'font-weight:700' : 'color:var(--ink2)'}">${s}</div>` : '').join('')}</div>
    ${['selesai','batal'].includes(r.step) ? '' : `<div style="background:var(--chip);border-radius:8px;padding:10px 12px;margin:10px 0"><b>Giliran ${esc(r.giliran)}${r.giliran_nama && r.giliran_nama !== r.giliran ? ' — ' + esc(r.giliran_nama) : ''}</b><div>${esc(r.langkah)}</div></div>`}

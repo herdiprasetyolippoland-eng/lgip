@@ -558,10 +558,8 @@ CREATE TABLE public.assignments (
     assigned_by uuid DEFAULT auth.uid(),
     work_date date DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta'::text))::date NOT NULL,
     due_date date NOT NULL,
-    area public.geometry(MultiPolygon,4326),
     target_points integer,
     target_area_ha numeric,
-    priority smallint DEFAULT 2 NOT NULL,
     status public.assignment_status DEFAULT 'planned'::public.assignment_status NOT NULL,
     progress_pct numeric DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -588,7 +586,6 @@ CREATE TABLE public.assignments (
     job_code text,
     location_id uuid,
     object_name text,
-    job_code_lama text,
     kerja jsonb DEFAULT '{}'::jsonb NOT NULL,
     klas text,
     tipe text,
@@ -607,7 +604,6 @@ CREATE TABLE public.assignments (
     CONSTRAINT assignments_durasi_hari_check CHECK (((durasi_hari >= 1) AND (durasi_hari <= 366))),
     CONSTRAINT assignments_job_approval_chk CHECK ((job_approval = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text]))),
     CONSTRAINT assignments_origin_chk CHECK ((origin = ANY (ARRAY['section_head'::text, 'surveyor'::text]))),
-    CONSTRAINT assignments_priority_check CHECK (((priority >= 1) AND (priority <= 3))),
     CONSTRAINT assignments_progress_pct_check CHECK (((progress_pct >= (0)::numeric) AND (progress_pct <= (100)::numeric)))
 );
 
@@ -666,13 +662,6 @@ COMMENT ON COLUMN public.assignments.work_date IS 'Tanggal mulai kerja';
 --
 
 COMMENT ON COLUMN public.assignments.due_date IS 'Tenggat';
-
-
---
--- Name: COLUMN assignments.priority; Type: COMMENT; Schema: public; Owner: -
---
-
-COMMENT ON COLUMN public.assignments.priority IS 'Tidak dipakai lagi sejak v3.6.0; menunggu dibuang. Urgensi permintaan ada di Work Order.';
 
 
 --
@@ -4386,8 +4375,7 @@ declare o jsonb; begin
     b as (select h.job_code, h.st, v.kolom, v.isi, v.hitungan from h, lateral (values ('Prioritas', 'P' || h.prio, 'P' || h.prio_h), ('Object', h.object_name, h.obj_h), ('Lokasi', h.location_text, h.lok_h), ('Tenggat', h.due_date::text, h.due_h::text), ('Aturan olah', h.job_type, h.jt_h),
       ('Judul', h.title, case when h.objek is not null then concat_ws(' · ', opsi_nama('type', h.tipe), h.lok_h, h.obj_h) else h.title end)) v(kolom, isi, hitungan) where v.isi is distinct from v.hitungan)
   select jsonb_build_object('job', (select count(*) from h), 'beda', coalesce((select jsonb_agg(jsonb_build_object('kode', job_code, 'kolom', kolom, 'isi', isi, 'hitungan', hitungan, 'berjalan', st not in ('approved', 'cancelled')) order by job_code, kolom) from b), '[]'),
-    'tanpa_object', (select count(*) from h where objek is null), 'kolom_lama', jsonb_build_object('area', (select count(*) from assignments where area is not null), 'job_code_lama', (select count(*) from assignments where job_code_lama is not null)),
-    'klasifikasi_tanpa_prioritas', (select count(*) from ref_job_opsi where grup = 'klasifikasi' and prioritas is null)) into o; return o; end $$;
+    'tanpa_object', (select count(*) from h where objek is null), 'klasifikasi_tanpa_prioritas', (select count(*) from ref_job_opsi where grup = 'klasifikasi' and prioritas is null)) into o; return o; end $$;
 
 
 --
@@ -6232,7 +6220,7 @@ declare k text := p->>'category'; l ref_location%rowtype; w work_orders%rowtype;
   if nullif(p->>'work_order_id', '') is not null then select * into w from work_orders where id = (p->>'work_order_id')::uuid and status in ('baru','diproses');
     if not found or p_region is not null and w.region_id is not null and w.region_id <> p_region then raise exception 'Work Order tidak aktif atau di luar wilayah Anda.'; end if; end if;
   r := jsonb_build_object('category', k, 'location_id', l.id, 'klas', p->>'klas', 'tipe', p->>'tipe', 'objek', p->>'objek', 'bagian', left(nullif(trim(p->>'bagian'), ''), 80), 'assigned_to', p->>'assigned_to', 'team_member_ids', to_jsonb(tm), 'work_date', p->>'work_date', 'due_date', p->>'due_date',
-    'priority', case when p->>'priority' in ('1','2','3') then (p->>'priority')::int else 2 end, 'description', left(nullif(trim(p->>'description'), ''), 4000), 'work_order_id', w.id, 'target_points', nullif(p->>'target_points', '')::int, 'target_area_ha', nullif(p->>'target_area_ha', '')::numeric,
+    'description', left(nullif(trim(p->>'description'), ''), 4000), 'work_order_id', w.id, 'target_points', nullif(p->>'target_points', '')::int, 'target_area_ha', nullif(p->>'target_area_ha', '')::numeric,
     'durasi_hari', nullif(p->>'durasi_hari', '')::int, 'durasi_penuh', coalesce((p->>'durasi_penuh')::boolean, false), 'spek', case when jsonb_typeof(p->'spek') = 'object' and length((p->'spek')::text) < 4000 then p->'spek' end, 'lanjutan_dari', nullif(p->>'lanjutan_dari', ''));
   return jsonb_strip_nulls(r); end $$;
 
@@ -7014,7 +7002,7 @@ begin
   if a.id is null or not can_see_assignment(p_assignment) then raise exception 'Penugasan tidak ditemukan'; end if;
   select id into v_id from processing_jobs where kind = 'qfield_package' and params->>'assignment_id' = p_assignment::text and status in ('queued','running') limit 1;
   if v_id is not null then return v_id; end if;
-  if a.area is null and qfield_center(p_assignment) is null and not exists (select 1 from projects where id = a.project_id and boundary is not null)
+  if qfield_center(p_assignment) is null and not exists (select 1 from projects where id = a.project_id and boundary is not null)
      and not exists (select 1 from survey_points where project_id = a.project_id and code in ('BM','CP')) then
     raise exception 'Area peta belum diketahui. Check-in dengan GPS di lokasi dulu, lalu minta paket lagi.'; end if;
   insert into processing_jobs (project_id, kind, params, requested_by) values (a.project_id, 'qfield_package', jsonb_build_object('assignment_id', a.id), auth.uid()) returning id into v_id;
@@ -16259,7 +16247,6 @@ CREATE VIEW public.v_job_board WITH (security_invoker='on') AS
     x.assigned_to,
     x.pic_name,
     x.team_member_ids,
-    x.priority,
     x.work_date,
     x.due_date,
     x.status,
@@ -16306,10 +16293,8 @@ CREATE VIEW public.v_job_board WITH (security_invoker='on') AS
                     a.assigned_by,
                     a.work_date,
                     a.due_date,
-                    a.area,
                     a.target_points,
                     a.target_area_ha,
-                    a.priority,
                     a.status,
                     a.progress_pct,
                     a.created_at,
@@ -16358,10 +16343,8 @@ CREATE VIEW public.v_job_board WITH (security_invoker='on') AS
                     b.assigned_by,
                     b.work_date,
                     b.due_date,
-                    b.area,
                     b.target_points,
                     b.target_area_ha,
-                    b.priority,
                     b.status,
                     b.progress_pct,
                     b.created_at,
@@ -16453,7 +16436,6 @@ CREATE VIEW public.v_job_board WITH (security_invoker='on') AS
             s.assigned_to,
             pf.full_name AS pic_name,
             s.team_member_ids,
-            s.priority,
             s.work_date,
             s.due_date,
             s.status,
@@ -18727,13 +18709,6 @@ CREATE UNIQUE INDEX assignments_job_code_idx ON public.assignments USING btree (
 
 
 --
--- Name: assignments_job_code_lama_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX assignments_job_code_lama_idx ON public.assignments USING btree (job_code_lama);
-
-
---
 -- Name: assignments_project_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -19039,13 +19014,6 @@ CREATE INDEX files_project_idx ON public.survey_files USING btree (project_id, s
 --
 
 CREATE INDEX files_uploaded_idx ON public.survey_files USING btree (uploaded_at DESC);
-
-
---
--- Name: gx_assignments_area; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX gx_assignments_area ON public.assignments USING gist (area);
 
 
 --

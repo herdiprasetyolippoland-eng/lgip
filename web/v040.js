@@ -282,33 +282,6 @@ PAGES.assignments = async (m, fixedCat) => {
         isField() && mine(r) && r.category === 'lapangan' && ['planned','in_progress','returned'].includes(r.status) ? `<button class="sm ghost" onclick="hoForm('${r.id}')">Kirim data</button>` : ''}</div>`}
    ], 'Belum ada job')}</div>`;
 };
-window.assignForm = async (id, pre = {}) => {
-  let a = {priority:2, work_date:todayW(), category:'lapangan', ...pre};
-  if (id) a = await run(sb.from('assignments').select('*').eq('id', id).single());
-  const studio = a.category === 'studio';
-  const [wos, lv] = await Promise.all([run(sb.from('work_orders').select('id,code,title,job_type').in('status', ['baru','diproses']).order('code')),
-    run(sb.from('leaves').select('profile_id,start_date,end_date,kind').gte('end_date', todayW()))]);
-  const away = u => lv.filter(l => l.profile_id === u).map(l => ` · ${l.kind} ${fmtD(l.start_date)}–${fmtD(l.end_date)}`).join('');
-  const field = S.profiles.filter(u => u.active && (studio ? u.role === 'data_processor' : FIELD.includes(u.role)))
-    .map(u => [u.id, `${u.full_name} — ${regCode(u.region_id)} · ${ROLE[u.role]}${away(u.id)}`]);
-  form(id ? `Ubah job ${studio ? 'studio' : 'lapangan'}` : (studio ? 'Job studio baru (Data Processing)' : 'Job lapangan baru (PIC Surveyor)'), [
-    {type:'row', items:[{n:'work_order_id', l:'Work Order', type:'select', v:a.work_order_id, opts:wos.map(w => [w.id, `${w.code} — ${w.title}`])},
-                        {n:'project_id', l:'Proyek', type:'select', req:1, v:a.project_id, opts:projOpts(), hint:'Tanpa proyek khusus: pilih <TIM>-LINTAS'}]},
-    {type:'row', items:[{n:'title', l:'Judul job', v:a.title, req:1}, {n:'job_type', l:'Jenis', type:'select', req:1, v:a.job_type, opts:studio ? JOB_TYPES_S : JOB_TYPES_L}]}, sowField(a.sow_code),
-    {n:'description', l:studio ? 'Instruksi pengolahan / keluaran yang diminta' : 'Uraian / instruksi lapangan', type:'textarea', v:a.description},
-    {type:'row', items:[{n:'assigned_to', l:studio ? 'PIC Data Processing' : 'PIC Surveyor', type:'select', req:1, v:a.assigned_to, opts:field}, {n:'priority', l:'Prioritas', type:'select', req:1, v:a.priority, opts:[[1,'Tinggi'],[2,'Sedang'],[3,'Rendah']]}]},
-    {n:'team_member_ids', l:studio ? 'Data Processing lain (opsional)' : 'Asisten / anggota tim (Ctrl+klik untuk banyak)', type:'multi', v:a.team_member_ids || [], opts:field},
-    ...(lv.length ? [{type:'html', html:'<div class="muted" style="font-size:12px">Nama bertanda cuti/sakit/izin sedang atau akan tidak hadir — periksa tanggal sebelum menugaskan.</div>'}] : []),
-    {type:'row', items:[{n:'work_date', l:'Tanggal mulai', type:'date', v:a.work_date, req:1}, {n:'due_date', l:'Tenggat', type:'date', v:a.due_date, req:1}]},
-    ...(studio ? [] : [{type:'row', items:[{n:'target_points', l:'Estimasi jumlah titik (opsional)', type:'number', v:a.target_points}, {n:'target_area_ha', l:'Estimasi luas, ha (opsional)', type:'number', step:'0.01', v:a.target_area_ha}]}]),
-    ...(id ? [{n:'status', l:'Status', type:'select', req:1, v:a.status, opts:['planned','in_progress','submitted','returned','approved','cancelled'].map(s => [s, STAT[s][0]])}] : [])
-  ], async d => {
-    const row = {...d, category:a.category, priority:+d.priority, target_points:d.target_points ? +d.target_points : null, target_area_ha:d.target_area_ha ? +d.target_area_ha : null,
-                 team_member_ids:(d.team_member_ids || []).filter(x => x !== d.assigned_to)};
-    if (id) await run(sb.from('assignments').update(row).eq('id', id)); else await run(sb.from('assignments').insert({id:uid(), ...row}));
-    toast(id ? 'Job diperbarui' : `Job ${studio ? 'studio' : 'lapangan'} diterbitkan — muncul di aplikasi PIC`); go(['workorders','home'].includes(S.page) ? S.page : 'assignments');
-  }, id ? 'Simpan' : 'Terbitkan job');
-};
 window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
   const studio = cat === 'studio';
   const [wos] = await Promise.all([run(sb.from('work_orders').select('id,code,title').in('status', ['baru','diproses']).order('code'))]);
