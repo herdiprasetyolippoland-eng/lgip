@@ -295,7 +295,7 @@ CREATE FUNCTION public.alert_act(p_alert uuid, p_action text, p_note text DEFAUL
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare a alerts;
+declare a alerts; t record;
 begin
   select * into a from alerts where id = p_alert;
   if a.id is null then raise exception 'Alert tidak ditemukan'; end if;
@@ -309,10 +309,10 @@ begin
   if p_action = 'acknowledge' then
     update alerts set status = 'acknowledged', acknowledged_by = auth.uid(), acknowledged_at = now() where id = p_alert;
   elsif p_action = 'escalate' then
-    update alerts set status = 'escalated', escalation_level = escalation_level + 1, escalated_at = now(),
-           escalated_to = (select r.escalation_path[least(a.escalation_level + 1, array_length(r.escalation_path,1))]
-                             from alert_rules r where r.code = a.rule_code)
-     where id = p_alert;
+    select * into t from tujuan_eskalasi((select r.escalation_path from alert_rules r where r.code = a.rule_code), a.escalation_level, a.responsible_id);
+    if t.tingkat is null then raise exception 'Tidak ada penerima di atas penanggung jawab sekarang. Akun atasannya belum aktif atau sudah tingkat tertinggi.'; end if;
+    update alerts set status = 'escalated', escalation_level = t.tingkat, escalated_at = now(), escalated_to = t.peran where id = p_alert;
+    perform kabar_peringatan(t.orang, 'Dieskalasi: ', a.title, coalesce(nullif(trim(p_note), ''), a.detail, a.recommendation), a.entity_type, a.entity_id);
   elsif p_action = 'resolve' then
     if coalesce(trim(p_note),'') = '' then raise exception 'Catatan penyelesaian wajib diisi.'; end if;
     update alerts set status = 'resolved', resolved_at = now(), resolution_note = p_note where id = p_alert;
@@ -332,12 +332,12 @@ end $$;
 CREATE FUNCTION public.alert_notify() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$ declare j uuid; w uuid[]; begin
-  if new.rule_code not in ('A01_ASSIGN_OVERDUE','A14_HANDOVER_WAITING','A15_PROCESSING_OVERDUE','A20_EST_LEWAT','A21_ALAT_BELUM_KEMBALI','A22_OLAH_BELUM_MULAI') then return null; end if;
-  j := case new.entity_type when 'assignment' then new.entity_id when 'equipment_usage' then (select assignment_id from equipment_usage where id = new.entity_id) when 'data_handover' then (select assignment_id from data_handovers where id = new.entity_id) end;
-  if tg_op = 'INSERT' then w := array[new.responsible_id]; if new.rule_code = 'A21_ALAT_BELUM_KEMBALI' then w := w || array(select id from profiles where active and role = 'data_processor' and region_id = new.region_id); end if;
-  elsif new.status = 'escalated' and old.status <> 'escalated' then w := array(select id from profiles where active and role in ('team_leader','admin')); else return null; end if;
-  perform notify_users(array_remove(w, null), 'peringatan', case when tg_op = 'INSERT' then 'Peringatan: ' else 'Belum ditangani: ' end || new.title, coalesce(case when tg_op = 'INSERT' then new.recommendation end, new.detail), j); return null; end $$;
+    AS $$ declare w uuid[] := array[new.responsible_id]; begin
+  -- aturan lain sudah punya kabar sendiri saat kejadiannya (olah gagal, QA/QC, usulan, Work Order); kabar peringatannya baru dikirim saat dieskalasi
+  if new.rule_code not in ('A01_ASSIGN_OVERDUE','A06_DELIV_UNAPPROVED','A07_PROJECT_RISK','A08_CALIBRATION_DUE','A12_EQUIP_UNUSABLE_USED','A14_HANDOVER_WAITING','A15_PROCESSING_OVERDUE','A20_EST_LEWAT','A21_ALAT_BELUM_KEMBALI','A22_OLAH_BELUM_MULAI') then return null; end if;
+  if new.rule_code in ('A08_CALIBRATION_DUE','A21_ALAT_BELUM_KEMBALI') then w := w || array(select id from profiles where active and role = 'data_processor' and region_id = new.region_id); end if;
+  if new.severity = 'critical' then w := w || kepala_survei(); end if;
+  perform kabar_peringatan(w, 'Peringatan: ', new.title, coalesce(new.recommendation, new.detail), new.entity_type, new.entity_id); return null; end $$;
 
 
 --
@@ -393,6 +393,16 @@ CREATE FUNCTION public.arsip_ikut_job() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ begin delete from arsip_job where assignment_id = old.id and not lama; return null; end $$;
+
+
+--
+-- Name: arsip_isi(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.arsip_isi() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin new.isi := repository_hitung(new.assignment_id); return new; end $$;
 
 
 --
@@ -1761,6 +1771,18 @@ CREATE FUNCTION public.catat_ekspor(p jsonb) RETURNS void
   if my_role() is null then raise exception 'Akun tidak aktif.'; end if; if p->>'id' is null or coalesce(trim(p->>'berkas'), '') = '' then raise exception 'Catatan ekspor tidak lengkap.'; end if;
   if j is not null and not can_see_assignment(j) then j := null; end if; if w > now() + interval '5 minutes' or w < now() - interval '90 days' then w := now(); end if;
   insert into ekspor_koordinat (id, assignment_id, job_code, berkas, isi, cara, oleh, dibuat) values ((p->>'id')::uuid, j, (select job_code from assignments where id = j), left(p->>'berkas', 200), case when length(coalesce(p->>'isi', '')) < 1000 then coalesce(p->'isi', '{}') else '{}' end, coalesce(p->>'cara', 'hp_simpan'), auth.uid(), w) on conflict (id) do nothing; end $$;
+
+
+--
+-- Name: catat_galat_peringatan(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.catat_galat_peringatan(p_modul text, p_pesan text) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  insert into app_setting (key, value) values ('peringatan_galat', jsonb_build_array(jsonb_build_object('modul', p_modul, 'pesan', left(p_pesan, 300), 'pada', now()))) on conflict (key) do update set updated_at = now(),
+    value = (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(app_setting.value) x where x->>'modul' <> p_modul) || excluded.value $$;
 
 
 --
@@ -3417,25 +3439,20 @@ CREATE FUNCTION public.escalate_alerts() RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_n int;
-begin
-  with c as (
-    select a.id, r.escalation_path, a.escalation_level
-      from alerts a join alert_rules r on r.code = a.rule_code
-     where a.status in ('open','escalated')
-       and a.escalation_level < array_length(r.escalation_path, 1)
-       and coalesce(a.escalated_at, a.created_at) < case when a.severity::text = 'critical' then now() - make_interval(secs => (r.escalate_after_hours * 3600)::int) else mundur_kerja(secs => (r.escalate_after_hours * 3600)::int) end
-  ), u as (
-    update alerts a set status = 'escalated', escalation_level = c.escalation_level + 1,
-           escalated_to = c.escalation_path[c.escalation_level + 1], escalated_at = now()
-      from c where a.id = c.id
-    returning a.id, a.escalated_to
-  )
-  insert into alert_actions (alert_id, actor, action, note)
-  select id, null, 'auto_escalate', 'Dinaikkan ke ' || escalated_to from u;
-  get diagnostics v_n = row_count;
-  return v_n;
-end $$;
+declare a record; t record; n int := 0; kini timestamptz := now(); begin
+  -- ditandai sedang ditangani tetapi kondisinya tetap ada: dibuka lagi
+  for a in select x.*, r.params from alerts x join alert_rules r on r.code = x.rule_code where x.status = 'acknowledged' and coalesce(x.acknowledged_at, x.created_at) < mundur_kerja(days => coalesce((r.params->>'ditangani_hari')::int, 3)) for update of x loop
+    update alerts set status = case when a.escalation_level > 0 then 'escalated' else 'open' end::alert_status, escalated_at = kini where id = a.id; insert into alert_actions (alert_id, actor, action, note) values (a.id, null, 'auto_buka', 'Ditandai ditangani, tetapi kondisinya masih ada');
+    perform kabar_peringatan(array[a.acknowledged_by, a.responsible_id], 'Belum selesai: ', a.title, 'Sudah ditandai ditangani, tetapi kondisinya masih ada. ' || coalesce(a.recommendation, ''), a.entity_type, a.entity_id); end loop;
+  for a in select x.*, r.escalation_path p from alerts x join alert_rules r on r.code = x.rule_code where x.status in ('open', 'escalated')
+      and coalesce(x.escalated_at, x.created_at) < case when x.severity = 'critical' then kini - make_interval(secs => (r.escalate_after_hours * 3600)::int) else mundur_kerja(secs => (r.escalate_after_hours * 3600)::int) end for update of x loop
+    select * into t from tujuan_eskalasi(a.p, a.escalation_level, a.responsible_id);
+    if t.tingkat is not null then
+      update alerts set status = 'escalated', escalation_level = t.tingkat, escalated_to = t.peran, escalated_at = kini where id = a.id; insert into alert_actions (alert_id, actor, action, note) values (a.id, null, 'auto_escalate', 'Dinaikkan ke ' || t.peran);
+      perform kabar_peringatan(t.orang, 'Belum ditangani: ', a.title, coalesce(a.detail, a.recommendation), a.entity_type, a.entity_id); n := n + 1;
+    elsif a.severity <> 'info' and (select count(*) from alert_actions where alert_id = a.id and action = 'auto_ingat') < 5 then   -- tidak ada lagi yang di atasnya: penanggung jawab diingatkan, paling banyak lima kali
+      update alerts set escalated_at = kini where id = a.id; insert into alert_actions (alert_id, actor, action, note) values (a.id, null, 'auto_ingat', 'Diingatkan lagi, tidak ada tingkat di atasnya');
+      perform kabar_peringatan(array[a.responsible_id, kepala_survei()], 'Masih terbuka: ', a.title, coalesce(a.recommendation, a.detail), a.entity_type, a.entity_id); end if; end loop; return n; end $$;
 
 
 --
@@ -3567,6 +3584,17 @@ CREATE FUNCTION public.folder_berkas(p_stage text, p_peran text, p_format text, 
 
 
 --
+-- Name: folder_repo(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.folder_repo(p_kode text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$   -- kode pada nama berkas (0.0 sampai 1.3) menentukan foldernya
+  select case p_kode when 'I' then '00 Data kerja' when '0.0' then '01 RAW' when '1.0' then '02 Hasil olah' when '1.3' then '02 Hasil olah' when '0.1' then '03 Drawing/Lapangan' when '1.1' then '03 Drawing/Hasil' when '0.2' then '04 Berita acara dan laporan/Berita acara' when '1.2' then '04 Berita acara dan laporan/Laporan' when '0.3' then '05 Dokumentasi' else '02 Hasil olah' end $$;
+
+
+--
 -- Name: foto_job(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3618,6 +3646,17 @@ CREATE FUNCTION public.foto_titik(p uuid, p_path text, p_hapus boolean DEFAULT f
 
 
 --
+-- Name: gagal_server(public.processing_jobs); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.gagal_server(j public.processing_jobs) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$   -- gagal bukan karena isi berkas, belum ditutup, dan belum berhasil sesudahnya
+  select j.status = 'failed' and j.golongan_galat is distinct from 'data' and j.tinjau is distinct from 'ditutup' and not exists (select 1 from processing_jobs k where k.project_id is not distinct from j.project_id and k.kind = j.kind and k.status = 'done' and k.requested_at > j.requested_at) $$;
+
+
+--
 -- Name: gambar_baca(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -3655,12 +3694,12 @@ declare
   v_hour int := extract(hour from now() at time zone 'Asia/Jakarta');
   r record;
   prm jsonb;
-  v_n int;
+  v_n int; v_galat boolean := false; v_mulai date := peringatan_mulai();
 begin
   -- A01 penugasan lewat tenggat
   for r in select a.*, p.region_id, p.code pcode, pf.full_name
              from assignments a join projects p on p.id = a.project_id join profiles pf on pf.id = a.assigned_to
-            where a.status in ('planned','in_progress','returned') and a.due_date < v_today loop
+            where a.status in ('planned','in_progress','returned') and coalesce(a.job_approval, 'approved') = 'approved' and a.due_date < v_today loop
     perform upsert_alert('A01_ASSIGN_OVERDUE', 'A01:'||r.id, 'assignment', r.id, r.project_id, r.region_id, r.assigned_to,
       format('[%s] %s terlambat %s hari', r.pcode, r.title, v_today - r.due_date),
       format('PIC %s, progres %s%%, tenggat %s', r.full_name, r.progress_pct, r.due_date),
@@ -3675,7 +3714,7 @@ begin
       cross join generate_series(v_today - 1,
                                  case when v_hour >= coalesce((prm->>'cutoff_hour_wib')::int, 18) then v_today else v_today - 1 end,
                                  interval '1 day') d
-     where a.status = 'in_progress' and d::date >= a.work_date and d::date <= a.due_date
+     where a.status = 'in_progress' and d::date >= v_mulai and d::date >= a.work_date and d::date <= a.due_date
        and extract(isodow from d) < 7 and hari_libur(d::date) is null
        and coalesce(a.category, 'lapangan') = 'lapangan'          -- job studio dipantau lewat laporan harian Data Processing (A16)
        and not on_leave(a.assigned_to, d::date)                   -- PIC sedang cuti/izin: tidak dianggap lalai
@@ -3703,7 +3742,9 @@ begin
   for r in select distinct on (q.file_id) q.*, p.region_id, p.code pcode, f.file_name, f.uploaded_by
              from qaqc_runs q join projects p on p.id = q.project_id join survey_files f on f.id = q.file_id
             order by q.file_id, q.run_at desc loop
-    if r.result = 'fail' then
+    -- hanya berkas yang masih menentukan: belum lolos, belum digantikan versi baru, dan jobnya belum ditutup
+    if r.result = 'fail' and not qa_ok(r.file_id) and not exists (select 1 from survey_files b join survey_files n on n.uploaded_at > b.uploaded_at and n.id <> b.id and (n.parent_file_id = b.id or n.parent_file_id = b.parent_file_id) where b.id = r.file_id)
+       and not exists (select 1 from survey_files b join assignments a on a.id = b.assignment_id where b.id = r.file_id and a.status in ('approved', 'cancelled')) then
       perform upsert_alert('A04_QAQC_FAIL', 'A04:'||r.file_id, 'survey_file', r.file_id, r.project_id, r.region_id, r.uploaded_by,
         format('[%s] QA/QC gagal: %s (skor %s)', r.pcode, r.file_name, r.score),
         format('Kritis %s, warning %s', r.n_critical, r.n_warning),
@@ -3748,8 +3789,8 @@ begin
   for r in select * from equipment where status <> 'retired' and calibration_due is not null
               and calibration_due <= v_today + coalesce((prm->>'days_before')::int, 14) loop
     perform upsert_alert('A08_CALIBRATION_DUE', 'A08:'||r.id, 'equipment', r.id, null, r.region_id, r.holder_id,
-      format('Kalibrasi %s (%s) jatuh tempo %s', r.code, r.brand_model, r.calibration_due),
-      null, 'Jadwalkan kalibrasi; tandai alat maintenance bila lewat tempo.');
+      case when r.calibration_due < v_today then format('Kalibrasi %s (%s) lewat %s hari', r.code, r.brand_model, v_today - r.calibration_due) else format('Kalibrasi %s (%s) habis dalam %s hari', r.code, r.brand_model, r.calibration_due - v_today) end,
+      'Berlaku sampai ' || to_char(r.calibration_due, 'DD/MM/YYYY'), case when r.calibration_due < v_today then 'Alat ini tidak boleh dipakai untuk pengukuran resmi. Kalibrasikan, lalu catat sertifikat barunya.' else 'Jadwalkan kalibrasi sebelum masa berlakunya habis.' end);
   end loop;
 
   -- A09 cakupan survey
@@ -3768,13 +3809,14 @@ begin
   -- Aturan tambahan dari modul lain (Tahap 3–4: 04_stage34.sql)
   for prm in select to_jsonb(p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
               where n.nspname = 'public' and p.proname like 'generate\_alerts\_ext%' and p.pronargs = 0 order by p.proname loop
-    execute format('select public.%I()', prm #>> '{}');
+    -- satu modul yang galat tidak menghentikan modul lain, dan tidak membuat peringatannya tertutup sendiri
+    begin execute format('select public.%I()', prm #>> '{}'); exception when others then v_galat := true; perform catat_galat_peringatan(prm #>> '{}', sqlerrm); end;
   end loop;
 
   -- Auto-resolve: kondisi sudah tidak terdeteksi pada putaran ini
   with z as (
     update alerts set status = 'resolved', resolved_at = now(), resolution_note = 'Otomatis: kondisi sudah tidak terdeteksi'
-     where status <> 'resolved' and last_seen_at < v_t0
+     where status <> 'resolved' and last_seen_at < v_t0 and not v_galat
        and (rule_code <> 'A02_NO_DAILY_REPORT'
             or exists (select 1 from field_reports fr
                         where fr.assignment_id = alerts.entity_id
@@ -3785,6 +3827,7 @@ begin
   insert into alert_actions (alert_id, actor, action, note)
   select id, null, 'auto_resolve', 'Kondisi selesai' from z;
 
+  if not v_galat then update app_setting set value = '[]', updated_at = now() where key = 'peringatan_galat' and value <> '[]'; end if;
   select count(*) into v_n from alerts where status <> 'resolved';
   return v_n;
 end $$;
@@ -3798,31 +3841,23 @@ CREATE FUNCTION public.generate_alerts_ext() RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare r record; prm jsonb;
-begin
+declare r record; prm jsonb; begin
+  -- A10: gangguan server dan berkas yang ditolak dibedakan. Ditutup sendiri bila pekerjaan sejenis di proyek itu sudah berhasil sesudahnya.
   select params into prm from alert_rules where code = 'A10_JOB_FAILED';
-  for r in select j.*, p.region_id, p.code pcode from processing_jobs j join projects p on p.id = j.project_id
-            where j.status = 'failed' and j.finished_at > now() - make_interval(days => coalesce((prm->>'days')::int, 7))
-              and not exists (select 1 from processing_jobs k where k.project_id = j.project_id and k.kind = j.kind
-                               and k.input_file_ids = j.input_file_ids and k.requested_at > j.requested_at
-                               and k.status in ('queued','running','done')) loop
-    perform upsert_alert('A10_JOB_FAILED', 'A10:'||r.id, 'processing_job', r.id, r.project_id, r.region_id, r.requested_by,
-      format('[%s] Pengolahan %s gagal', r.pcode, r.kind), left(coalesce(r.message,''), 300),
-      'Baca log pekerjaan di Portal › Antrean Pemrosesan; perbaiki parameter / data lalu ulangi.');
-  end loop;
-
+  for r in select j.id, j.project_id, j.message, j.requested_by, j.golongan_galat, p.region_id, p.code pcode, coalesce(o.nama, j.kind) nama, g.saran from processing_jobs j join projects p on p.id = j.project_id left join ref_jenis_olah o on o.jenis = j.kind
+             left join lateral (select kode from olah_galat x where x.job_id = j.id order by terjadi_pada desc limit 1) e on true left join ref_galat g on g.kode = e.kode
+            where j.status = 'failed' and j.tinjau is distinct from 'ditutup' and j.finished_at > now() - make_interval(days => coalesce((prm->>'days')::int, 7))
+              and not exists (select 1 from processing_jobs k where k.project_id = j.project_id and k.kind = j.kind and k.requested_at > j.requested_at and (k.status = 'done' or k.input_file_ids = j.input_file_ids and k.status in ('queued', 'running')))
+              and not exists (select 1 from assignments a where a.id = j.assignment_id and a.status in ('approved', 'cancelled')) loop
+    perform upsert_alert('A10_JOB_FAILED', 'A10:' || r.id, 'processing_job', r.id, r.project_id, r.region_id, case when r.golongan_galat = 'data' then r.requested_by end,
+      case when r.golongan_galat = 'data' then format('[%s] %s: berkas ditolak', r.pcode, r.nama) else format('[%s] %s gagal di server', r.pcode, r.nama) end, left(coalesce(r.message, ''), 300),
+      coalesce(r.saran, 'Buka Olah data, Antrean server, untuk membaca pesannya.')); end loop;
+  -- A11: surface tanah yang belum ditinjau. DSM memuat atap dan pohon, jadi lonjakannya wajar dan tidak diperingatkan.
   select params into prm from alert_rules where code = 'A11_TERRAIN_ANOMALY';
-  for r in select s.id, s.name, s.project_id, p.region_id, p.code pcode, s.created_by,
-                  (select count(*) from terrain_anomalies a where a.surface_id = s.id) n
-             from surfaces s join projects p on p.id = s.project_id
-            where s.stage = 'processed' loop
-    if r.n >= coalesce((prm->>'min_anomalies')::int, 10) then
-      perform upsert_alert('A11_TERRAIN_ANOMALY', 'A11:'||r.id, 'surface', r.id, r.project_id, r.region_id, r.created_by,
-        format('[%s] Surface %s: %s anomali', r.pcode, r.name, r.n), null,
-        'Tinjau titik spike / segitiga curam di Terrain Intelligence; perbaiki data lalu bangun ulang surface.');
-    end if;
-  end loop;
-end $$;
+  for r in select s.id, s.name, s.project_id, p.region_id, p.code pcode, s.created_by, (select count(*) from terrain_anomalies a where a.surface_id = s.id) n from surfaces s join projects p on p.id = s.project_id left join assignments a on a.id = s.assignment_id
+            where s.stage = 'processed' and s.kind is distinct from 'DSM' and coalesce(a.status not in ('approved', 'cancelled'), true) and not exists (select 1 from surfaces b where b.project_id = s.project_id and b.kind = s.kind and b.assignment_id is not distinct from s.assignment_id and b.name = s.name and b.created_at > s.created_at) loop
+    if r.n >= coalesce((prm->>'min_anomalies')::int, 10) then perform upsert_alert('A11_TERRAIN_ANOMALY', 'A11:' || r.id, 'surface', r.id, r.project_id, r.region_id, r.created_by, format('[%s] Surface %s: %s anomali', r.pcode, r.name, r.n), null,
+      'Tinjau titik janggal dan segitiga curam di Terrain, perbaiki datanya, lalu bangun ulang surface.'); end if; end loop; end $$;
 
 
 --
@@ -3859,7 +3894,7 @@ CREATE FUNCTION public.generate_alerts_ext_v040() RETURNS void
     AS $$
 declare r record; sh uuid;
 begin
-  select id into sh from profiles where active and role = 'team_leader' order by created_at limit 1;
+  sh := kepala_survei();
 
   for r in select a.id, a.title, a.created_at, a.project_id, p.region_id, p.code, pf.full_name from assignments a
              join projects p on p.id = a.project_id join profiles pf on pf.id = a.assigned_to
@@ -3889,17 +3924,14 @@ begin
       null, 'Selesaikan pengolahan dan kirim Laporan Olah Data ke Section Head, atau catat kendala di laporan harian.');
   end loop;
 
-  -- hari kerja kemarin (Senin–Jumat) tanpa laporan harian Data Processing
-  for r in select pf.id, pf.full_name, pf.region_id, region_today(pf.region_id) - 1 kemarin from profiles pf
-            where pf.active and pf.role = 'data_processor'
-              and extract(isodow from region_today(pf.region_id) - 1) < 6 and hari_libur(region_today(pf.region_id) - 1) is null
-              and not on_leave(pf.id, region_today(pf.region_id) - 1)
-              and (pf.created_at at time zone 'Asia/Jakarta')::date < region_today(pf.region_id) - 1
-              and not exists (select 1 from dp_daily_reports d where d.user_id = pf.id and d.report_date = region_today(pf.region_id) - 1)
-              and not exists (select 1 from sesi_kerja s where (s.mulai at time zone 'Asia/Jakarta')::date <= region_today(pf.region_id) - 1 and coalesce((s.selesai at time zone 'Asia/Jakarta')::date, region_today(pf.region_id)) >= region_today(pf.region_id) - 1 and pf.id = any(orang_sesi(s, region_today(pf.region_id) - 1))) loop
-    perform upsert_alert('A16_DP_DAILY_MISSING', 'A16:' || r.id || ':' || r.kemarin, 'profile', r.id, null, r.region_id, r.id,
-      format('%s belum membuat laporan harian %s', r.full_name, to_char(r.kemarin, 'DD/MM')), null,
-      'Isi laporan harian di Field App / Portal (kepatuhan laporan).');
+  -- hari kerja tanpa laporan harian Data Processing, tujuh hari terakhir: satu peringatan per orang, tertutup sendiri setelah semua terisi
+  for r in select pf.id, pf.full_name, pf.region_id, array_agg(d::date order by d) hari from profiles pf cross join generate_series(region_today(pf.region_id) - 7, region_today(pf.region_id) - 1, interval '1 day') d
+            where pf.active and pf.role = 'data_processor' and d::date >= peringatan_mulai() and hari_libur(d::date) is null and not on_leave(pf.id, d::date) and (pf.created_at at time zone 'Asia/Jakarta')::date < d::date
+              and not exists (select 1 from dp_daily_reports k where k.user_id = pf.id and k.report_date = d::date)
+              and not exists (select 1 from sesi_kerja s where (s.mulai at time zone 'Asia/Jakarta')::date <= d::date and coalesce((s.selesai at time zone 'Asia/Jakarta')::date, region_today(pf.region_id)) >= d::date and pf.id = any(orang_sesi(s, d::date)))
+            group by 1, 2, 3 loop
+    perform upsert_alert('A16_DP_DAILY_MISSING', 'A16:' || r.id, 'profile', r.id, null, r.region_id, r.id, format('%s belum membuat laporan harian %s hari kerja', r.full_name, cardinality(r.hari)), 'Tanggal ' || (select string_agg(to_char(h, 'DD/MM'), ', ' order by h) from unnest(r.hari) h),
+      'Isi laporan harian di aplikasi Android atau Portal.');
   end loop;
 
   for r in select c.id, c.label, c.target_table, c.region_id, pf.full_name from change_requests c join profiles pf on pf.id = c.requested_by
@@ -5480,6 +5512,20 @@ CREATE FUNCTION public.kabar_bulanan() RETURNS void
 
 
 --
+-- Name: kabar_peringatan(uuid[], text, text, text, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kabar_peringatan(p_orang uuid[], p_awalan text, p_judul text, p_isi text, p_jenis text, p_entitas uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare j uuid; w uuid[] := array_remove(p_orang, null); begin
+  -- sebelum tanggal mulai pemakaian tim, kabar peringatan hanya untuk Section Head
+  if (now() at time zone 'Asia/Jakarta')::date < peringatan_mulai() then w := array(select id from profiles where id = any(w) and role in ('team_leader', 'admin')); end if;
+  j := case p_jenis when 'assignment' then (select id from assignments where id = p_entitas) when 'equipment_usage' then (select assignment_id from equipment_usage where id = p_entitas) when 'data_handover' then (select assignment_id from data_handovers where id = p_entitas) when 'survey_file' then (select assignment_id from survey_files where id = p_entitas) when 'processing_job' then (select assignment_id from processing_jobs where id = p_entitas) end;
+  perform notify_users(w, 'peringatan', p_awalan || p_judul, p_isi, j); end $$;
+
+
+--
 -- Name: kabar_versi(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5618,6 +5664,16 @@ end $$;
 
 
 --
+-- Name: kepala_survei(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kepala_survei() RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ select id from profiles where active and role in ('team_leader', 'admin') order by (role = 'team_leader') desc, created_at limit 1 $$;
+
+
+--
 -- Name: kerja_libur_catat(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5643,9 +5699,13 @@ CREATE FUNCTION public.kesehatan_sistem() RETURNS jsonb
     SET search_path TO 'public'
     AS $_$ declare c jsonb := null; begin
   if not is_section_head() then raise exception 'Hanya Section Head yang bisa melihat kesehatan sistem.'; end if;
-  begin execute $q$select jsonb_build_object('at', max(start_time), 'gagal', count(*) filter (where status = 'failed')) from cron.job_run_details where start_time > now() - interval '1 day'$q$ into c; exception when others then c := null; end;
+  begin execute $q$select jsonb_build_object('at', max(d.start_time) filter (where j.jobname = 'lgip_monitoring'), 'gagal', count(*) filter (where d.status = 'failed' and d.start_time > now() - interval '1 day'), 'aktif', (select count(*) from cron.job where active),
+      'masih', coalesce((select jsonb_agg(z.jobname) from (select distinct on (d2.jobid) j2.jobname, d2.status from cron.job_run_details d2 join cron.job j2 using (jobid) where j2.active and d2.status in ('failed', 'succeeded') order by d2.jobid, d2.start_time desc) z where z.status = 'failed'), '[]'))
+      from cron.job_run_details d join cron.job j using (jobid) where d.start_time > now() - interval '2 days'$q$ into c; exception when others then c := null; end;
   return jsonb_build_object('sekarang', now(), 'worker', (select value #>> '{}' from app_setting where key = 'worker_terakhir'), 'cadangan', (select value #>> '{}' from app_setting where key = 'cadangan_terakhir'), 'cadangan_berkas', (select value from app_setting where key = 'cadangan_berkas'), 'jadwal', c,
-    'antre', (select count(*) from processing_jobs where status = 'queued'), 'antre_sejak', (select min(requested_at) from processing_jobs where status = 'queued'), 'jalan', (select count(*) from processing_jobs where status = 'running'), 'gagal7', (select count(*) from processing_jobs where status = 'failed' and requested_at > now() - interval '7 days'),
+    'antre', (select count(*) from processing_jobs where status = 'queued'), 'antre_sejak', (select min(requested_at) from processing_jobs where status = 'queued'), 'jalan', (select count(*) from processing_jobs where status = 'running'), 'gagal7', (select count(*) from processing_jobs j where gagal_server(j) and requested_at > now() - interval '7 days'), 'ditolak7', (select count(*) from processing_jobs where status = 'failed' and golongan_galat = 'data' and requested_at > now() - interval '7 days'),
+    'olah', (select jsonb_agg(jsonb_build_object('nama', o.nama, 'jenis', o.jenis, 'selesai', x.s, 'ditolak', x.d, 'gagal', x.g, 'detik', x.r, 'terakhir', x.t) order by x.t desc nulls last) from ref_jenis_olah o cross join lateral (select count(*) filter (where status = 'done') s, count(*) filter (where status = 'failed' and golongan_galat = 'data') d, count(*) filter (where gagal_server(j)) g, round(avg(extract(epoch from finished_at - started_at)) filter (where status = 'done')) r, max(finished_at) filter (where status = 'done') t from processing_jobs j where j.kind = o.jenis and j.requested_at > now() - interval '90 days') x),
+    'peringatan', jsonb_build_object('aktif', (select count(*) from alerts where status <> 'resolved'), 'eskalasi', (select count(*) from alerts where status = 'escalated'), 'galat', coalesce((select value from app_setting where key = 'peringatan_galat'), '[]'), 'mulai', peringatan_mulai(), 'atasan', (select count(*) from profiles where active and role = 'head_geodetic')),
     'tunggu_menit', (select round(avg(extract(epoch from finished_at - requested_at) / 60)::numeric, 1) from processing_jobs where status = 'done' and requested_at > now() - interval '30 days'),
     'db_mb', round(pg_database_size(current_database()) / 1048576.0, 1), 'simpan', isi_penyimpanan(), 'batas', (select value from app_setting where key = 'batas_mb'), 'berkas', (select count(*) from storage.objects), 'berkas_mb', (select round((isi_penyimpanan()->>'bita')::numeric / 1048576, 1)), 'titik', (select coalesce(sum(n), 0) from titik_berkas),
     'job_aktif', (select count(*) from assignments where status in ('planned','in_progress','returned','submitted')), 'tanpa_dp', (select count(*) from ref_location l where l.active and l.status = 'baku' and l.kind <> 'umum' and not exists (select 1 from location_scope s where s.location_id = l.id and s.duty = 'dp')), 'tanpa_pic', (select count(*) from ref_location l where l.active and l.status = 'baku' and l.kind <> 'umum' and not exists (select 1 from location_scope s where s.location_id = l.id and s.duty = 'pic')),
@@ -5845,6 +5905,16 @@ CREATE FUNCTION public.kode_gambar(p text) RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'public'
     AS $$ select case lower(trim(coalesce(p, ''))) when 'topography' then 'TOPO' when 'peta situasi' then 'SITUASI' when 'cross section' then 'CS' when 'long section' then 'LS' when 'opname volume' then 'VOLUME' when 'as built drawing' then 'ASBUILT' when '' then '' when 'lainnya' then '' else left(upper(regexp_replace(p, '[^A-Za-z0-9]', '', 'g')), 10) end $$;
+
+
+--
+-- Name: kode_kategori(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kode_kategori(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$ select case p when 'raw' then '0.0' when 'berita_acara' then '0.2' when 'dokumentasi' then '0.3' when 'data' then '1.0' when 'gambar' then '1.1' when 'laporan' then '1.2' end $$;
 
 
 --
@@ -7154,6 +7224,16 @@ declare k text := p->>'category'; l ref_location%rowtype; w work_orders%rowtype;
 
 
 --
+-- Name: peringatan_mulai(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.peringatan_mulai() RETURNS date
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ select coalesce((select (value #>> '{}')::date from app_setting where key = 'peringatan_mulai'), date '2000-01-01') $$;
+
+
+--
 -- Name: perkiraan(jsonb, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7975,14 +8055,49 @@ CREATE FUNCTION public.repository_berkas(p uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ begin
-if exists (select 1 from data_lama where id = p) then if not lihat_lama(p) then raise exception 'Data ini di luar wilayah kerja Anda.'; end if;
-return (select coalesce(jsonb_agg(jsonb_build_object('folder', case b.kategori when 'raw' then '0.0 Data mentah' when 'berita_acara' then '0.2 Berita acara' when 'dokumentasi' then '0.3 Dokumentasi lapangan' when 'data' then '1.0 Data hasil olah' when 'gambar' then '1.1 Gambar hasil' else '1.2 Laporan' end, 'nama', b.nama, 'asli', b.nama_asli, 'bucket', b.bucket, 'path', b.path, 'ukuran', b.ukuran, 'format', b.format, 'at', d.at, 'oleh', (select full_name from profiles where id = d.oleh), 'jenis', b.nama_asli) order by b.nama), '[]') from data_lama_berkas b join data_lama d on d.id = b.data_id where d.id = p); end if;
-if not can_see_assignment(p) then raise exception 'Job ini di luar wilayah kerja Anda.'; end if;
-return (select coalesce(jsonb_agg(to_jsonb(q) order by q.folder, q.nama), '[]') from (
-select case f.metadata->>'kategori' when 'raw' then '0.0 Data mentah' when 'berita_acara' then '0.2 Berita acara' when 'dokumentasi' then '0.3 Dokumentasi lapangan' when 'data' then '1.0 Data hasil olah' when 'gambar' then '1.1 Gambar hasil' when 'laporan' then '1.2 Laporan' else folder_berkas(f.stage::text, f.peran, f.format, f.file_name, f.metadata->>'product') end as folder, coalesce(f.std_name, f.file_name) as nama, f.file_name as asli, f.bucket, f.storage_path as path, f.size_bytes as ukuran, f.format, f.uploaded_at as at, (select full_name from profiles where id = f.uploaded_by) as oleh, f.metadata->>'jenis' as jenis from survey_files f left join data_handovers h on h.id = f.handover_id
-where f.assignment_id = p and h.status is distinct from 'dikembalikan' and f.metadata->>'product' is distinct from 'qfield_package' and not (f.metadata ? 'input')
-union all select 'I Data kerja', nama_input(i, (select job_code from assignments where id = p)), i.nama_asli, i.bucket, i.path, i.ukuran, i.format, i.at, (select full_name from profiles where id = i.oleh), case when i.aktif then null else 'versi lama' end from job_input i where i.assignment_id = p
-union all select '0.3 Dokumentasi lapangan', x->>'nama', x->>'nama', 'field-photos', x->>'path', null, 'JPG', (x->>'at')::timestamptz, x->>'sumber', null from jsonb_array_elements(coalesce(foto_job(p), '[]')) x) q); end $$;
+  if exists (select 1 from data_lama where id = p) then if not lihat_lama(p) then raise exception 'Data ini di luar wilayah kerja Anda.'; end if; elsif not can_see_assignment(p) then raise exception 'Job ini di luar wilayah kerja Anda.'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(q) order by left(q.folder, 2), q.kode, q.nama), '[]') from repository_inti(p) q); end $$;
+
+
+--
+-- Name: repository_daftar(uuid[], text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.repository_daftar(p_ids uuid[], p_folder text) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$   -- semua berkas satu folder dari banyak job sekaligus, hanya job yang boleh dilihat
+  select coalesce(jsonb_agg(to_jsonb(q) order by q.at desc), '[]') from (select r.*, k.kode as job, k.judul, k.blok, k.assignment_id as job_id from arsip_job k cross join lateral repository_inti(k.assignment_id) r
+    where k.assignment_id = any(p_ids[1:300]) and left(r.folder, 2) = left(p_folder, 2) and case when k.lama then lihat_lama(k.assignment_id) else can_see_assignment(k.assignment_id) end order by r.at desc limit 1000) q $$;
+
+
+--
+-- Name: repository_hitung(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.repository_hitung(p uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$   -- jumlah berkas per folder, dan folder wajib yang masih kosong
+  with h as (select left(folder, 2) k, count(*) n from repository_inti(p) group by 1), w as (select case b.bagian when 'raw' then '01' when 'gambar' then '03' when 'berita_acara' then '04' when 'foto' then '05' end k from assignments a join ref_job_bagian b on b.job_type = a.job_type and b.syarat = 'wajib' where a.id = p and a.category = 'lapangan')
+  select jsonb_build_object('n', coalesce((select jsonb_object_agg(k, n) from h), '{}'), 'kurang', coalesce((select jsonb_agg(k order by k) from w where k is not null and k not in (select k from h)), '[]')) $$;
+
+
+--
+-- Name: repository_inti(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.repository_inti(p uuid) RETURNS TABLE(folder text, kode text, nama text, asli text, bucket text, path text, ukuran bigint, format text, at timestamp with time zone, oleh text, jenis text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select folder_repo(q.kode), q.* from (
+    select coalesce(kode_kategori(b.kategori), '1.2') kode, b.nama, b.nama_asli, b.bucket, b.path, b.ukuran, b.format, d.at, (select full_name from profiles where id = d.oleh), b.nama_asli from data_lama_berkas b join data_lama d on d.id = b.data_id where d.id = p
+    union all select coalesce(kode_kategori(f.metadata->>'kategori'), case when f.stage <> 'raw' and f.metadata ? 'product' and is_doc_file(f.file_name) then '1.3' else left(folder_berkas(f.stage::text, f.peran, f.format, f.file_name, f.metadata->>'product'), 3) end), coalesce(f.std_name, f.file_name), f.file_name, f.bucket, f.storage_path, f.size_bytes, f.format, f.uploaded_at, (select full_name from profiles where id = f.uploaded_by), f.metadata->>'jenis'
+      from survey_files f left join data_handovers h on h.id = f.handover_id where f.assignment_id = p and h.status is distinct from 'dikembalikan' and f.metadata->>'product' is distinct from 'qfield_package' and not (f.metadata ? 'input')
+    union all select 'I', nama_input(i, (select job_code from assignments where id = p)), i.nama_asli, i.bucket, i.path, i.ukuran, i.format, i.at, (select full_name from profiles where id = i.oleh), case when i.aktif then null else 'versi lama' end from job_input i where i.assignment_id = p
+    union all select '0.3', h.photo_names[i], h.photo_names[i], 'field-photos', h.photo_paths[i], null, 'JPG', h.sent_at, 'Kiriman data', null from data_handovers h, generate_subscripts(h.photo_paths, 1) i where h.assignment_id = p and h.status <> 'dikembalikan'
+    union all select '0.3', z.std_name, z.std_name, 'field-photos', z.storage_path, null, 'JPG', r.created_at, 'Laporan harian', null from field_photos z join field_reports r on r.id = z.report_id where r.assignment_id = p) q $$;
 
 
 --
@@ -10059,6 +10174,19 @@ CREATE FUNCTION public.tugas_data_kerja() RETURNS jsonb
 
 
 --
+-- Name: tujuan_eskalasi(public.app_role[], integer, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.tujuan_eskalasi(p_jalur public.app_role[], p_tingkat integer, p_penanggung uuid, OUT tingkat integer, OUT peran public.app_role, OUT orang uuid[]) RETURNS record
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin   -- tingkat berikutnya yang benar-benar punya orang aktif selain penanggung jawabnya
+  for i in coalesce(p_tingkat, 0) + 1 .. coalesce(array_length(p_jalur, 1), 0) loop
+    orang := array(select id from profiles where active and id is distinct from p_penanggung and (role = p_jalur[i] or p_jalur[i] = 'team_leader' and role = 'admin'));
+    if cardinality(orang) > 0 then tingkat := i; peran := p_jalur[i]; return; end if; end loop; orang := null; end $$;
+
+
+--
 -- Name: uji_foto(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -10118,6 +10246,8 @@ begin
   select severity into v_sev from alert_rules where code = p_rule and active;
   if v_sev is null then return; end if;
   if p_rule in ('A01_ASSIGN_OVERDUE','A02_NO_DAILY_REPORT','A19_JOB_NOT_ACCEPTED') and exists (select 1 from assignments where id = p_entity and on_hold) then return; end if;
+  -- penanggung jawab kosong atau akunnya sudah tidak aktif: jatuh ke Section Head, supaya tidak ada peringatan tanpa pemilik
+  if p_resp is null or not exists (select 1 from profiles where id = p_resp and active) then p_resp := kepala_survei(); end if;
   insert into alerts (rule_code, severity, dedup_key, entity_type, entity_id, project_id, region_id,
                       responsible_id, title, detail, recommendation)
   values (p_rule, v_sev, p_key, p_entity_type, p_entity, p_project, p_region, p_resp, p_title, p_detail, p_reco)
@@ -10552,7 +10682,7 @@ CREATE TABLE public.alert_actions (
     action text NOT NULL,
     note text,
     at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT alert_actions_action_check CHECK ((action = ANY (ARRAY['acknowledge'::text, 'comment'::text, 'escalate'::text, 'resolve'::text, 'reopen'::text, 'auto_escalate'::text, 'auto_resolve'::text])))
+    CONSTRAINT alert_actions_action_check CHECK ((action = ANY (ARRAY['acknowledge'::text, 'comment'::text, 'escalate'::text, 'resolve'::text, 'reopen'::text, 'auto_escalate'::text, 'auto_resolve'::text, 'auto_buka'::text, 'auto_ingat'::text])))
 );
 
 
@@ -10909,7 +11039,8 @@ CREATE TABLE public.arsip_job (
     selesai_at timestamp with time zone DEFAULT now() NOT NULL,
     tipe text,
     objek text,
-    lama boolean DEFAULT false NOT NULL
+    lama boolean DEFAULT false NOT NULL,
+    isi jsonb
 );
 
 
@@ -10939,6 +11070,13 @@ COMMENT ON COLUMN public.arsip_job.region_id IS 'Tim atau wilayah pemilik data';
 --
 
 COMMENT ON COLUMN public.arsip_job.kode IS 'Kode singkat yang unik';
+
+
+--
+-- Name: COLUMN arsip_job.isi; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.arsip_job.isi IS 'Jumlah berkas per folder Repository dan folder wajib yang kosong, dihitung saat job diarsipkan';
 
 
 --
@@ -24027,7 +24165,7 @@ CREATE TRIGGER trg_ajukan_notify AFTER UPDATE OF status ON public.assignments FO
 -- Name: alerts trg_alert_notify; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER trg_alert_notify AFTER INSERT OR UPDATE OF status ON public.alerts FOR EACH ROW EXECUTE FUNCTION public.alert_notify();
+CREATE TRIGGER trg_alert_notify AFTER INSERT ON public.alerts FOR EACH ROW EXECUTE FUNCTION public.alert_notify();
 
 
 --
@@ -24035,6 +24173,13 @@ CREATE TRIGGER trg_alert_notify AFTER INSERT OR UPDATE OF status ON public.alert
 --
 
 CREATE TRIGGER trg_arsip_ikut AFTER DELETE ON public.assignments FOR EACH ROW EXECUTE FUNCTION public.arsip_ikut_job();
+
+
+--
+-- Name: arsip_job trg_arsip_isi; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_arsip_isi BEFORE INSERT OR UPDATE ON public.arsip_job FOR EACH ROW EXECUTE FUNCTION public.arsip_isi();
 
 
 --
@@ -30890,6 +31035,14 @@ GRANT ALL ON FUNCTION public.arsip_ikut_job() TO service_role;
 
 
 --
+-- Name: FUNCTION arsip_isi(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.arsip_isi() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.arsip_isi() TO service_role;
+
+
+--
 -- Name: FUNCTION arsip_susun(p uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -31408,6 +31561,14 @@ GRANT ALL ON FUNCTION public.catat_cek(p jsonb) TO service_role;
 REVOKE ALL ON FUNCTION public.catat_ekspor(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.catat_ekspor(p jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.catat_ekspor(p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION catat_galat_peringatan(p_modul text, p_pesan text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.catat_galat_peringatan(p_modul text, p_pesan text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.catat_galat_peringatan(p_modul text, p_pesan text) TO service_role;
 
 
 --
@@ -32227,6 +32388,14 @@ GRANT ALL ON FUNCTION public.folder_berkas(p_stage text, p_peran text, p_format 
 
 
 --
+-- Name: FUNCTION folder_repo(p_kode text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.folder_repo(p_kode text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.folder_repo(p_kode text) TO service_role;
+
+
+--
 -- Name: FUNCTION foto_job(p uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -32258,6 +32427,14 @@ GRANT ALL ON FUNCTION public.foto_laporan_nama() TO service_role;
 REVOKE ALL ON FUNCTION public.foto_titik(p uuid, p_path text, p_hapus boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.foto_titik(p uuid, p_path text, p_hapus boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.foto_titik(p uuid, p_path text, p_hapus boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION gagal_server(j public.processing_jobs); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.gagal_server(j public.processing_jobs) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.gagal_server(j public.processing_jobs) TO service_role;
 
 
 --
@@ -33087,6 +33264,14 @@ GRANT ALL ON FUNCTION public.kabar_bulanan() TO service_role;
 
 
 --
+-- Name: FUNCTION kabar_peringatan(p_orang uuid[], p_awalan text, p_judul text, p_isi text, p_jenis text, p_entitas uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kabar_peringatan(p_orang uuid[], p_awalan text, p_judul text, p_isi text, p_jenis text, p_entitas uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kabar_peringatan(p_orang uuid[], p_awalan text, p_judul text, p_isi text, p_jenis text, p_entitas uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION kabar_versi(p text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -33153,6 +33338,14 @@ REVOKE ALL ON FUNCTION public.kendali_buka(p_kunci text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.kendali_buka(p_kunci text) TO authenticated;
 GRANT ALL ON FUNCTION public.kendali_buka(p_kunci text) TO service_role;
 GRANT ALL ON FUNCTION public.kendali_buka(p_kunci text) TO anon;
+
+
+--
+-- Name: FUNCTION kepala_survei(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kepala_survei() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kepala_survei() TO service_role;
 
 
 --
@@ -33258,6 +33451,14 @@ GRANT ALL ON FUNCTION public.kode_alat() TO service_role;
 
 REVOKE ALL ON FUNCTION public.kode_gambar(p text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.kode_gambar(p text) TO service_role;
+
+
+--
+-- Name: FUNCTION kode_kategori(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kode_kategori(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kode_kategori(p text) TO service_role;
 
 
 --
@@ -33896,6 +34097,14 @@ GRANT ALL ON FUNCTION public.periksa_usulan(p jsonb, p_region smallint) TO servi
 
 
 --
+-- Name: FUNCTION peringatan_mulai(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.peringatan_mulai() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.peringatan_mulai() TO service_role;
+
+
+--
 -- Name: FUNCTION perkiraan(s jsonb, p_due date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -34269,6 +34478,31 @@ GRANT ALL ON FUNCTION public.report_gate() TO service_role;
 REVOKE ALL ON FUNCTION public.repository_berkas(p uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.repository_berkas(p uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.repository_berkas(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION repository_daftar(p_ids uuid[], p_folder text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.repository_daftar(p_ids uuid[], p_folder text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.repository_daftar(p_ids uuid[], p_folder text) TO service_role;
+GRANT ALL ON FUNCTION public.repository_daftar(p_ids uuid[], p_folder text) TO authenticated;
+
+
+--
+-- Name: FUNCTION repository_hitung(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.repository_hitung(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.repository_hitung(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION repository_inti(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.repository_inti(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.repository_inti(p uuid) TO service_role;
 
 
 --
@@ -35117,6 +35351,14 @@ GRANT ALL ON FUNCTION public.trg_sesi() TO service_role;
 REVOKE ALL ON FUNCTION public.tugas_data_kerja() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.tugas_data_kerja() TO authenticated;
 GRANT ALL ON FUNCTION public.tugas_data_kerja() TO service_role;
+
+
+--
+-- Name: FUNCTION tujuan_eskalasi(p_jalur public.app_role[], p_tingkat integer, p_penanggung uuid, OUT tingkat integer, OUT peran public.app_role, OUT orang uuid[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.tujuan_eskalasi(p_jalur public.app_role[], p_tingkat integer, p_penanggung uuid, OUT tingkat integer, OUT peran public.app_role, OUT orang uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.tujuan_eskalasi(p_jalur public.app_role[], p_tingkat integer, p_penanggung uuid, OUT tingkat integer, OUT peran public.app_role, OUT orang uuid[]) TO service_role;
 
 
 --

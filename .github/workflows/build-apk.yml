@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['field/**']   # config.js dan berkas alur ini sengaja tidak di sini: kenaikan nomor versi Portal tidak membuat APK. Bila alamat server di config.js atau alur ini berubah, jalankan alur ini secara manual.
+    paths: ['field/**', '!field/tools/gabung.py']   # config.js dan berkas alur ini sengaja tidak di sini: kenaikan nomor versi Portal tidak membuat APK. Bila alamat server di config.js atau alur ini berubah, jalankan alur ini secara manual.
 permissions:
   contents: write
 jobs:

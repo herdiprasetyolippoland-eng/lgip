@@ -35,8 +35,8 @@ else:
     SQL = """select json_build_object(
       'olah_menit', (select round(extract(epoch from now() - (value#>>'{}')::timestamptz) / 60) from app_setting where key = 'worker_terakhir'),
       'antre_lama', (select count(*) from processing_jobs where status = 'queued' and requested_at < now() - interval '2 hours'),
-      'olah_gagal', (select count(*) from processing_jobs where status = 'failed' and requested_at > now() - interval '24 hours'),
-      'jadwal_gagal', (select count(*) from cron.job_run_details where status <> 'succeeded' and start_time > now() - interval '24 hours'),
+      'olah_gagal', (select case when to_regprocedure('public.gagal_server(processing_jobs)') is null then 0 else (xpath('/row/n/text()', query_to_xml($q$select count(*) as n from processing_jobs j where gagal_server(j) and requested_at > now() - interval '24 hours'$q$, false, true, '')))[1]::text::int end),
+      'jadwal_gagal', (select count(*) from (select distinct on (d.jobid) d.status from cron.job_run_details d join cron.job j using (jobid) where j.active and d.status in ('failed', 'succeeded') order by d.jobid, d.start_time desc) z where z.status = 'failed'),
       'jadwal_aktif', (select count(*) from cron.job where active),
       'db_mb', round(pg_database_size(current_database()) / 1048576.0),
       'batas_mb', coalesce((select (value->>'db')::numeric from app_setting where key = 'batas_mb'), 500),
@@ -51,8 +51,8 @@ else:
         d = json.loads(p.stdout.strip().splitlines()[-1]); mati = os.environ.get("LGIP_WORKER_GITHUB") == "mati"
         cek("Mesin olah memberi tanda dalam 2 jam", mati or (d["olah_menit"] is not None and d["olah_menit"] <= 120), "dimatikan di GitHub, tidak diperiksa" if mati else f"{d['olah_menit']} menit lalu")
         cek("Tidak ada pekerjaan olah yang mengantre lebih dari 2 jam", d["antre_lama"] == 0, f"{d['antre_lama']} pekerjaan")
-        cek("Tidak ada pekerjaan olah gagal dalam 24 jam", d["olah_gagal"] == 0, f"{d['olah_gagal']} pekerjaan")
-        cek("Jadwal otomatis berjalan tanpa gagal dalam 24 jam", d["jadwal_gagal"] == 0 and d["jadwal_aktif"] >= 1, f"{d['jadwal_gagal']} gagal, {d['jadwal_aktif']} jadwal aktif")
+        cek("Tidak ada gangguan server olah dalam 24 jam", d["olah_gagal"] == 0, f"{d['olah_gagal']} pekerjaan; berkas yang ditolak karena isinya tidak dihitung")
+        cek("Putaran terakhir semua jadwal otomatis berhasil", d["jadwal_gagal"] == 0 and d["jadwal_aktif"] >= 1, f"{d['jadwal_gagal']} gagal, {d['jadwal_aktif']} jadwal aktif")
         cek("Database di bawah 80% kapasitas", d["db_mb"] < 0.8 * float(d["batas_mb"]), f"{d['db_mb']} MB dari {d['batas_mb']} MB")
         cek("Ada admin aktif", d["admin"] >= 1, f"{d['admin']} akun")
         cek("Semua tabel memakai pengaman baris", d["tanpa_rls"] == 0, f"{d['tanpa_rls']} tabel tanpa RLS")
