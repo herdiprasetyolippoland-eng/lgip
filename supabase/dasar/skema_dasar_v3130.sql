@@ -367,6 +367,30 @@ on conflict (assignment_id) do update set tipe = excluded.tipe, objek = excluded
 
 
 --
+-- Name: asal_usul(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.asal_usul(p uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare v produk_versi%rowtype; j uuid; d dataset_ukur%rowtype; a assignments%rowtype; begin
+  select * into v from produk_versi where id = p; if not found then select x.* into v from produk_isi i join produk_versi x on x.id = i.produk_id where p in (i.surface_id, i.file_id, i.banding_id) order by x.versi desc limit 1; end if;
+  j := coalesce(v.assignment_id, (select assignment_id from dataset_ukur where id = p or assignment_id = p), (select assignment_id from surfaces where id = p), (select assignment_id from survey_files where id = p)); select * into a from assignments where id = j; if not found or not can_see_assignment(j) then raise exception 'Asal data tidak ditemukan atau di luar wilayah kerja Anda.'; end if;
+  select * into d from dataset_ukur where assignment_id = j;
+  return jsonb_build_object('produk', case when v.id is not null then jsonb_build_object('id', v.id, 'jenis', (select nama from ref_produk where kode = v.jenis), 'rinci', v.rinci, 'versi', v.versi, 'status', v.status, 'sejak', v.berlaku_pada, 'sampai', v.diganti_pada, 'alasan', v.ditarik_alasan, 'oleh', (select full_name from profiles where id = v.oleh),
+      'isi', (select jsonb_agg(jsonb_build_object('nama', i.nama, 'sidik', i.sidik, 'ada', num_nonnulls(i.file_id, i.surface_id, i.banding_id) = 1, 'file_id', i.file_id, 'surface_id', i.surface_id, 'bucket', f.bucket, 'path', f.storage_path, 'surface', case when s.id is not null then jsonb_build_object('kind', s.kind, 'luas_m2', s.area_2d_m2, 'segitiga', s.n_triangles, 'dari', (select jsonb_agg(coalesce(q.std_name, q.file_name)) from survey_files q where q.id = any(s.source_file_ids)), 'metode', s.method) end,
+        'banding', case when b.id is not null then jsonb_build_object('galian_m3', b.cut_m3, 'timbunan_m3', b.fill_m3, 'dasar', (select name from surfaces where id = b.base_surface_id), 'dibanding', (select name from surfaces where id = b.compare_surface_id), 'elevasi', b.design_elevation) end) order by i.nama) from produk_isi i left join survey_files f on f.id = i.file_id left join surfaces s on s.id = i.surface_id left join surface_comparisons b on b.id = i.banding_id where i.produk_id = v.id),
+      'riwayat', (select jsonb_agg(jsonb_build_object('id', x.id, 'versi', x.versi, 'status', x.status, 'sejak', x.berlaku_pada, 'job', (select job_code from assignments where id = x.assignment_id)) order by x.versi desc) from produk_versi x where coalesce(x.location_id, x.project_id) = coalesce(v.location_id, v.project_id) and x.jenis = v.jenis and x.rinci = v.rinci and x.objek = v.objek and x.bagian = v.bagian),
+      'dipakai', (select jsonb_agg(distinct z.job_code) from produk_isi i join survey_files f on f.id = i.file_id join job_input t on t.path = f.storage_path and t.aktif join assignments z on z.id = t.assignment_id where i.produk_id = v.id and can_see_assignment(z.id))) end,
+    'produk_job', (select jsonb_agg(jsonb_build_object('id', x.id, 'jenis', y.nama, 'rinci', x.rinci, 'versi', x.versi, 'status', x.status) order by y.urut, x.rinci) from produk_versi x join ref_produk y on y.kode = x.jenis where x.assignment_id = a.id),
+    'dataset', case when d.id is not null then jsonb_build_object('id', d.id, 'kode', d.kode, 'revisi', d.revisi, 'status', d.status, 'awal', d.tanggal_awal, 'akhir', d.tanggal_akhir, 'epsg', d.epsg, 'crs', (select nama from ref_crs where epsg = d.epsg), 'datum', (select nama from ref_datum_tinggi where kode = d.datum_tinggi), 'epoch', d.epoch, 'titik', d.titik, 'skor', d.qa_skor, 'hasil', d.qa_hasil,
+      'berkas', (select jsonb_agg(jsonb_build_object('nama', coalesce(f.std_name, f.file_name), 'peran', b.peran, 'revisi', b.revisi, 'titik', (select count(*) from survey_points t where t.file_id = f.id), 'sidik', f.sha256, 'bucket', f.bucket, 'path', f.storage_path, 'oleh', (select full_name from profiles where id = f.uploaded_by), 'at', f.uploaded_at) order by b.peran, b.revisi, f.uploaded_at) from dataset_berkas b join survey_files f on f.id = b.file_id where b.dataset_id = d.id),
+      'alat', (select jsonb_agg(jsonb_build_object('kode', e.code, 'nama', e.brand_model, 'kalibrasi', equipment_cal_status(e.id)) order by e.code) from equipment e where e.id in (select unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) from dataset_berkas b join survey_files f on f.id = b.file_id where b.dataset_id = d.id and b.peran = 'mentah' union select x::uuid from jsonb_array_elements_text(coalesce(a.kerja->'alat', '[]')) x))) end,
+    'job', jsonb_build_object('id', a.id, 'kode', a.job_code, 'judul', a.title, 'pic', (select full_name from profiles where id = a.assigned_to), 'status', a.status, 'setuju', a.kerja #>> '{setuju,oleh}', 'tinjau', (select full_name from profiles where id = (select reviewed_by from processing_reports where assignment_id = a.id and status = 'approved' order by reviewed_at desc nulls last limit 1)),
+      'wo', (select jsonb_build_object('kode', code, 'judul', title, 'peminta', requesting_division) from work_orders where id = a.work_order_id), 'blok', (select name from ref_location where id = a.location_id))); end $$;
+
+
+--
 -- Name: asisten_aktivitas(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1554,7 +1578,7 @@ CREATE FUNCTION public.cari_input(p uuid) RETURNS jsonb
     SET search_path TO 'public'
     AS $$ declare a assignments%rowtype; begin a := boleh_input(p);
   return (select coalesce(jsonb_agg(to_jsonb(q) order by q.dekat, q.at desc), '[]') from (select f.id, coalesce(f.std_name, f.file_name) as nama, f.format, f.metadata->>'jenis' as jenis, f.uploaded_at as at, z.job_code as kode, z.title as judul, case when z.id = a.lanjutan_dari then 0 when z.location_id = a.location_id then 1 else 2 end as dekat, exists (select 1 from job_input i where i.assignment_id = p and i.aktif and i.path = f.storage_path) as terpasang,
-    exists (select 1 from survey_points s where s.file_id = f.id) as bertitik from assignments z cross join lateral hasil_final(z.id) f where z.status = 'approved' and z.id <> p and z.project_id = a.project_id and (is_section_head() or z.id in (select visible_jobs())) order by dekat, f.uploaded_at desc limit 60) q); end $$;
+    exists (select 1 from survey_points s where s.file_id = f.id) as bertitik, produk_status(f.id) as produk from assignments z cross join lateral hasil_final(z.id) f where z.status = 'approved' and z.id <> p and z.project_id = a.project_id and (is_section_head() or z.id in (select visible_jobs())) order by dekat, f.uploaded_at desc limit 60) q); end $$;
 
 
 --
@@ -2392,7 +2416,7 @@ declare a assignments%rowtype; b geometry; e int; o jsonb := '[]'; r record; it 
 select * into a from assignments where id = p; if not found or a.category <> 'lapangan' then return o; end if; select boundary, utm_epsg into b, e from projects where id = a.project_id;
 sp := exists (select 1 from jsonb_each_text(coalesce(a.spek, '{}')) where nullif(trim(value), '') is not null);
 for r in select * from syarat_job(a, 'input') order by sort loop
-select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'nama', nama_input(i, a.job_code), 'asli', i.nama_asli, 'format', i.format, 'ukuran', i.ukuran, 'bucket', i.bucket, 'path', i.path, 'versi', i.versi, 'sumber', i.sumber, 'catatan', i.catatan, 'asal', (select job_code from assignments where id = i.asal_job), 'oleh', (select full_name from profiles where id = i.oleh), 'at', i.at, 'titik', case when i.file_id is not null then (select count(*) from survey_points s where s.file_id = i.file_id) end, 'luas_ha', case when i.geom is not null then round((st_area(i.geom::geography) / 1e4)::numeric, 3) end) order by i.urut), '[]') into it from job_input i where i.assignment_id = p and i.jenis = r.k and i.aktif;
+select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'nama', nama_input(i, a.job_code), 'asli', i.nama_asli, 'format', i.format, 'ukuran', i.ukuran, 'bucket', i.bucket, 'path', i.path, 'versi', i.versi, 'sumber', i.sumber, 'catatan', i.catatan, 'produk', (select produk_status(s.id) from survey_files s where s.storage_path = i.path and s.assignment_id = i.asal_job limit 1), 'asal', (select job_code from assignments where id = i.asal_job), 'oleh', (select full_name from profiles where id = i.oleh), 'at', i.at, 'titik', case when i.file_id is not null then (select count(*) from survey_points s where s.file_id = i.file_id) end, 'luas_ha', case when i.geom is not null then round((st_area(i.geom::geography) / 1e4)::numeric, 3) end) order by i.urut), '[]') into it from job_input i where i.assignment_id = p and i.jenis = r.k and i.aktif;
 if r.k = 'batas' and it = '[]' and b is not null then it := jsonb_build_array(jsonb_build_object('nama', 'I.1_' || a.job_code || '_BATAS-PROYEK.kml', 'format', 'KML', 'sumber', 'proyek', 'geojson', st_asgeojson(b, 7)::jsonb, 'luas_ha', round((st_area(b::geography) / 1e4)::numeric, 3))); end if;
 if r.k = 'titik' and it = '[]' then select coalesce(jsonb_agg(jsonb_build_object('nama', coalesce(f.std_name, f.file_name), 'asli', f.file_name, 'format', f.format, 'bucket', f.bucket, 'path', f.storage_path, 'sumber', 'pic', 'oleh', (select full_name from profiles where id = f.uploaded_by), 'at', f.uploaded_at) order by f.uploaded_at), '[]') into it from survey_files f where f.assignment_id = p and f.peran = 'rencana' and f.stage = 'raw'; end if;
 ada := case when r.k = 'spesifikasi' then sp else jsonb_array_length(it) > 0 end;
@@ -2438,6 +2462,31 @@ CREATE FUNCTION public.data_tertahan(p uuid) RETURNS text[]
   where f.assignment_id = p and f.stage = 'raw' and f.metadata #>> '{qa_hp,hasil}' = 'fail' and f.qa_release_at is null and coalesce(h.status, '') <> 'dikembalikan'
     and not exists (select 1 from survey_files k where k.parent_file_id = f.id and qa_ok(k.id))
     and not exists (select 1 from survey_files b join data_handovers i on i.id = b.handover_id where b.assignment_id = p and b.stage = 'raw' and b.metadata ? 'qa_hp' and b.metadata #>> '{qa_hp,hasil}' <> 'fail' and i.status <> 'dikembalikan' and i.sent_at > h.sent_at) $$;
+
+
+--
+-- Name: dataset_susun(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.dataset_susun(p uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare a assignments%rowtype; d dataset_ukur%rowtype; n int; s text; begin
+  select * into a from assignments where id = p; if not found or a.category <> 'lapangan' then return null; end if; perform pg_advisory_xact_lock(hashtext('dataset' || p));
+  select count(*) into n from data_handovers h where h.assignment_id = p and h.status = 'diterima' and exists (select 1 from survey_files f where f.handover_id = h.id and f.peran = 'ukur' and exists (select 1 from survey_points t where t.file_id = f.id));
+  select * into d from dataset_ukur where assignment_id = p; if n = 0 and d.id is null then return null; end if;
+  s := case when a.status = 'cancelled' then 'batal' when a.status = 'approved' then 'resmi' when a.kerja #>> '{setuju,at}' is not null then 'diperiksa' else 'masuk' end;
+  if d.id is null then insert into dataset_ukur (kode, assignment_id, project_id, location_id, status) values ('DS-' || coalesce(a.job_code, left(p::text, 8)), p, a.project_id, a.location_id, s) on conflict (assignment_id) do nothing; select * into d from dataset_ukur where assignment_id = p; end if;
+  delete from dataset_berkas b using survey_files f left join data_handovers h on h.id = f.handover_id where b.dataset_id = d.id and f.id = b.file_id and h.status = 'dikembalikan';
+  insert into dataset_berkas (dataset_id, file_id, peran, revisi) select d.id, f.id, 'mentah', dense_rank() over (order by h.received_at, h.sent_at, h.id) from survey_files f join data_handovers h on h.id = f.handover_id and h.status = 'diterima' where f.assignment_id = p and f.stage = 'raw' and f.peran = 'ukur' and exists (select 1 from survey_points t where t.file_id = f.id)
+    on conflict (dataset_id, file_id) do update set revisi = excluded.revisi where dataset_berkas.revisi <> excluded.revisi;
+  insert into dataset_berkas (dataset_id, file_id, peran, revisi) select d.id, f.id, 'olahan', coalesce((select b.revisi from dataset_berkas b where b.dataset_id = d.id and b.file_id = f.parent_file_id), 1) from job_point_files(p) f on conflict (dataset_id, file_id) do nothing;
+  delete from dataset_berkas b where b.dataset_id = d.id and b.peran = 'olahan' and b.file_id not in (select id from job_point_files(p));
+  update dataset_ukur x set kode = 'DS-' || coalesce(a.job_code, left(p::text, 8)), project_id = a.project_id, location_id = a.location_id, revisi = greatest(n, 1), status = s, diperbarui_pada = now(), titik = q.titik, tanggal_awal = q.t0, tanggal_akhir = q.t1, epsg = q.e, datum_tinggi = q.dt, epoch = q.ep, qa_skor = q.sk, qa_hasil = q.hs
+    from (select coalesce(sum((select count(*) from survey_points t where t.file_id = f.id)) filter (where b.peran = 'olahan'), sum((select count(*) from survey_points t where t.file_id = f.id)) filter (where b.peran = 'mentah'), 0)::int titik, min(coalesce(f.survey_date, h.survey_date)) filter (where b.peran = 'mentah') t0, max(coalesce(f.survey_date, h.survey_date)) filter (where b.peran = 'mentah') t1,
+        case when count(distinct f.epsg) = 1 then min(f.epsg) end e, case when count(distinct f.datum_tinggi) = 1 then min(f.datum_tinggi) end dt, case when count(distinct f.epoch) = 1 then min(f.epoch) end ep, min(r.score) sk, case min(case r.result::text when 'fail' then 0 when 'conditional' then 1 else 2 end) when 0 then 'fail' when 1 then 'conditional' when 2 then 'pass' end hs
+      from dataset_berkas b join survey_files f on f.id = b.file_id left join data_handovers h on h.id = f.handover_id left join lateral (select score, result from qaqc_runs z where z.file_id = f.id and b.peran = 'olahan' order by run_at desc, id limit 1) r on true where b.dataset_id = d.id) q where x.id = d.id;
+  return d.id; end $$;
 
 
 --
@@ -6491,6 +6540,84 @@ declare f record; v_sow text; begin
 
 
 --
+-- Name: produk_jaga(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.produk_jaga() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if current_setting('lgip.bypass_guard', true) is distinct from 'on' and exists (select 1 from produk_isi i join produk_versi v on v.id = i.produk_id and v.status = 'berlaku' where i.file_id = old.id) then raise exception 'Berkas % adalah produk yang berlaku, jadi tidak bisa dihapus.', coalesce(old.std_name, old.file_name); end if; return old; end $$;
+
+
+--
+-- Name: produk_kabari(uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.produk_kabari(p uuid[]) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare r record; n int := 0; begin
+  for r in select z.id, z.job_code, z.assigned_to, string_agg(distinct i.nama_asli, ', ') nm from produk_isi x join survey_files f on f.id = x.file_id join job_input i on i.path = f.storage_path and i.aktif join assignments z on z.id = i.assignment_id and z.status not in ('approved', 'cancelled') where x.produk_id = any(p) group by 1, 2, 3 loop
+    perform notify_users(dp_wilayah(r.id) || r.assigned_to, 'data_kerja', 'Data existing tidak berlaku lagi ' || r.job_code, left(r.nm, 300) || ': versi ini tidak berlaku lagi. Periksa Data kerja job ini.', r.id); n := n + 1; end loop; return n; end $$;
+
+
+--
+-- Name: produk_status(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.produk_status(p_file uuid, p_surface uuid DEFAULT NULL::uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('id', v.id, 'versi', v.versi, 'status', v.status, 'pengganti', g.versi) from produk_isi i join produk_versi v on v.id = i.produk_id left join produk_versi g on g.id = v.diganti_oleh
+    where (p_file is not null and i.file_id = p_file or p_surface is not null and i.surface_id = p_surface) and v.project_id in (select visible_projects()) order by v.status = 'berlaku' desc, v.versi desc limit 1 $$;
+
+
+--
+-- Name: produk_susun(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.produk_susun(p uuid) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare a assignments%rowtype; ds uuid; r record; v produk_versi%rowtype; l produk_versi%rowtype; k uuid; n int := 0; rp uuid[]; lm uuid[] := '{}'; ob text; bg text; t timestamptz; begin
+  select * into a from assignments where id = p; if not found or a.status <> 'approved' then return 0; end if; k := coalesce(a.location_id, a.project_id); perform pg_advisory_xact_lock(hashtext('produk' || k)); if exists (select 1 from produk_versi where assignment_id = p) then return 0; end if;
+  ds := dataset_susun(p); ob := coalesce(a.objek, ''); bg := lower(trim(coalesce(case when a.objek is null then a.object_name else a.bagian end, ''))); t := coalesce((a.kerja #>> '{publik,at}')::timestamptz, now());
+  select file_ids into rp from processing_reports where assignment_id = p and status = 'approved' order by reviewed_at desc nulls last limit 1;
+  for r in with sf as (select distinct on (s.kind) s.* from surfaces s where s.assignment_id = p order by s.kind, coalesce(s.file_id = any(rp), false) desc, s.created_at desc),
+      vb as (select distinct on (c.assignment_id) c.* from surface_comparisons c where c.assignment_id = p order by c.assignment_id, c.created_at desc),
+      isi as (select 'surface' j, sf.kind rc, null::uuid f, sf.id s, null::uuid b, sf.name nm, (select sha256 from survey_files where id = sf.file_id) sd from sf
+        union all select 'volume', '', null, null, vb.id, vb.name, null from vb
+        union all select case when f.metadata->>'luaran' in ('peta', 'kontur', 'data', 'dtm', 'volume') then f.metadata->>'luaran' when f.metadata ? 'luaran' then 'lainnya' when f.metadata->>'jenis' = 'Topography' then 'kontur' when f.metadata->>'jenis' = 'Opname Volume' then 'volume' when f.format = 'LANDXML' then 'dtm' when kategori_berkas(f.stage::text, f.peran, f.format, f.file_name, f.metadata) = 'gambar' then 'peta' else 'data' end,
+          case when f.metadata->>'luaran' not in ('peta', 'kontur', 'data', 'dtm', 'volume') then f.metadata->>'luaran' when coalesce(f.metadata->>'jenis', '') in ('Topography', 'Opname Volume') then '' when kategori_berkas(f.stage::text, f.peran, f.format, f.file_name, f.metadata) = 'gambar' then coalesce(f.metadata->>'jenis', '') else '' end, f.id, null, null, coalesce(f.std_name, f.file_name), f.sha256
+          from hasil_final(p) f where not (f.metadata ? 'product') and not exists (select 1 from surfaces x where x.file_id = f.id))
+    select j, coalesce(rc, '') rc, array_agg(f) f, array_agg(s) s, array_agg(b) b, array_agg(nm) nm, array_agg(sd) sd from isi group by 1, 2 order by 1, 2 loop
+    select * into l from produk_versi where coalesce(location_id, project_id) = k and jenis = r.j and rinci = r.rc and objek = ob and bagian = bg and status = 'berlaku' for update;
+    if l.id is not null then update produk_versi set status = 'diganti', diganti_pada = t where id = l.id; end if;
+    insert into produk_versi (project_id, location_id, jenis, rinci, objek, bagian, versi, status, assignment_id, dataset_id, berlaku_pada, oleh) values (a.project_id, a.location_id, r.j, r.rc, ob, bg, (select coalesce(max(versi), 0) + 1 from produk_versi where coalesce(location_id, project_id) = k and jenis = r.j and rinci = r.rc and objek = ob and bagian = bg), 'berlaku', p, ds, t, coalesce((a.kerja #>> '{publik,oleh_id}')::uuid, auth.uid())) returning * into v;
+    insert into produk_isi (produk_id, file_id, surface_id, banding_id, nama, sidik) select v.id, f, s, b, nm, sd from unnest(r.f, r.s, r.b, r.nm, r.sd) q(f, s, b, nm, sd); n := n + 1;
+    if l.id is not null then update produk_versi set diganti_oleh = v.id where id = l.id; lm := lm || l.id; end if; end loop; perform produk_kabari(lm); return n; end $$;
+
+
+--
+-- Name: produk_tarik(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.produk_tarik(p uuid, p_alasan text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare v produk_versi%rowtype; l produk_versi%rowtype; begin
+  if auth.uid() is null or not is_section_head() then raise exception 'Menarik versi produk: hanya Section Head.'; end if; if length(trim(coalesce(p_alasan, ''))) < 5 then raise exception 'Alasan wajib diisi (minimal 5 huruf).'; end if;
+  select * into v from produk_versi where id = p; if not found then raise exception 'Versi produk tidak ditemukan.'; end if; perform pg_advisory_xact_lock(hashtext('produk' || coalesce(v.location_id, v.project_id))); select * into v from produk_versi where id = p for update;
+  if v.status <> 'berlaku' then raise exception 'Hanya versi yang berlaku yang bisa ditarik.'; end if;
+  update produk_versi set status = 'ditarik', ditarik_oleh = auth.uid(), ditarik_alasan = left(trim(p_alasan), 400), diganti_pada = now() where id = p;
+  select * into l from produk_versi where coalesce(location_id, project_id) = coalesce(v.location_id, v.project_id) and jenis = v.jenis and rinci = v.rinci and objek = v.objek and bagian = v.bagian and status = 'diganti' order by versi desc limit 1 for update;
+  if l.id is not null then update produk_versi set status = 'berlaku', diganti_pada = null, diganti_oleh = null where id = l.id; end if; perform produk_kabari(array[p]);
+  return jsonb_build_object('ditarik', v.versi, 'berlaku', l.versi); end $$;
+
+
+--
 -- Name: project_coverage(uuid, numeric); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7852,11 +7979,13 @@ CREATE FUNCTION public.siapkan_input() RETURNS trigger
     SET search_path TO 'public'
     AS $$ declare a assignments%rowtype; z uuid; f survey_files%rowtype; n int := 0; k text[]; tk boolean; begin
 if new.category <> 'lapangan' or new.job_approval <> 'approved' then return new; end if; if tg_op = 'UPDATE' and old.job_approval = 'approved' and new.lanjutan_dari is not distinct from old.lanjutan_dari then return new; end if;
-select * into a from assignments where id = new.id; z := coalesce(a.lanjutan_dari, (select id from assignments q where q.location_id = a.location_id and q.status = 'approved' and q.id <> a.id and exists (select 1 from hasil_final(q.id)) order by q.updated_at desc limit 1));
+select * into a from assignments where id = new.id; if a.lanjutan_dari is null and exists (select 1 from produk_versi v join produk_isi i on i.produk_id = v.id where v.location_id = a.location_id and v.status = 'berlaku' and i.file_id is not null) then
+for f in select s.* from survey_files s join (select i.file_id, min(case when v.objek = coalesce(a.objek, '') then 0 else 1 end) u, max(v.berlaku_pada) b from produk_versi v join produk_isi i on i.produk_id = v.id where v.location_id = a.location_id and v.status = 'berlaku' and i.file_id is not null group by 1) q on q.file_id = s.id order by q.u, q.b desc, s.uploaded_at desc limit 6 loop perform pasang_input(a, f, 'existing', 'otomatis'); end loop;
+else z := coalesce(a.lanjutan_dari, (select id from assignments q where q.location_id = a.location_id and q.status = 'approved' and q.id <> a.id and exists (select 1 from hasil_final(q.id)) order by q.updated_at desc limit 1));
 tk := exists (select 1 from syarat_job(a, 'input') x where x.k = 'titik' and x.ingat);
 if z is not null then for f in select * from hasil_final(z) order by (exists (select 1 from survey_points s where s.file_id = hasil_final.id)) desc, uploaded_at desc limit 6 loop
 perform pasang_input(a, f, 'existing', 'otomatis');
-if a.lanjutan_dari is not null and tk and n = 0 and exists (select 1 from survey_points where file_id = f.id) and not exists (select 1 from job_input where assignment_id = a.id and jenis = 'titik' and aktif) then perform pasang_input(a, f, 'titik', 'otomatis'); n := 1; end if; end loop; end if;
+if a.lanjutan_dari is not null and tk and n = 0 and exists (select 1 from survey_points where file_id = f.id) and not exists (select 1 from job_input where assignment_id = a.id and jenis = 'titik' and aktif) then perform pasang_input(a, f, 'titik', 'otomatis'); n := 1; end if; end loop; end if; end if;
 k := input_kurang(a.id); if cardinality(k) > 0 and (tg_op = 'INSERT' or old.job_approval is distinct from 'approved') then perform notify_users(dp_wilayah(a.id), 'data_kerja', 'Siapkan data kerja ' || a.job_code, 'Belum ada: ' || array_to_string(k, ', ') || case when exists (select 1 from jsonb_array_elements(daftar_input(a.id)) x where (x->>'wajib')::boolean and not (x->>'ada')::boolean) then '. Titik rencana harus ada sebelum job dimulai.' else '. Kirim bila tersedia, job tetap bisa berjalan tanpa data ini.' end, a.id); end if; return new; end $$;
 
 
@@ -8728,6 +8857,19 @@ begin
   if n = 0 then raise exception 'Tidak ada alat yang berpindah.'; end if;
   return n;
 end $$;
+
+
+--
+-- Name: trg_dataset(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.trg_dataset() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare j uuid; begin
+  j := case tg_table_name when 'assignments' then (to_jsonb(new)->>'id')::uuid when 'qaqc_runs' then (select assignment_id from survey_files where id = (to_jsonb(new)->>'file_id')::uuid) else (to_jsonb(new)->>'assignment_id')::uuid end; if j is null then return null; end if;
+  perform dataset_susun(j); if tg_table_name = 'assignments' and to_jsonb(new)->>'status' = 'approved' then perform produk_susun(j); end if; return null;
+exception when others then raise warning 'Dataset job % tidak tersusun: %', j, sqlerrm; return null; end $$;
 
 
 --
@@ -10566,6 +10708,74 @@ COMMENT ON COLUMN public.data_lama_berkas.data_id IS 'merujuk ke data_lama';
 --
 
 COMMENT ON COLUMN public.data_lama_berkas.nama IS 'Nama';
+
+
+--
+-- Name: dataset_berkas; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.dataset_berkas (
+    dataset_id uuid NOT NULL,
+    file_id uuid NOT NULL,
+    peran text NOT NULL,
+    revisi integer DEFAULT 1 NOT NULL,
+    CONSTRAINT dataset_berkas_peran_check CHECK ((peran = ANY (ARRAY['mentah'::text, 'olahan'::text])))
+);
+
+
+--
+-- Name: TABLE dataset_berkas; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.dataset_berkas IS 'Berkas mentah dan olahan yang membentuk dataset, berikut revisi kirimannya';
+
+
+--
+-- Name: dataset_ukur; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.dataset_ukur (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    kode text NOT NULL,
+    assignment_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    location_id uuid,
+    revisi integer DEFAULT 1 NOT NULL,
+    status text NOT NULL,
+    tanggal_awal date,
+    tanggal_akhir date,
+    epsg integer,
+    datum_tinggi text,
+    epoch numeric,
+    titik integer DEFAULT 0 NOT NULL,
+    qa_skor numeric,
+    qa_hasil text,
+    dibuat_pada timestamp with time zone DEFAULT now() NOT NULL,
+    diperbarui_pada timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT dataset_ukur_revisi_check CHECK ((revisi >= 1)),
+    CONSTRAINT dataset_ukur_status_check CHECK ((status = ANY (ARRAY['masuk'::text, 'diperiksa'::text, 'resmi'::text, 'batal'::text])))
+);
+
+
+--
+-- Name: TABLE dataset_ukur; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.dataset_ukur IS 'Satu dataset per job lapangan: asal data, sistem koordinat, datum, jumlah titik, dan nilai QA/QC; diisi sistem (v3.13.0)';
+
+
+--
+-- Name: COLUMN dataset_ukur.revisi; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.dataset_ukur.revisi IS 'Jumlah kiriman lapangan yang diterima; kiriman perbaikan menaikkan revisi';
+
+
+--
+-- Name: COLUMN dataset_ukur.status; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.dataset_ukur.status IS 'masuk: diterima; diperiksa: data disetujui Data Processing; resmi: job dipublikasikan; batal: job dibatalkan';
 
 
 --
@@ -12576,6 +12786,70 @@ COMMENT ON COLUMN public.processing_runs.assignment_id IS 'Job yang dirujuk';
 
 
 --
+-- Name: produk_isi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.produk_isi (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    produk_id uuid NOT NULL,
+    file_id uuid,
+    surface_id uuid,
+    banding_id uuid,
+    nama text NOT NULL,
+    sidik text,
+    CONSTRAINT produk_isi_check CHECK ((num_nonnulls(file_id, surface_id, banding_id) <= 1))
+);
+
+
+--
+-- Name: TABLE produk_isi; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.produk_isi IS 'Isi satu versi produk: berkas, surface, atau perbandingan volume; nama dan sidik tetap ada bila berkasnya kelak dihapus menurut retensi';
+
+
+--
+-- Name: produk_versi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.produk_versi (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    project_id uuid NOT NULL,
+    location_id uuid,
+    jenis text NOT NULL,
+    rinci text DEFAULT ''::text NOT NULL,
+    objek text DEFAULT ''::text NOT NULL,
+    bagian text DEFAULT ''::text NOT NULL,
+    versi integer NOT NULL,
+    status text NOT NULL,
+    assignment_id uuid NOT NULL,
+    dataset_id uuid,
+    berlaku_pada timestamp with time zone DEFAULT now() NOT NULL,
+    diganti_pada timestamp with time zone,
+    diganti_oleh uuid,
+    ditarik_oleh uuid,
+    ditarik_alasan text,
+    oleh uuid,
+    CONSTRAINT produk_versi_status_check CHECK ((status = ANY (ARRAY['berlaku'::text, 'diganti'::text, 'ditarik'::text]))),
+    CONSTRAINT produk_versi_versi_check CHECK ((versi >= 1))
+);
+
+
+--
+-- Name: TABLE produk_versi; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.produk_versi IS 'Versi produk per blok, jenis, rincian, object, dan bagian. Hanya satu yang berlaku; yang lama ditandai diganti (v3.13.0)';
+
+
+--
+-- Name: COLUMN produk_versi.rinci; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.produk_versi.rinci IS 'Pembeda di dalam jenis: EG, FG, DSM untuk surface; jenis gambar untuk peta';
+
+
+--
 -- Name: profiles; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -13930,6 +14204,25 @@ CREATE TABLE public.ref_param_olah (
 --
 
 COMMENT ON TABLE public.ref_param_olah IS 'Data induk parameter sah tiap jenis pekerjaan olah (v3.0.0); jenis * berlaku untuk semua';
+
+
+--
+-- Name: ref_produk; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_produk (
+    kode text NOT NULL,
+    nama text NOT NULL,
+    urut integer DEFAULT 50 NOT NULL,
+    uraian text
+);
+
+
+--
+-- Name: TABLE ref_produk; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.ref_produk IS 'Jenis produk survey yang diberi versi (v3.13.0)';
 
 
 --
@@ -16968,6 +17261,64 @@ SELECT
 
 
 --
+-- Name: v_produk; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.v_produk WITH (security_invoker='on') AS
+ SELECT v.id,
+    v.project_id,
+    v.location_id,
+    v.jenis,
+    v.rinci,
+    v.objek,
+    v.bagian,
+    v.versi,
+    v.status,
+    v.assignment_id,
+    v.dataset_id,
+    v.berlaku_pada,
+    v.diganti_pada,
+    v.diganti_oleh,
+    v.ditarik_oleh,
+    v.ditarik_alasan,
+    v.oleh,
+    r.nama AS jenis_nama,
+    r.urut,
+    l.name AS blok,
+    l.id_lokasi,
+    g.name AS wilayah,
+    a.job_code,
+    a.title,
+    public.opsi_nama('object'::text, NULLIF(v.objek, ''::text)) AS objek_nama,
+    d.kode AS dataset,
+    d.titik,
+    d.tanggal_akhir,
+    d.qa_skor,
+    x.versi AS diganti_versi,
+    ( SELECT count(*) AS count
+           FROM public.produk_isi i
+          WHERE (i.produk_id = v.id)) AS isi,
+    ( SELECT string_agg(i.nama, ', '::text ORDER BY i.nama) AS string_agg
+           FROM public.produk_isi i
+          WHERE (i.produk_id = v.id)) AS nama
+   FROM (((((((public.produk_versi v
+     JOIN public.ref_produk r ON ((r.kode = v.jenis)))
+     JOIN public.assignments a ON ((a.id = v.assignment_id)))
+     JOIN public.projects p ON ((p.id = v.project_id)))
+     LEFT JOIN public.regions g ON ((g.id = p.region_id)))
+     LEFT JOIN public.ref_location l ON ((l.id = v.location_id)))
+     LEFT JOIN public.dataset_ukur d ON ((d.id = v.dataset_id)))
+     LEFT JOIN public.produk_versi x ON ((x.id = v.diganti_oleh)));
+
+
+--
+-- Name: VIEW v_produk; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON VIEW public.v_produk IS 'Daftar versi produk berikut nama blok, object, dataset asal, dan jobnya';
+
+
+--
 -- Name: v_quality_files; Type: VIEW; Schema: public; Owner: -
 --
 
@@ -17735,6 +18086,38 @@ ALTER TABLE ONLY public.data_lama
 
 
 --
+-- Name: dataset_berkas dataset_berkas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_berkas
+    ADD CONSTRAINT dataset_berkas_pkey PRIMARY KEY (dataset_id, file_id);
+
+
+--
+-- Name: dataset_ukur dataset_ukur_assignment_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_assignment_id_key UNIQUE (assignment_id);
+
+
+--
+-- Name: dataset_ukur dataset_ukur_kode_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_kode_key UNIQUE (kode);
+
+
+--
+-- Name: dataset_ukur dataset_ukur_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: deliverables deliverables_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18095,6 +18478,22 @@ ALTER TABLE ONLY public.processing_runs
 
 
 --
+-- Name: produk_isi produk_isi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_isi
+    ADD CONSTRAINT produk_isi_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: produk_versi produk_versi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: profiles profiles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18356,6 +18755,14 @@ ALTER TABLE ONLY public.ref_location
 
 ALTER TABLE ONLY public.ref_param_olah
     ADD CONSTRAINT ref_param_olah_pkey PRIMARY KEY (jenis, nama);
+
+
+--
+-- Name: ref_produk ref_produk_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_produk
+    ADD CONSTRAINT ref_produk_pkey PRIMARY KEY (kode);
 
 
 --
@@ -18888,6 +19295,41 @@ CREATE INDEX data_lama_berkas_sidik ON public.data_lama_berkas USING btree (sidi
 --
 
 CREATE INDEX data_lama_lokasi ON public.data_lama USING btree (location_id);
+
+
+--
+-- Name: dataset_berkas_f; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX dataset_berkas_f ON public.dataset_berkas USING btree (file_id);
+
+
+--
+-- Name: dataset_ukur_d; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX dataset_ukur_d ON public.dataset_ukur USING btree (datum_tinggi);
+
+
+--
+-- Name: dataset_ukur_e; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX dataset_ukur_e ON public.dataset_ukur USING btree (epsg);
+
+
+--
+-- Name: dataset_ukur_l; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX dataset_ukur_l ON public.dataset_ukur USING btree (location_id);
+
+
+--
+-- Name: dataset_ukur_p; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX dataset_ukur_p ON public.dataset_ukur USING btree (project_id);
 
 
 --
@@ -20361,6 +20803,104 @@ CREATE INDEX processing_runs_assignment_idx ON public.processing_runs USING btre
 
 
 --
+-- Name: produk_isi_b; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_isi_b ON public.produk_isi USING btree (banding_id);
+
+
+--
+-- Name: produk_isi_f; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_isi_f ON public.produk_isi USING btree (file_id);
+
+
+--
+-- Name: produk_isi_p; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_isi_p ON public.produk_isi USING btree (produk_id);
+
+
+--
+-- Name: produk_isi_s; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_isi_s ON public.produk_isi USING btree (surface_id);
+
+
+--
+-- Name: produk_nomor_versi; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX produk_nomor_versi ON public.produk_versi USING btree (COALESCE(location_id, project_id), jenis, rinci, objek, bagian, versi);
+
+
+--
+-- Name: produk_satu_berlaku; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX produk_satu_berlaku ON public.produk_versi USING btree (COALESCE(location_id, project_id), jenis, rinci, objek, bagian) WHERE (status = 'berlaku'::text);
+
+
+--
+-- Name: produk_satu_per_job; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX produk_satu_per_job ON public.produk_versi USING btree (assignment_id, jenis, rinci);
+
+
+--
+-- Name: produk_versi_d; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_versi_d ON public.produk_versi USING btree (dataset_id);
+
+
+--
+-- Name: produk_versi_g; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_versi_g ON public.produk_versi USING btree (diganti_oleh);
+
+
+--
+-- Name: produk_versi_j; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_versi_j ON public.produk_versi USING btree (jenis);
+
+
+--
+-- Name: produk_versi_l; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_versi_l ON public.produk_versi USING btree (location_id);
+
+
+--
+-- Name: produk_versi_o; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_versi_o ON public.produk_versi USING btree (oleh);
+
+
+--
+-- Name: produk_versi_p; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_versi_p ON public.produk_versi USING btree (project_id);
+
+
+--
+-- Name: produk_versi_t; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX produk_versi_t ON public.produk_versi USING btree (ditarik_oleh);
+
+
+--
 -- Name: projects_boundary_gix; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -21725,6 +22265,13 @@ CREATE TRIGGER trg_prioritas_ikut AFTER UPDATE OF prioritas ON public.ref_job_op
 
 
 --
+-- Name: survey_files trg_produk_jaga; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_produk_jaga BEFORE DELETE ON public.survey_files FOR EACH ROW EXECUTE FUNCTION public.produk_jaga();
+
+
+--
 -- Name: survey_files trg_protect_raw_files; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -22114,6 +22661,27 @@ CREATE TRIGGER trg_zzzzz_peristiwa AFTER INSERT OR DELETE OR UPDATE ON public.pr
 --
 
 CREATE TRIGGER trg_zzzzz_peristiwa AFTER INSERT OR DELETE OR UPDATE OF assignment_id, stage, handover_id, peran ON public.survey_files FOR EACH ROW EXECUTE FUNCTION public.trg_peristiwa();
+
+
+--
+-- Name: assignments trg_zzzzzz_dataset; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_zzzzzz_dataset AFTER UPDATE OF status, kerja, location_id ON public.assignments FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR ((old.kerja -> 'setuju'::text) IS DISTINCT FROM (new.kerja -> 'setuju'::text)) OR (old.location_id IS DISTINCT FROM new.location_id))) EXECUTE FUNCTION public.trg_dataset();
+
+
+--
+-- Name: data_handovers trg_zzzzzz_dataset; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_zzzzzz_dataset AFTER UPDATE OF status ON public.data_handovers FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION public.trg_dataset();
+
+
+--
+-- Name: qaqc_runs trg_zzzzzz_dataset; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_zzzzzz_dataset AFTER INSERT ON public.qaqc_runs FOR EACH ROW EXECUTE FUNCTION public.trg_dataset();
 
 
 --
@@ -22634,6 +23202,62 @@ ALTER TABLE ONLY public.data_lama
 
 ALTER TABLE ONLY public.data_lama
     ADD CONSTRAINT data_lama_region_id_fkey FOREIGN KEY (region_id) REFERENCES public.regions(id);
+
+
+--
+-- Name: dataset_berkas dataset_berkas_dataset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_berkas
+    ADD CONSTRAINT dataset_berkas_dataset_id_fkey FOREIGN KEY (dataset_id) REFERENCES public.dataset_ukur(id) ON DELETE CASCADE;
+
+
+--
+-- Name: dataset_berkas dataset_berkas_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_berkas
+    ADD CONSTRAINT dataset_berkas_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.survey_files(id) ON DELETE CASCADE;
+
+
+--
+-- Name: dataset_ukur dataset_ukur_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_assignment_id_fkey FOREIGN KEY (assignment_id) REFERENCES public.assignments(id) ON DELETE CASCADE;
+
+
+--
+-- Name: dataset_ukur dataset_ukur_datum_tinggi_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_datum_tinggi_fkey FOREIGN KEY (datum_tinggi) REFERENCES public.ref_datum_tinggi(kode);
+
+
+--
+-- Name: dataset_ukur dataset_ukur_epsg_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_epsg_fkey FOREIGN KEY (epsg) REFERENCES public.ref_crs(epsg);
+
+
+--
+-- Name: dataset_ukur dataset_ukur_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.ref_location(id) ON DELETE SET NULL;
+
+
+--
+-- Name: dataset_ukur dataset_ukur_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.dataset_ukur
+    ADD CONSTRAINT dataset_ukur_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
 
 
 --
@@ -23274,6 +23898,102 @@ ALTER TABLE ONLY public.processing_runs
 
 ALTER TABLE ONLY public.processing_runs
     ADD CONSTRAINT processing_runs_run_by_fkey FOREIGN KEY (run_by) REFERENCES public.profiles(id);
+
+
+--
+-- Name: produk_isi produk_isi_banding_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_isi
+    ADD CONSTRAINT produk_isi_banding_id_fkey FOREIGN KEY (banding_id) REFERENCES public.surface_comparisons(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_isi produk_isi_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_isi
+    ADD CONSTRAINT produk_isi_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.survey_files(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_isi produk_isi_produk_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_isi
+    ADD CONSTRAINT produk_isi_produk_id_fkey FOREIGN KEY (produk_id) REFERENCES public.produk_versi(id) ON DELETE CASCADE;
+
+
+--
+-- Name: produk_isi produk_isi_surface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_isi
+    ADD CONSTRAINT produk_isi_surface_id_fkey FOREIGN KEY (surface_id) REFERENCES public.surfaces(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_versi produk_versi_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_assignment_id_fkey FOREIGN KEY (assignment_id) REFERENCES public.assignments(id) ON DELETE CASCADE;
+
+
+--
+-- Name: produk_versi produk_versi_dataset_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_dataset_id_fkey FOREIGN KEY (dataset_id) REFERENCES public.dataset_ukur(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_versi produk_versi_diganti_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_diganti_oleh_fkey FOREIGN KEY (diganti_oleh) REFERENCES public.produk_versi(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_versi produk_versi_ditarik_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_ditarik_oleh_fkey FOREIGN KEY (ditarik_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_versi produk_versi_jenis_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_jenis_fkey FOREIGN KEY (jenis) REFERENCES public.ref_produk(kode);
+
+
+--
+-- Name: produk_versi produk_versi_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.ref_location(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_versi produk_versi_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_oleh_fkey FOREIGN KEY (oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: produk_versi produk_versi_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.produk_versi
+    ADD CONSTRAINT produk_versi_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id) ON DELETE CASCADE;
 
 
 --
@@ -24173,6 +24893,20 @@ CREATE POLICY akun_aktif ON public.data_handovers AS RESTRICTIVE TO authenticate
 
 
 --
+-- Name: dataset_berkas akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.dataset_berkas AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: dataset_ukur akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.dataset_ukur AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: deliverables akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -24327,6 +25061,20 @@ CREATE POLICY akun_aktif ON public.processing_runs AS RESTRICTIVE TO authenticat
 
 
 --
+-- Name: produk_isi akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.produk_isi AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: produk_versi akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.produk_versi AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: project_members akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -24415,6 +25163,13 @@ CREATE POLICY akun_aktif ON public.ref_job_type AS RESTRICTIVE TO authenticated 
 --
 
 CREATE POLICY akun_aktif ON public.ref_location AS RESTRICTIVE TO authenticated USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: ref_produk akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.ref_produk AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
 
 
 --
@@ -24741,6 +25496,43 @@ CREATE POLICY ba_terbit_read ON public.ba_terbit FOR SELECT TO authenticated USI
 
 
 --
+-- Name: dataset_berkas baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.dataset_berkas FOR SELECT USING ((dataset_id IN ( SELECT dataset_ukur.id
+   FROM public.dataset_ukur)));
+
+
+--
+-- Name: dataset_ukur baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.dataset_ukur FOR SELECT USING (((project_id IN ( SELECT public.visible_projects() AS visible_projects)) AND (assignment_id IN ( SELECT public.visible_jobs() AS visible_jobs))));
+
+
+--
+-- Name: produk_isi baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.produk_isi FOR SELECT USING ((produk_id IN ( SELECT produk_versi.id
+   FROM public.produk_versi)));
+
+
+--
+-- Name: produk_versi baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.produk_versi FOR SELECT USING (((project_id IN ( SELECT public.visible_projects() AS visible_projects)) AND ((NOT ( SELECT public.is_field_role() AS is_field_role)) OR (assignment_id IN ( SELECT public.visible_jobs() AS visible_jobs)))));
+
+
+--
+-- Name: ref_produk baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.ref_produk FOR SELECT USING (true);
+
+
+--
 -- Name: blok_batas; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -24923,6 +25715,18 @@ CREATE POLICY data_lama_berkas_read ON public.data_lama_berkas FOR SELECT TO aut
 
 CREATE POLICY data_lama_read ON public.data_lama FOR SELECT TO authenticated USING (public.lihat_lama(id));
 
+
+--
+-- Name: dataset_berkas; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.dataset_berkas ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: dataset_ukur; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.dataset_ukur ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: deliverables deliv_insert; Type: POLICY; Schema: public; Owner: -
@@ -25568,6 +26372,18 @@ ALTER TABLE public.processing_reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.processing_runs ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: produk_isi; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.produk_isi ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: produk_versi; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.produk_versi ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: profiles; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -26090,6 +26906,12 @@ CREATE POLICY ref_param_olah_baca ON public.ref_param_olah FOR SELECT USING ((( 
 
 CREATE POLICY ref_param_olah_tulis ON public.ref_param_olah USING (( SELECT public.is_section_head() AS is_section_head)) WITH CHECK (( SELECT public.is_section_head() AS is_section_head));
 
+
+--
+-- Name: ref_produk; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_produk ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: ref_regional; Type: ROW SECURITY; Schema: public; Owner: -
@@ -26644,6 +27466,15 @@ GRANT ALL ON FUNCTION public.arsip_ikut_job() TO service_role;
 
 REVOKE ALL ON FUNCTION public.arsip_susun(p uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.arsip_susun(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION asal_usul(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.asal_usul(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.asal_usul(p uuid) TO service_role;
+GRANT ALL ON FUNCTION public.asal_usul(p uuid) TO authenticated;
 
 
 --
@@ -27481,6 +28312,14 @@ GRANT ALL ON FUNCTION public.data_kerja(p uuid) TO service_role;
 
 REVOKE ALL ON FUNCTION public.data_tertahan(p uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.data_tertahan(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION dataset_susun(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.dataset_susun(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.dataset_susun(p uuid) TO service_role;
 
 
 --
@@ -29332,6 +30171,47 @@ GRANT ALL ON FUNCTION public.processing_gate() TO service_role;
 
 
 --
+-- Name: FUNCTION produk_jaga(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.produk_jaga() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.produk_jaga() TO service_role;
+
+
+--
+-- Name: FUNCTION produk_kabari(p uuid[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.produk_kabari(p uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.produk_kabari(p uuid[]) TO service_role;
+
+
+--
+-- Name: FUNCTION produk_status(p_file uuid, p_surface uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.produk_status(p_file uuid, p_surface uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.produk_status(p_file uuid, p_surface uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION produk_susun(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.produk_susun(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.produk_susun(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION produk_tarik(p uuid, p_alasan text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.produk_tarik(p uuid, p_alasan text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.produk_tarik(p uuid, p_alasan text) TO service_role;
+GRANT ALL ON FUNCTION public.produk_tarik(p uuid, p_alasan text) TO authenticated;
+
+
+--
 -- Name: FUNCTION project_coverage(p_project uuid, p_cell_m numeric); Type: ACL; Schema: public; Owner: -
 --
 
@@ -30242,6 +31122,14 @@ GRANT ALL ON FUNCTION public.transfer_equipment(p_ids uuid[], p_region smallint,
 
 
 --
+-- Name: FUNCTION trg_dataset(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.trg_dataset() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.trg_dataset() TO service_role;
+
+
+--
 -- Name: FUNCTION trg_peristiwa(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -30686,6 +31574,22 @@ GRANT SELECT ON TABLE public.data_lama_berkas TO authenticated;
 
 
 --
+-- Name: TABLE dataset_berkas; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.dataset_berkas TO service_role;
+GRANT SELECT ON TABLE public.dataset_berkas TO authenticated;
+
+
+--
+-- Name: TABLE dataset_ukur; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.dataset_ukur TO service_role;
+GRANT SELECT ON TABLE public.dataset_ukur TO authenticated;
+
+
+--
 -- Name: TABLE deliverables; Type: ACL; Schema: public; Owner: -
 --
 
@@ -31063,6 +31967,22 @@ GRANT ALL ON TABLE public.processing_runs TO service_role;
 
 
 --
+-- Name: TABLE produk_isi; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.produk_isi TO service_role;
+GRANT SELECT ON TABLE public.produk_isi TO authenticated;
+
+
+--
+-- Name: TABLE produk_versi; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.produk_versi TO service_role;
+GRANT SELECT ON TABLE public.produk_versi TO authenticated;
+
+
+--
 -- Name: TABLE profiles; Type: ACL; Schema: public; Owner: -
 --
 
@@ -31277,6 +32197,14 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.ref_location TO authenticated;
 
 GRANT ALL ON TABLE public.ref_param_olah TO authenticated;
 GRANT ALL ON TABLE public.ref_param_olah TO service_role;
+
+
+--
+-- Name: TABLE ref_produk; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.ref_produk TO service_role;
+GRANT SELECT ON TABLE public.ref_produk TO authenticated;
 
 
 --
@@ -31672,6 +32600,14 @@ GRANT ALL ON TABLE public.v_kpi_section_head TO service_role;
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.v_productivity_30d TO authenticated;
 GRANT ALL ON TABLE public.v_productivity_30d TO service_role;
+
+
+--
+-- Name: TABLE v_produk; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.v_produk TO service_role;
+GRANT SELECT ON TABLE public.v_produk TO authenticated;
 
 
 --
