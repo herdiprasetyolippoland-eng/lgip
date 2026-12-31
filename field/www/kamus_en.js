@@ -1,5 +1,58 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Desain|Design
+Versi desain|Design version
+Desain yang berlaku di tiap blok, versinya, dan selisih antarversi.|Designs in force in each block, their versions, and the differences between versions.
+Buka desain baru|Open a new design
+Buka desain|Open design
+Batas parameter|Parameter limits
+Batas parameter desain|Design parameter limits
+Semua desain|All designs
+Ubah keterangan|Edit details
+Ubah keterangan desain|Edit design details
+Pemilik|Owner
+Sedang diperiksa sistem|Being checked by the system
+Lolos pemeriksaan|Passed checks
+Tanpa surface|No surface
+Ditolak pemeriksaan|Rejected by checks
+Tanah asli sudah diganti|Existing ground replaced
+Konsep|Concept
+Pengembangan|Development
+Siap bangun|Ready to build
+Tahap desain|Design stage
+Diputuskan|Decided
+Catatan keputusan|Decision note
+Tanah asli acuan|Reference existing ground
+Surface rencana|Design surface
+Surface rencana (wajib)|Design surface (required)
+Lampiran|Attachments
+Berkas hasil pemeriksaan|Check output files
+Bandingkan versi|Compare versions
+Bandingkan|Compare
+Versi pertama|First version
+Versi kedua|Second version
+Timbunan dikurangi galian|Fill minus cut
+Luas yang dihitung|Area calculated
+Naik terbesar|Largest rise
+Turun terbesar|Largest drop
+Luas yang berubah|Area changed
+Selisih|Difference
+Tarik versi ini|Withdraw this version
+Divisi pemilik|Owning division
+Bagian blok|Part of block
+Unsur|Element
+Pengaju dan pemutus sama|Submitted and decided by the same person
+Berkas desain lolos pemeriksaan|Design files passed checks
+Berkas desain ditandai pemeriksaan|Design files flagged by checks
+Tanah asli acuan masih berlaku|Reference existing ground still in force
+Tanah asli acuan sudah diganti|Reference existing ground replaced
+Belum ada versi.|No versions yet.
+Tidak ada parameter yang berubah.|No parameters changed.
+Volume sedang dihitung.|Volume is being calculated.
+Pilih dua versi yang berbeda.|Choose two different versions.
+Kedua versi ini belum dibandingkan.|These versions have not been compared.
+Simpan sebagai draf, belum diajukan|Save as draft, not submitted
+Apa yang berubah dan alasannya|What changed and why
 Rincian|Details
 Alasan luaran kurang|Reason outputs are missing
 Instruksi dan pesan|Instructions and messages
@@ -1875,7 +1928,7 @@ Data dihapus|Data deleted
 `.trim().split('\n').map(l => l.split('|')));
 window.POLA_EN = [
   [/^Pilih alat \((\d+) bisa dipilih\)$/, 'Select instrument ($1 available)'], [/^Tidak bisa dipilih \((\d+)\)$/, 'Not available ($1)'], [/^Alat (\S+) sedang digunakan (.+?)(?: untuk job (\S+?))?\.?(?: Pilih alat lain\.)?$/, (m, a, b, c) => `Instrument ${a} is in use by ${b}${c ? ` for job ${c}` : ''}. Choose another.`], [/^Riwayat perubahan: (.+)$/, 'Change history: $1?'], [/^Edit (.+)$/, 'Edit $1?'],
-  [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^([\d.,]+) km dari blok$/, '$1 km from block'], [/^(\d+) job sedang berjalan$/, '$1 jobs in progress'], [/^Pilih yang lengkap \((\d+) dari (\d+)\)$/, 'Select complete items ($1 of $2)'], [/^Setujui (\d+) terpilih$/, 'Approve $1 selected'], [/^Semua (\d+) syarat terpenuhi$/, 'All $1 checks passed'], [/^(\d+) kabar lain tentang job ini$/, '$1 more about this job'], [/^(\d+) kabar lain yang sejenis$/, '$1 more like this'], [/^(\d+) berkas (.+)$/, '$1 files $2'], [/^(\d+) job menunggu dikerjakan$/, '$1 jobs waiting'], [/^(\d+) job yang Anda ikuti$/, '$1 jobs you are on'], [/^(\d+) job menunggu data kerja$/, '$1 jobs waiting for work data'], [/^(\d+) di antaranya sudah mulai diukur\.$/, '$1 of them already being surveyed.'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
+  [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^([\d.,]+) km dari blok$/, '$1 km from block'], [/^(\d+) job sedang berjalan$/, '$1 jobs in progress'], [/^Kirim versi (\d+)$/, 'Submit version $1'], [/^Lanjutkan draf v(\d+)$/, 'Continue draft v$1'], [/^Pilih yang lengkap \((\d+) dari (\d+)\)$/, 'Select complete items ($1 of $2)'], [/^Setujui (\d+) terpilih$/, 'Approve $1 selected'], [/^Semua (\d+) syarat terpenuhi$/, 'All $1 checks passed'], [/^(\d+) kabar lain tentang job ini$/, '$1 more about this job'], [/^(\d+) kabar lain yang sejenis$/, '$1 more like this'], [/^(\d+) berkas (.+)$/, '$1 files $2'], [/^(\d+) job menunggu dikerjakan$/, '$1 jobs waiting'], [/^(\d+) job yang Anda ikuti$/, '$1 jobs you are on'], [/^(\d+) job menunggu data kerja$/, '$1 jobs waiting for work data'], [/^(\d+) di antaranya sudah mulai diukur\.$/, '$1 of them already being surveyed.'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
   [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
   [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
   [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Job mulai, alat dipakai (.+)$/, 'Job started, instruments in use $1'], [/^Job mulai (.+)$/, 'Job started $1'], [/^Alat diganti (.+)$/, 'Instrument changed $1'], [/^Pengukuran selesai (.+)$/, 'Survey finished $1'], [/^Data mulai diolah (.+)$/, 'Processing started $1'], [/^Perbarui status: (.+)$/, 'Update status: $1'], [/^(\d+) kegiatan tercatat$/, '$1 activities recorded'], [/^(\d+) di lokasi$/, '$1 on site'], [/^(\d+) orang di lokasi$/, '$1 people on site'], [/^(\d+)% · selesai (.+)$/, '$1% · finish $2'], [/^Selesai (\d.+)$/, 'Finish $1'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];

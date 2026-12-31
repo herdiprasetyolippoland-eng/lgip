@@ -776,6 +776,8 @@ def handle_surface_compare(job: Job):
         from shapely import contains_xy
         D[~contains_xy(bnd, X, Y)] = np.nan
     v = np.isfinite(D)
+    if not v.any():
+        raise JobError("Kedua permukaan tidak bertumpang tindih di dalam batas hitungan, jadi tidak ada yang bisa dibandingkan")
     A = cell * cell
     fill = float(D[v & (D > 0)].sum() * A)
     cut = float(-D[v & (D < 0)].sum() * A)
@@ -878,7 +880,10 @@ def handle_civil3d_import(job: Job):
     fid = job.row["input_file_ids"][0]
     f, data = job.read_file(fid)
     if f["format"] == "LANDXML":
-        d = civil3d.read_landxml(data)
+        try:
+            d = civil3d.read_landxml(data)
+        except SyntaxError as ex:                             # ParseError XML: berkas rusak, bukan kesalahan program
+            raise JobError(f"{f['file_name']} rusak atau bukan LandXML ({ex}). Ekspor ulang dari Civil 3D") from ex
         if not d["surfaces"]:
             raise JobError("LandXML tidak berisi surface")
         want = p.get("surface_name")

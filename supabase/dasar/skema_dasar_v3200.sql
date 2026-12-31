@@ -1281,7 +1281,7 @@ CREATE TABLE public.survey_files (
     datum_tinggi text,
     epoch numeric,
     CONSTRAINT survey_files_format_check CHECK ((format = ANY (ARRAY['CSV'::text, 'XLS'::text, 'XLSX'::text, 'TXT'::text, 'PNT'::text, 'SHP'::text, 'GEOJSON'::text, 'GPKG'::text, 'GEOTIFF'::text, 'LAS'::text, 'LAZ'::text, 'DXF'::text, 'DWG'::text, 'LANDXML'::text, 'KML'::text, 'KMZ'::text, 'PDF'::text, 'DOC'::text, 'DOCX'::text, 'ZIP'::text, 'PNG'::text, 'JSON'::text, 'LAINNYA'::text]))),
-    CONSTRAINT survey_files_peran_check CHECK ((peran = ANY (ARRAY['ukur'::text, 'rencana'::text, 'rencana_lama'::text, 'gambar'::text, 'berita_acara'::text]))),
+    CONSTRAINT survey_files_peran_check CHECK ((peran = ANY (ARRAY['ukur'::text, 'rencana'::text, 'rencana_lama'::text, 'gambar'::text, 'berita_acara'::text, 'desain'::text]))),
     CONSTRAINT survey_files_validasi_check CHECK (((validasi IS NULL) OR (validasi = ANY (ARRAY['lolos'::text, 'catatan'::text, 'ditahan'::text, 'dilepas'::text]))))
 );
 
@@ -2064,6 +2064,9 @@ declare c jsonb := '[]'; r jsonb := '[]'; j uuid; u uuid := auth.uid(); a assign
     if b.metadata ? 'product' then c := jsonb_build_array(_cek('Data sumbernya sudah tervalidasi', not exists (select 1 from survey_files q where q.id = any(coalesce((select array_agg(z::uuid) from jsonb_array_elements_text(b.metadata->'source_file_ids') z), array[b.parent_file_id])) and q.stage not in ('validated', 'approved'))));
     else c := jsonb_build_array(_cek('QA/QC lolos', x not in ('fail', 'none'), case x when 'fail' then 'tidak lolos' when 'none' then 'belum dijalankan' end)); end if;
     c := c || _cek('Terikat pada job', j is not null); r := jsonb_build_array(_baris('Berkas asal', b.file_name), _baris('Tahap', b.stage || ' menjadi ' || case b.stage when 'processed' then 'validated' else 'approved' end));
+  elsif p_t = 'design_version' then select to_jsonb(v) || jsonb_build_object('acuan_status', (select status from produk_versi where id = v.acuan_produk_id), 'vol', design_volume(v.banding_eg_id), 'perlu', (select perlu_surface from ref_design_element e join engineering_design g on g.unsur = e.kode where g.id = v.design_id), 'berkas', (select string_agg(nama, ', ') from design_file where version_id = v.id and peran <> 'hasil'), 'lama', (select versi from design_version where design_id = v.design_id and status = 'berlaku')) into i from design_version v where v.id = p_id;
+    c := jsonb_build_array(_cek('Berkas desain lolos pemeriksaan', i->>'periksa' in ('lolos', 'tanpa_surface'), (select string_agg(q->>'cek' || ' ' || coalesce(q->>'rincian', ''), '; ') from jsonb_array_elements(case jsonb_typeof(i->'periksa_rincian') when 'array' then i->'periksa_rincian' else '[]' end) q where q->>'hasil' = 'PERIKSA')), _cek('Tanah asli acuan masih berlaku', i->>'acuan_status' is not distinct from 'berlaku' or (i->>'acuan_produk_id' is null and not coalesce((i->>'perlu')::boolean, false))), _cek('Bukan pengajuan Anda sendiri', (i->>'dibuat_oleh')::uuid is distinct from u));
+    r := jsonb_build_array(_baris('Berkas', i->>'berkas'), _baris('Tahap', replace(i->>'tahap', '_', ' ')), _baris('Mengganti', 'versi ' || (i->>'lama')), _baris('Perubahan', i->>'catatan'), _baris('Terhadap tanah asli', case when i->'vol' <> 'null' then 'galian ' || round((i #>> '{vol,galian_m3}')::numeric) || ' m3, timbunan ' || round((i #>> '{vol,timbunan_m3}')::numeric) || ' m3' end));
   elsif p_t = 'deliverable' then select assignment_id into j from deliverables where id = p_id; c := jsonb_build_array(_cek('Berkasnya ada', (select file_id is not null from deliverables where id = p_id)));
   end if;
   return jsonb_build_object('cek', c, 'rinci', (select coalesce(jsonb_agg(q), '[]') from jsonb_array_elements(r) q where q <> 'null'), 'job', j, 'siap', jsonb_array_length(c) > 0 and not exists (select 1 from jsonb_array_elements(c) q where not (q->>'ok')::boolean)); end $$;
@@ -2728,6 +2731,7 @@ approved_by = case when p_decision='approved' then auth.uid() end,
 approved_at = case when p_decision='approved' then now() end,
 stage = case when p_decision='approved' then 'approved'::data_stage else stage end
 where id = p_id;
+elsif p_entity = 'design_version' then perform desain_putus(p_id, p_decision, p_note);
 else
 raise exception 'Entitas tidak dikenal: %', p_entity;
 end if;
@@ -2750,6 +2754,269 @@ CREATE FUNCTION public.deliverable_gate() RETURNS trigger
   if tg_op = 'INSERT' and new.assignment_id is null then raise exception 'Pilih job. Produk serahan harus terikat ke job.'; end if;
   if new.status = 'submitted' and (tg_op = 'INSERT' or old.status is distinct from 'submitted') and new.file_id is not null and exists (select 1 from survey_points where file_id = new.file_id) and not qa_ok(new.file_id) then raise exception 'Data sumber produk ini belum lolos QA/QC.'; end if;
   return new; end $$;
+
+
+--
+-- Name: desain_ajukan(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_ajukan(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare d engineering_design%rowtype; v design_version%rowtype; e ref_design_element%rowtype; r record; f survey_files%rowtype; s surfaces%rowtype; pj projects%rowtype; x jsonb; ps int; n numeric; k text; kr text[] := '{}'; sf uuid; pv uuid; ajukan boolean := coalesce((p->>'ajukan')::boolean, true); lm uuid; begin
+  if not coalesce(can_process(), false) then raise exception 'Mengirim desain hanya untuk Data Processing dan Section Head.'; end if;
+  select * into d from engineering_design where id = (p->>'design_id')::uuid for update; if not found or not can_see_project(d.project_id) then raise exception 'Desain tidak ditemukan di wilayah Anda.'; end if; if d.status <> 'aktif' then raise exception 'Desain % sudah ditutup.', d.kode; end if;
+  select * into e from ref_design_element where kode = d.unsur; select * into pj from projects where id = d.project_id; ps := coalesce(pj.utm_epsg, crs_kenal(pj.crs_horizontal));
+  select * into v from design_version where design_id = d.id and status in ('draf', 'diajukan'); if v.status = 'diajukan' then raise exception 'Versi % masih menunggu keputusan. Tunggu diputuskan sebelum mengirim versi berikutnya.', v.versi; end if;
+  if coalesce(p->>'tahap', '') not in ('konsep', 'pengembangan', 'siap_bangun') then raise exception 'Pilih tahap desain.'; end if;
+  if nullif(p->>'epsg', '')::int is distinct from ps then raise exception 'Sistem koordinat desain (EPSG %) berbeda dari blok (EPSG %). Ubah dulu di Civil 3D, lalu ekspor ulang.', coalesce(nullif(p->>'epsg', ''), 'kosong'), ps; end if;
+  if v.id is null then insert into design_version (design_id, versi, tahap, dibuat_oleh) values (d.id, (select coalesce(max(versi), 0) + 1 from design_version where design_id = d.id), p->>'tahap', auth.uid()) returning * into v; else delete from design_file where version_id = v.id; delete from design_parameter where version_id = v.id; end if;
+  -- acuan tanah asli: surface EG yang menjadi produk berlaku di blok yang sama
+  if nullif(p->>'acuan_surface_id', '') is not null then select * into s from surfaces where id = (p->>'acuan_surface_id')::uuid; select z.id into pv from produk_isi i join produk_versi z on z.id = i.produk_id where i.surface_id = s.id and z.status = 'berlaku' and z.rinci = 'EG' and coalesce(z.location_id, d.location_id) = d.location_id and z.project_id = d.project_id limit 1;
+    if pv is null then raise exception 'Tanah asli acuan harus surface EG yang berlaku di blok ini.'; end if; if s.datum_tinggi is not null and nullif(p->>'datum_tinggi', '') is distinct from s.datum_tinggi then raise exception 'Datum tinggi desain berbeda dari tanah asli acuan (%).', (select nama from ref_datum_tinggi where kode = s.datum_tinggi); end if; end if;
+  update design_version set tahap = p->>'tahap', epsg = ps, datum_tinggi = nullif(p->>'datum_tinggi', ''), acuan_surface_id = s.id, acuan_produk_id = pv, catatan = nullif(trim(p->>'catatan'), ''), dibuat_oleh = auth.uid() where id = v.id;
+  for r in select (q->>'file_id')::uuid id, q->>'peran' peran from jsonb_array_elements(coalesce(p->'berkas', '[]')) q loop select * into f from survey_files where id = r.id and project_id = d.project_id; if not found then raise exception 'Berkas desain tidak ditemukan di proyek ini.'; end if;
+    if r.peran = 'surface' then if f.format not in ('LANDXML', 'DXF') then raise exception '%: surface rencana harus LandXML atau DXF 3DFACE.', f.file_name; end if; if sf is not null then raise exception 'Satu versi hanya boleh berisi satu berkas surface.'; end if; if f.sha256 is null then raise exception '%: sidik berkas belum tercatat. Unggah ulang.', f.file_name; end if; sf := f.id; end if;
+    insert into design_file (version_id, file_id, peran, nama, sidik) values (v.id, f.id, case r.peran when 'surface' then 'surface' else 'lampiran' end, f.file_name, f.sha256); end loop;
+  for k, x in select * from jsonb_each(coalesce(p->'param', '{}')) loop select * into r from ref_design_param where kode = k and unsur = d.unsur and aktif; if not found then raise exception 'Parameter % bukan milik unsur %.', k, e.nama; end if; if x = 'null' or x #>> '{}' = '' then continue; end if;
+    if r.jenis = 'teks' then insert into design_parameter (version_id, kode, teks) values (v.id, k, left(x #>> '{}', 200)); continue; end if;
+    begin n := (x #>> '{}')::numeric; exception when others then raise exception '% harus berupa angka.', r.nama; end; if n < r.minimum then raise exception '% = % di bawah batas % %.', r.nama, n, r.minimum, coalesce(r.satuan, ''); end if; if n > r.maksimum then raise exception '% = % di atas batas % %.', r.nama, n, r.maksimum, coalesce(r.satuan, ''); end if;
+    insert into design_parameter (version_id, kode, nilai) values (v.id, k, n); end loop;
+  if not ajukan then return jsonb_build_object('id', v.id, 'versi', v.versi, 'status', 'draf'); end if;
+  -- kelengkapan
+  if not exists (select 1 from design_file where version_id = v.id) then kr := kr || 'minimal satu berkas desain'; end if; if e.perlu_surface and sf is null then kr := kr || 'surface rencana (LandXML atau DXF 3DFACE)'; end if; if e.perlu_surface and s.id is null then kr := kr || 'tanah asli acuan'; end if; if sf is not null and nullif(p->>'datum_tinggi', '') is null then kr := kr || 'datum tinggi'; end if;
+  if v.versi > 1 and length(trim(coalesce(p->>'catatan', ''))) < 5 then kr := kr || 'catatan perubahan'; end if; kr := kr || coalesce((select array_agg(q.nama order by q.urut) from ref_design_param q where q.unsur = d.unsur and q.aktif and q.wajib and not exists (select 1 from design_parameter z where z.version_id = v.id and z.kode = q.kode)), '{}');
+  if cardinality(kr) > 0 then raise exception 'Belum lengkap: %.', array_to_string(kr, ', '); end if;
+  select id into lm from design_version where design_id = d.id and id <> v.id and status <> 'dikembalikan' order by versi desc limit 1;
+  if sf is not null and exists (select 1 from design_file a join design_file b on b.version_id = v.id and b.peran = 'surface' and b.sidik = a.sidik where a.version_id = lm and a.peran = 'surface') and design_beda_param(lm, v.id) = '[]' then raise exception 'Isi surface dan parameternya sama persis dengan versi sebelumnya, jadi tidak ada yang perlu diajukan.'; end if;
+  update design_version set status = 'diajukan', diajukan_pada = now(), periksa = case when sf is null then 'tanpa_surface' else 'menunggu' end where id = v.id;
+  if sf is not null then update design_version set job_id = design_antre(v.id, 'civil3d_import', array[sf], jsonb_strip_nulls(jsonb_build_object('kind', 'FG', 'name', d.kode || ' v' || v.versi, 'base_surface_id', s.id, 'compute_volume', s.id is not null, 'boundary', 'none', 'cell', 0.5))) where id = v.id;
+  else perform notify_users(array(select id from profiles where active and role in ('team_leader', 'admin')), 'desain', format('Desain %s v%s menunggu keputusan', d.kode, v.versi), d.nama || '. Tanpa surface, hanya berkas dan parameter', null); end if;
+  return jsonb_build_object('id', v.id, 'versi', v.versi, 'status', 'diajukan'); end $$;
+
+
+--
+-- Name: desain_banding(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_banding(a uuid, b uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if not coalesce(can_process(), false) or not exists (select 1 from design_version v join engineering_design d on d.id = v.design_id where v.id = a and can_see_project(d.project_id)) then raise exception 'Membandingkan desain hanya untuk Data Processing dan Section Head.'; end if;
+  if exists (select 1 from design_version where id in (a, b) and status = 'draf') then raise exception 'Versi yang masih draf belum bisa dibandingkan.'; end if;
+  if (select versi from design_version where id = a) > (select versi from design_version where id = b) then return design_banding_buat(b, a, auth.uid()); end if; return design_banding_buat(a, b, auth.uid()); end $$;
+
+
+--
+-- Name: desain_buka(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_buka(p jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare i uuid := nullif(p->>'id', '')::uuid; l ref_location%rowtype; u text := p->>'unsur'; b text := trim(coalesce(p->>'bagian', '')); pr uuid; aw text; begin
+  if not coalesce(is_section_head(), false) then raise exception 'Membuka desain adalah wewenang Section Head.'; end if;
+  if i is not null then update engineering_design set nama = coalesce(nullif(trim(p->>'nama'), ''), nama), divisi = coalesce(nullif(p->>'divisi', ''), divisi), status = coalesce(nullif(p->>'status', ''), status) where id = i; if not found then raise exception 'Desain tidak ditemukan.'; end if; return i; end if;
+  select * into l from ref_location where id = nullif(p->>'location_id', '')::uuid; if not found or l.kind = 'umum' then raise exception 'Pilih blok lebih dulu.'; end if; if l.status <> 'baku' then raise exception 'Blok % belum dibakukan. Bakukan dulu di Lokasi blok.', l.name; end if; if not exists (select 1 from ref_design_element where kode = u and aktif) then raise exception 'Pilih unsur desain.'; end if;
+  if exists (select 1 from engineering_design where location_id = l.id and unsur = u and lower(bagian) = lower(b)) then raise exception 'Desain ini sudah ada: %. Kirim versi baru di sana.', (select kode from engineering_design where location_id = l.id and unsur = u and lower(bagian) = lower(b)); end if;
+  pr := location_project(l.id); perform pg_advisory_xact_lock(hashtext('desain' || l.id)); aw := kode_regional(l.id, l.region_id) || '-' || l.code || '-' || u || '-';
+  insert into engineering_design (kode, project_id, location_id, unsur, bagian, nama, divisi, dibuat_oleh) values (aw || lpad((select coalesce(max(substr(kode, length(aw) + 1)::int), 0) + 1 from engineering_design where left(kode, length(aw)) = aw)::text, 2, '0'), pr, l.id, u, b, coalesce(nullif(trim(p->>'nama'), ''), (select nama from ref_design_element where kode = u) || ' ' || l.name || case when b <> '' then ' ' || b else '' end), nullif(p->>'divisi', ''), auth.uid()) returning id into i; return i; end $$;
+
+
+--
+-- Name: desain_daftar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_daftar() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if my_role() is null or my_role() not in ('data_processor', 'team_leader', 'head_geodetic', 'executive', 'admin') then raise exception 'Desain belum dibuka untuk peran Anda.'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'kode', d.kode, 'nama', d.nama, 'unsur', d.unsur, 'unsur_nama', e.nama, 'bagian', d.bagian, 'divisi', d.divisi, 'status', d.status, 'blok', l.name, 'location_id', l.id, 'berlaku', (select jsonb_build_object('id', v.id, 'versi', v.versi, 'tahap', v.tahap, 'pada', v.berlaku_pada, 'tinjau', v.acuan_produk_id is not null and coalesce(z.status, '') <> 'berlaku') from design_version v left join produk_versi z on z.id = v.acuan_produk_id where v.design_id = d.id and v.status = 'berlaku'),
+    'terbuka', (select jsonb_build_object('id', v.id, 'versi', v.versi, 'status', v.status, 'periksa', v.periksa, 'pada', coalesce(v.diajukan_pada, v.dibuat_pada)) from design_version v where v.design_id = d.id and v.status in ('draf', 'diajukan')), 'jumlah', (select count(*) from design_version v where v.design_id = d.id)) order by l.name, e.urut, d.kode), '[]')
+    from engineering_design d join ref_design_element e on e.kode = d.unsur join ref_location l on l.id = d.location_id where d.project_id in (select visible_projects())); end $$;
+
+
+--
+-- Name: desain_param_atur(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_param_atur(p jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if not coalesce(is_section_head(), false) then raise exception 'Batas parameter desain ditetapkan Section Head.'; end if;
+  update ref_design_param set minimum = nullif(p->>'minimum', '')::numeric, maksimum = nullif(p->>'maksimum', '')::numeric, wajib = coalesce((p->>'wajib')::boolean, false) where kode = p->>'kode'; if not found then raise exception 'Parameter tidak dikenal.'; end if; end $$;
+
+
+--
+-- Name: desain_putus(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_putus(p uuid, p_keputusan text, p_catatan text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare v design_version%rowtype; d engineering_design%rowtype; l uuid; begin
+  if not coalesce(is_section_head(), false) then raise exception 'Keputusan desain adalah wewenang Section Head.'; end if;
+  select x.* into d from engineering_design x join design_version y on y.design_id = x.id where y.id = p for update of x; select * into v from design_version where id = p for update; if v.id is null or v.status <> 'diajukan' then raise exception 'Versi desain tidak ditemukan atau sudah diputuskan.'; end if;
+  if p_keputusan = 'approved' then if v.periksa = 'menunggu' then raise exception 'Berkas desain masih diperiksa sistem. Tunggu sebentar.'; end if; if v.periksa = 'perlu_diperiksa' and length(trim(coalesce(p_catatan, ''))) < 5 then raise exception 'Pemeriksaan sistem menandai versi ini. Tulis alasan menyetujuinya.'; end if;
+    update design_version set status = 'diganti', diganti_pada = now(), diganti_oleh = p where design_id = d.id and status = 'berlaku' returning id into l;
+    update design_version set status = 'berlaku', berlaku_pada = now(), diputus_oleh = auth.uid(), diputus_pada = now(), alasan = nullif(trim(p_catatan), '') where id = p;
+  else update design_version set status = 'dikembalikan', diputus_oleh = auth.uid(), diputus_pada = now(), alasan = trim(p_catatan) where id = p; end if;
+  perform notify_users(array[v.dibuat_oleh], 'desain', format('Desain %s v%s %s', d.kode, v.versi, case p_keputusan when 'approved' then 'berlaku' else 'dikembalikan' end), coalesce(left(p_catatan, 300), d.nama), null); end $$;
+
+
+--
+-- Name: desain_rinci(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_rinci(p uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare d engineering_design%rowtype; pj projects%rowtype; begin
+  if my_role() is null or my_role() not in ('data_processor', 'team_leader', 'head_geodetic', 'executive', 'admin') then raise exception 'Desain belum dibuka untuk peran Anda.'; end if; select * into d from engineering_design where id = p; if not found or not can_see_project(d.project_id) then raise exception 'Desain tidak ditemukan di wilayah Anda.'; end if; select * into pj from projects where id = d.project_id;
+  return jsonb_build_object('id', d.id, 'kode', d.kode, 'nama', d.nama, 'unsur', d.unsur, 'unsur_nama', (select nama from ref_design_element where kode = d.unsur), 'perlu_surface', (select perlu_surface from ref_design_element where kode = d.unsur), 'bagian', d.bagian, 'divisi', d.divisi, 'status', d.status, 'blok', (select name from ref_location where id = d.location_id), 'project_id', d.project_id, 'epsg', coalesce(pj.utm_epsg, crs_kenal(pj.crs_horizontal)), 'crs', pj.crs_horizontal, 'crs_vertical', pj.crs_vertical, 'datum', datum_kenal(pj.crs_vertical),
+    'param', (select coalesce(jsonb_agg(to_jsonb(r) - 'aktif' order by r.urut), '[]') from ref_design_param r where r.unsur = d.unsur and r.aktif),
+    'acuan', (select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'nama', s.name, 'datum', s.datum_tinggi, 'versi', z.versi) order by z.berlaku_pada desc), '[]') from produk_versi z join produk_isi i on i.produk_id = z.id join surfaces s on s.id = i.surface_id where z.project_id = d.project_id and coalesce(z.location_id, d.location_id) = d.location_id and z.jenis = 'surface' and z.rinci = 'EG' and z.status = 'berlaku'),
+    'versi', (select coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'versi', v.versi, 'tahap', v.tahap, 'status', v.status, 'datum', v.datum_tinggi, 'catatan', v.catatan, 'periksa', v.periksa, 'periksa_rincian', v.periksa_rincian, 'surface_id', v.surface_id, 'oleh', a.full_name, 'dibuat', v.dibuat_pada, 'diajukan', v.diajukan_pada, 'pemutus', b.full_name, 'diputus', v.diputus_pada, 'sendiri', v.diputus_oleh is not null and v.diputus_oleh = v.dibuat_oleh, 'alasan', v.alasan, 'berlaku', v.berlaku_pada, 'diganti', v.diganti_pada,
+        'acuan', case when v.acuan_produk_id is not null then jsonb_build_object('id', v.acuan_surface_id, 'nama', s.name, 'versi', z.versi, 'status', z.status) end, 'volume', design_volume(v.banding_eg_id), 'job', (select jsonb_build_object('status', j.status, 'pesan', j.message, 'persen', j.progress) from processing_jobs j where j.id = v.job_id),
+        'param', (select coalesce(jsonb_object_agg(q.kode, coalesce(to_jsonb(q.nilai), to_jsonb(q.teks))), '{}') from design_parameter q where q.version_id = v.id), 'berkas', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'file_id', q.file_id, 'nama', q.nama, 'peran', q.peran, 'sidik', q.sidik, 'bucket', f.bucket, 'path', f.storage_path, 'ukuran', f.size_bytes) order by q.peran = 'hasil', q.peran <> 'surface', q.nama), '[]') from design_file q left join survey_files f on f.id = q.file_id where q.version_id = v.id)) order by v.versi desc), '[]')
+      from design_version v left join profiles a on a.id = v.dibuat_oleh left join profiles b on b.id = v.diputus_oleh left join surfaces s on s.id = v.acuan_surface_id left join produk_versi z on z.id = v.acuan_produk_id where v.design_id = d.id),
+    'banding', (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'a', k.versi_a, 'b', k.versi_b, 'param', k.beda_parameter, 'volume', design_volume(k.banding_id), 'hanya_a_m2', k.hanya_a_m2, 'hanya_b_m2', k.hanya_b_m2, 'job', (select jsonb_build_object('status', j.status, 'pesan', j.message) from processing_jobs j where j.id = k.job_id)) order by k.dibuat_pada desc), '[]') from design_comparison k where k.design_id = d.id)); end $$;
+
+
+--
+-- Name: desain_tarik(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.desain_tarik(p uuid, p_alasan text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare v design_version%rowtype; begin
+  if not coalesce(is_section_head(), false) then raise exception 'Menarik desain adalah wewenang Section Head.'; end if; if length(trim(coalesce(p_alasan, ''))) < 5 then raise exception 'Alasan wajib diisi (minimal 5 huruf).'; end if;
+  update design_version set status = 'ditarik', alasan = trim(p_alasan), diputus_oleh = auth.uid(), diputus_pada = now() where id = p and status = 'berlaku' returning * into v; if v.id is null then raise exception 'Hanya versi yang berlaku yang bisa ditarik.'; end if;
+  perform notify_users(array[v.dibuat_oleh], 'desain', format('Desain %s v%s ditarik', (select kode from engineering_design where id = v.design_id), v.versi), left(p_alasan, 300), null); end $$;
+
+
+--
+-- Name: design_acuan_lama(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_acuan_lama() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare r record; begin
+  if old.status = 'berlaku' and new.status <> 'berlaku' then begin for r in select d.kode, d.nama, v.versi, v.dibuat_oleh from design_version v join engineering_design d on d.id = v.design_id where v.acuan_produk_id = new.id and v.status in ('berlaku', 'diajukan') loop
+    perform notify_users(array(select id from profiles where active and role in ('team_leader', 'admin')) || r.dibuat_oleh, 'desain', format('Desain %s v%s perlu ditinjau', r.kode, r.versi), 'Tanah asli acuannya sudah diganti hasil survey yang lebih baru.', null); end loop; exception when others then raise warning 'Kabar acuan desain gagal: %', sqlerrm; end; end if; return new; end $$;
+
+
+--
+-- Name: design_antre(uuid, text, uuid[], jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_antre(p_versi uuid, p_kind text, p_inputs uuid[], p_params jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare j uuid; lama text := current_setting('lgip.bypass_guard', true); begin
+  -- desain terikat pada versi desain, bukan pada job lapangan, sehingga gerbang "wajib punya job" dilewati hanya untuk baris ini
+  perform set_config('lgip.bypass_guard', 'on', true);
+  insert into processing_jobs (project_id, kind, input_file_ids, params) select d.project_id, p_kind, p_inputs, p_params || jsonb_build_object('desain', p_versi) from design_version v join engineering_design d on d.id = v.design_id where v.id = p_versi returning id into j;
+  perform set_config('lgip.bypass_guard', coalesce(lama, 'off'), true); return j; end $$;
+
+
+--
+-- Name: design_banding_buat(uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_banding_buat(a uuid, b uuid, p_oleh uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare va design_version%rowtype; vb design_version%rowtype; k design_comparison%rowtype; begin
+  select * into va from design_version where id = a; select * into vb from design_version where id = b;
+  if va.id is null or vb.id is null or va.design_id <> vb.design_id or a = b then raise exception 'Pilih dua versi yang berbeda dari desain yang sama.'; end if;
+  insert into design_comparison (design_id, versi_a, versi_b, dibuat_oleh) values (va.design_id, a, b, p_oleh) on conflict (versi_a, versi_b) do nothing; select * into k from design_comparison where versi_a = a and versi_b = b for update;
+  k.beda_parameter := design_beda_param(a, b);
+  if va.surface_id is not null and vb.surface_id is not null and k.banding_id is null and not exists (select 1 from processing_jobs where id = k.job_id and status in ('queued', 'running', 'done')) then
+    k.job_id := design_antre(b, 'surface_compare', '{}', jsonb_build_object('base_surface_id', va.surface_id, 'compare_surface_id', vb.surface_id, 'boundary', 'none', 'cell', 0.5, 'change_threshold', 0.02, 'name', (select d.kode || ' v' || va.versi || ' ke v' || vb.versi from engineering_design d where d.id = va.design_id))); end if;
+  update design_comparison set beda_parameter = k.beda_parameter, job_id = k.job_id where id = k.id; return k.id; end $$;
+
+
+--
+-- Name: design_beda_param(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_beda_param(a uuid, b uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('kode', r.kode, 'nama', r.nama, 'satuan', r.satuan, 'a', coalesce(to_jsonb(x.nilai), to_jsonb(x.teks)), 'b', coalesce(to_jsonb(y.nilai), to_jsonb(y.teks)), 'selisih', y.nilai - x.nilai) order by r.urut), '[]')
+  from ref_design_param r left join design_parameter x on x.kode = r.kode and x.version_id = a left join design_parameter y on y.kode = r.kode and y.version_id = b where (x.kode is not null or y.kode is not null) and (x.nilai, x.teks) is distinct from (y.nilai, y.teks) $$;
+
+
+--
+-- Name: design_hasil(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_hasil() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare v design_version%rowtype; d engineering_design%rowtype; k design_comparison%rowtype; c surface_comparisons%rowtype; cek jsonb; buruk text; tolak text; lama uuid; begin
+  if new.status not in ('done', 'failed') or new.status = old.status or not new.params ? 'desain' then return new; end if;
+  begin
+    if new.kind = 'surface_compare' then select * into k from design_comparison where job_id = new.id; if k.id is null or new.status = 'failed' then return new; end if; select * into c from surface_comparisons where job_id = new.id order by created_at desc limit 1;
+      update design_comparison set banding_id = c.id, hanya_a_m2 = greatest(0, (select area_2d_m2 from surfaces where id = c.base_surface_id) - c.area_m2), hanya_b_m2 = greatest(0, (select area_2d_m2 from surfaces where id = c.compare_surface_id) - c.area_m2) where id = k.id; return new; end if;
+    select * into v from design_version where id = (new.params->>'desain')::uuid and job_id = new.id for update; if v.id is null or v.status <> 'diajukan' then return new; end if; select * into d from engineering_design where id = v.design_id;
+    if new.status = 'failed' then tolak := 'Berkas tidak bisa dibaca: ' || left(coalesce(new.message, 'tanpa keterangan'), 300); update design_version set periksa = 'gagal' where id = v.id;
+    else cek := coalesce(new.result->'validasi', '[]'); select string_agg(x->>'cek' || ' ' || coalesce(x->>'rincian', ''), '; ') into tolak from jsonb_array_elements(cek) x where x->>'hasil' = 'GAGAL'; select string_agg(x->>'cek', ', ') into buruk from jsonb_array_elements(cek) x where x->>'hasil' = 'PERIKSA';
+      insert into design_file (version_id, file_id, peran, nama, sidik) select v.id, f.id, 'hasil', coalesce(f.std_name, f.file_name), f.sha256 from survey_files f where f.metadata->>'job_id' = new.id::text on conflict do nothing;
+      update design_version set surface_id = (new.result->>'surface_id')::uuid, banding_eg_id = (new.result #>> '{volume,comparison_id}')::uuid, periksa_rincian = cek, periksa = case when tolak is not null then 'gagal' when buruk is not null then 'perlu_diperiksa' else 'lolos' end where id = v.id;
+      select id into lama from design_version where design_id = d.id and status = 'berlaku' and surface_id is not null; if lama is not null and tolak is null then perform design_banding_buat(lama, v.id, v.dibuat_oleh); end if; end if;
+    if tolak is not null then update design_version set status = 'dikembalikan', alasan = 'Ditolak pemeriksaan sistem. ' || tolak, diputus_pada = now() where id = v.id; perform notify_users(array[v.dibuat_oleh], 'desain', format('Desain %s v%s ditolak', d.kode, v.versi), left(tolak, 300), null);
+    else perform notify_users(array(select id from profiles where active and role in ('team_leader', 'admin')), 'desain', format('Desain %s v%s menunggu keputusan', d.kode, v.versi), d.nama || case when buruk is not null then '. Perlu diperiksa: ' || buruk else '. Pemeriksaan sistem lolos' end, null); end if;
+  exception when others then raise warning 'Hasil desain gagal dicatat: %', sqlerrm; end; return new; end $$;
+
+
+--
+-- Name: design_kunci(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_kunci() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$ declare s text; begin
+  if tg_table_name = 'design_version' then
+    if old.status <> 'draf' and (new.design_id, new.versi, new.tahap, new.epsg, new.datum_tinggi, new.catatan, new.dibuat_oleh, new.diajukan_pada) is distinct from (old.design_id, old.versi, old.tahap, old.epsg, old.datum_tinggi, old.catatan, old.dibuat_oleh, old.diajukan_pada) then raise exception 'Versi desain yang sudah diajukan tidak bisa diubah. Kirim versi berikutnya.'; end if;
+    if old.status <> new.status and not ((old.status, new.status) in (('draf', 'diajukan'), ('diajukan', 'berlaku'), ('diajukan', 'dikembalikan'), ('berlaku', 'diganti'), ('berlaku', 'ditarik'))) then raise exception 'Status versi desain tidak bisa berubah dari % menjadi %.', old.status, new.status; end if; return new; end if;
+  select status into s from design_version where id = case tg_op when 'DELETE' then old.version_id else new.version_id end; if s is null then return coalesce(new, old); end if;
+  if s <> 'draf' then
+    if tg_table_name = 'design_file' then if tg_op = 'INSERT' and new.peran = 'hasil' then return new; end if; if tg_op = 'UPDATE' and new.file_id is null and (new.nama, new.sidik, new.peran) is not distinct from (old.nama, old.sidik, old.peran) then return new; end if; end if;
+    raise exception 'Isi versi desain yang sudah diajukan tidak bisa diubah. Kirim versi berikutnya.'; end if; return coalesce(new, old); end $$;
+
+
+--
+-- Name: design_pisah(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_pisah() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$ declare v text; begin
+  if tg_table_name = 'processing_jobs' then v := new.params->>'desain'; elsif tg_table_name = 'survey_files' then if new.metadata->>'job_id' ~ '^[0-9a-f-]{36}$' then select params->>'desain' into v from processing_jobs where id = (new.metadata->>'job_id')::uuid; end if;
+  else select params->>'desain' into v from processing_jobs where id = new.job_id; end if;
+  if v is null then return new; end if; new.assignment_id := null;
+  if tg_table_name = 'survey_files' then new.parent_file_id := null; new.metadata := new.metadata || jsonb_build_object('desain', v); end if; return new; end $_$;
+
+
+--
+-- Name: design_volume(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.design_volume(p uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ select jsonb_build_object('id', c.id, 'galian_m3', c.cut_m3, 'timbunan_m3', c.fill_m3, 'netto_m3', c.net_m3, 'luas_m2', c.area_m2, 'sel_m', c.cell_size, 'turun_maks_m', c.stats->'selisih_min_m', 'naik_maks_m', c.stats->'selisih_maks_m', 'berubah_m2', c.stats->'perubahan_signifikan_m2', 'ambang_m', c.stats->'ambang_perubahan_m', 'png', c.products->'diff_png') from surface_comparisons c where c.id = p $$;
 
 
 --
@@ -10167,7 +10434,7 @@ CREATE TABLE public.approvals (
     decided_role public.app_role,
     decided_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT approvals_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'returned'::text]))),
-    CONSTRAINT approvals_entity_type_check CHECK ((entity_type = ANY (ARRAY['field_report'::text, 'survey_file'::text, 'qaqc_run'::text, 'qaqc_release'::text, 'deliverable'::text, 'assignment'::text, 'job_proposal'::text, 'usulan_job'::text, 'processing_report'::text, 'dp_daily_report'::text, 'change_request'::text])))
+    CONSTRAINT approvals_entity_type_check CHECK ((entity_type = ANY (ARRAY['field_report'::text, 'survey_file'::text, 'qaqc_run'::text, 'qaqc_release'::text, 'deliverable'::text, 'assignment'::text, 'job_proposal'::text, 'usulan_job'::text, 'processing_report'::text, 'dp_daily_report'::text, 'change_request'::text, 'design_version'::text])))
 );
 
 
@@ -11408,6 +11675,146 @@ COMMENT ON COLUMN public.deliverables.assignment_id IS 'Job yang dirujuk';
 
 
 --
+-- Name: design_comparison; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.design_comparison (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    design_id uuid NOT NULL,
+    versi_a uuid NOT NULL,
+    versi_b uuid NOT NULL,
+    beda_parameter jsonb DEFAULT '[]'::jsonb NOT NULL,
+    job_id uuid,
+    banding_id uuid,
+    hanya_a_m2 numeric,
+    hanya_b_m2 numeric,
+    dibuat_oleh uuid,
+    dibuat_pada timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT design_comparison_check CHECK ((versi_a <> versi_b))
+);
+
+
+--
+-- Name: TABLE design_comparison; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.design_comparison IS 'Banding dua versi desain: beda parameter, dan beda permukaan bila keduanya punya surface';
+
+
+--
+-- Name: COLUMN design_comparison.hanya_a_m2; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.design_comparison.hanya_a_m2 IS 'Perkiraan luas yang hanya ada di versi A (luas surface dikurangi luas yang dibandingkan)';
+
+
+--
+-- Name: design_file; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.design_file (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    version_id uuid NOT NULL,
+    file_id uuid,
+    peran text NOT NULL,
+    nama text NOT NULL,
+    sidik text,
+    CONSTRAINT design_file_peran_check CHECK ((peran = ANY (ARRAY['surface'::text, 'lampiran'::text, 'hasil'::text])))
+);
+
+
+--
+-- Name: TABLE design_file; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.design_file IS 'Berkas satu versi desain: surface dan lampiran dari pengirim, hasil dari worker; nama dan sidik tetap ada bila berkasnya kelak dihapus menurut retensi';
+
+
+--
+-- Name: design_parameter; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.design_parameter (
+    version_id uuid NOT NULL,
+    kode text NOT NULL,
+    nilai numeric,
+    teks text,
+    CONSTRAINT design_parameter_check CHECK ((num_nonnulls(nilai, teks) = 1))
+);
+
+
+--
+-- Name: TABLE design_parameter; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.design_parameter IS 'Nilai parameter satu versi desain; satuannya mengikuti ref_design_param';
+
+
+--
+-- Name: design_version; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.design_version (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    design_id uuid NOT NULL,
+    versi integer NOT NULL,
+    tahap text NOT NULL,
+    status text DEFAULT 'draf'::text NOT NULL,
+    epsg integer,
+    datum_tinggi text,
+    acuan_surface_id uuid,
+    acuan_produk_id uuid,
+    catatan text,
+    periksa text,
+    periksa_rincian jsonb,
+    surface_id uuid,
+    banding_eg_id uuid,
+    job_id uuid,
+    dibuat_oleh uuid,
+    dibuat_pada timestamp with time zone DEFAULT now() NOT NULL,
+    diajukan_pada timestamp with time zone,
+    diputus_oleh uuid,
+    diputus_pada timestamp with time zone,
+    alasan text,
+    berlaku_pada timestamp with time zone,
+    diganti_pada timestamp with time zone,
+    diganti_oleh uuid,
+    CONSTRAINT design_version_periksa_check CHECK ((periksa = ANY (ARRAY['menunggu'::text, 'lolos'::text, 'perlu_diperiksa'::text, 'tanpa_surface'::text, 'gagal'::text]))),
+    CONSTRAINT design_version_status_check CHECK ((status = ANY (ARRAY['draf'::text, 'diajukan'::text, 'berlaku'::text, 'dikembalikan'::text, 'diganti'::text, 'ditarik'::text]))),
+    CONSTRAINT design_version_tahap_check CHECK ((tahap = ANY (ARRAY['konsep'::text, 'pengembangan'::text, 'siap_bangun'::text]))),
+    CONSTRAINT design_version_versi_check CHECK ((versi >= 1))
+);
+
+
+--
+-- Name: TABLE design_version; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.design_version IS 'Versi desain. Isinya terkunci setelah diajukan; paling banyak satu yang berlaku dan satu yang terbuka per desain (v3.20.0)';
+
+
+--
+-- Name: COLUMN design_version.acuan_produk_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.design_version.acuan_produk_id IS 'Versi produk survey yang menjadi dasar; bila versi itu diganti, desain ditandai perlu ditinjau';
+
+
+--
+-- Name: COLUMN design_version.periksa; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.design_version.periksa IS 'Hasil pemeriksaan worker: menunggu, lolos, perlu_diperiksa (Section Head wajib memberi catatan), tanpa_surface, gagal';
+
+
+--
+-- Name: COLUMN design_version.banding_eg_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.design_version.banding_eg_id IS 'Galian dan timbunan surface rencana terhadap tanah asli acuan';
+
+
+--
 -- Name: dp_daily_reports; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -11545,6 +11952,40 @@ COMMENT ON COLUMN public.ekspor_koordinat.oleh IS 'Akun pelaku; merujuk ke profi
 --
 
 COMMENT ON COLUMN public.ekspor_koordinat.at IS 'Waktu kejadian';
+
+
+--
+-- Name: engineering_design; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.engineering_design (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    kode text NOT NULL,
+    project_id uuid NOT NULL,
+    location_id uuid NOT NULL,
+    unsur text NOT NULL,
+    bagian text DEFAULT ''::text NOT NULL,
+    nama text NOT NULL,
+    divisi text,
+    status text DEFAULT 'aktif'::text NOT NULL,
+    dibuat_oleh uuid,
+    dibuat_pada timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT engineering_design_status_check CHECK ((status = ANY (ARRAY['aktif'::text, 'ditutup'::text])))
+);
+
+
+--
+-- Name: TABLE engineering_design; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.engineering_design IS 'Satu desain = satu unsur pada satu bagian blok; versinya di design_version (v3.20.0)';
+
+
+--
+-- Name: COLUMN engineering_design.bagian; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.engineering_design.bagian IS 'Pembeda bila satu blok punya beberapa desain unsur yang sama, misalnya Tahap 1; kosong berarti seluruh blok';
 
 
 --
@@ -14161,6 +14602,62 @@ CREATE TABLE public.ref_datum_tinggi (
 --
 
 COMMENT ON TABLE public.ref_datum_tinggi IS 'Datum tinggi yang diterima LGIP beserta model geoidnya';
+
+
+--
+-- Name: ref_design_element; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_design_element (
+    kode text NOT NULL,
+    nama text NOT NULL,
+    bidang text NOT NULL,
+    perlu_surface boolean DEFAULT false NOT NULL,
+    urut integer DEFAULT 50 NOT NULL,
+    aktif boolean DEFAULT true NOT NULL,
+    CONSTRAINT ref_design_element_bidang_check CHECK ((bidang = ANY (ARRAY['engineering'::text, 'masterplan'::text])))
+);
+
+
+--
+-- Name: TABLE ref_design_element; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.ref_design_element IS 'Unsur desain yang dikenal LGIP: grading, jalan, drainase, perimeter, utilitas, blockplan (v3.20.0)';
+
+
+--
+-- Name: COLUMN ref_design_element.perlu_surface; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.ref_design_element.perlu_surface IS 'Bila ya, versi wajib membawa surface rencana dan acuan tanah asli (EG) yang berlaku';
+
+
+--
+-- Name: ref_design_param; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_design_param (
+    kode text NOT NULL,
+    unsur text NOT NULL,
+    nama text NOT NULL,
+    satuan text,
+    jenis text DEFAULT 'bilangan'::text NOT NULL,
+    wajib boolean DEFAULT false NOT NULL,
+    minimum numeric,
+    maksimum numeric,
+    urut integer DEFAULT 50 NOT NULL,
+    aktif boolean DEFAULT true NOT NULL,
+    CONSTRAINT ref_design_param_check CHECK (((minimum IS NULL) OR (maksimum IS NULL) OR (minimum <= maksimum))),
+    CONSTRAINT ref_design_param_jenis_check CHECK ((jenis = ANY (ARRAY['bilangan'::text, 'teks'::text])))
+);
+
+
+--
+-- Name: TABLE ref_design_param; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.ref_design_param IS 'Parameter desain per unsur; batas dan sifat wajibnya ditetapkan Engineering lewat Section Head (v3.20.0)';
 
 
 --
@@ -18040,7 +18537,7 @@ UNION ALL
         END AS approver
    FROM (public.survey_files f
      JOIN public.projects p ON ((p.id = f.project_id)))
-  WHERE (f.stage = ANY (ARRAY['processed'::public.data_stage, 'validated'::public.data_stage]))
+  WHERE ((NOT (COALESCE(f.metadata, '{}'::jsonb) ? 'desain'::text)) AND (f.stage = ANY (ARRAY['processed'::public.data_stage, 'validated'::public.data_stage])))
 UNION ALL
  SELECT 'deliverable'::text AS entity_type,
     d.id AS entity_id,
@@ -18062,7 +18559,19 @@ UNION ALL
     'team_leader'::public.app_role AS approver
    FROM (public.usulan_job u
      JOIN public.profiles pf ON ((pf.id = u.oleh)))
-  WHERE (u.status = 'menunggu'::text);
+  WHERE (u.status = 'menunggu'::text)
+UNION ALL
+ SELECT 'design_version'::text AS entity_type,
+    v.id AS entity_id,
+    p.code AS project_code,
+    p.region_id,
+    ((((d.kode || ' v'::text) || v.versi) || ' — '::text) || d.nama) AS title,
+    v.diajukan_pada AS submitted_at,
+    'team_leader'::public.app_role AS approver
+   FROM ((public.design_version v
+     JOIN public.engineering_design d ON ((d.id = v.design_id)))
+     JOIN public.projects p ON ((p.id = d.project_id)))
+  WHERE ((v.status = 'diajukan'::text) AND (v.periksa <> 'menunggu'::text));
 
 
 --
@@ -18735,6 +19244,62 @@ ALTER TABLE ONLY public.deliverables
 
 
 --
+-- Name: design_comparison design_comparison_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: design_comparison design_comparison_versi_a_versi_b_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_versi_a_versi_b_key UNIQUE (versi_a, versi_b);
+
+
+--
+-- Name: design_file design_file_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_file
+    ADD CONSTRAINT design_file_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: design_file design_file_version_id_file_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_file
+    ADD CONSTRAINT design_file_version_id_file_id_key UNIQUE (version_id, file_id);
+
+
+--
+-- Name: design_parameter design_parameter_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_parameter
+    ADD CONSTRAINT design_parameter_pkey PRIMARY KEY (version_id, kode);
+
+
+--
+-- Name: design_version design_version_design_id_versi_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_design_id_versi_key UNIQUE (design_id, versi);
+
+
+--
+-- Name: design_version design_version_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: dp_daily_reports dp_daily_reports_client_id_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -18756,6 +19321,22 @@ ALTER TABLE ONLY public.dp_daily_reports
 
 ALTER TABLE ONLY public.ekspor_koordinat
     ADD CONSTRAINT ekspor_koordinat_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: engineering_design engineering_design_kode_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.engineering_design
+    ADD CONSTRAINT engineering_design_kode_key UNIQUE (kode);
+
+
+--
+-- Name: engineering_design engineering_design_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.engineering_design
+    ADD CONSTRAINT engineering_design_pkey PRIMARY KEY (id);
 
 
 --
@@ -19236,6 +19817,22 @@ ALTER TABLE ONLY public.ref_datum_tinggi
 
 ALTER TABLE ONLY public.ref_datum_tinggi
     ADD CONSTRAINT ref_datum_tinggi_pkey PRIMARY KEY (kode);
+
+
+--
+-- Name: ref_design_element ref_design_element_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_design_element
+    ADD CONSTRAINT ref_design_element_pkey PRIMARY KEY (kode);
+
+
+--
+-- Name: ref_design_param ref_design_param_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_design_param
+    ADD CONSTRAINT ref_design_param_pkey PRIMARY KEY (kode);
 
 
 --
@@ -19980,6 +20577,139 @@ CREATE INDEX deliverables_assignment_idx ON public.deliverables USING btree (ass
 
 
 --
+-- Name: design_comparison_banding_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_comparison_banding_id ON public.design_comparison USING btree (banding_id);
+
+
+--
+-- Name: design_comparison_design_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_comparison_design_id ON public.design_comparison USING btree (design_id);
+
+
+--
+-- Name: design_comparison_dibuat_oleh; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_comparison_dibuat_oleh ON public.design_comparison USING btree (dibuat_oleh);
+
+
+--
+-- Name: design_comparison_job_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_comparison_job_id ON public.design_comparison USING btree (job_id);
+
+
+--
+-- Name: design_comparison_versi_b; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_comparison_versi_b ON public.design_comparison USING btree (versi_b);
+
+
+--
+-- Name: design_file_file_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_file_file_id ON public.design_file USING btree (file_id);
+
+
+--
+-- Name: design_parameter_kode; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_parameter_kode ON public.design_parameter USING btree (kode);
+
+
+--
+-- Name: design_version_acuan_produk_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_acuan_produk_id ON public.design_version USING btree (acuan_produk_id);
+
+
+--
+-- Name: design_version_acuan_surface_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_acuan_surface_id ON public.design_version USING btree (acuan_surface_id);
+
+
+--
+-- Name: design_version_banding_eg_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_banding_eg_id ON public.design_version USING btree (banding_eg_id);
+
+
+--
+-- Name: design_version_datum_tinggi; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_datum_tinggi ON public.design_version USING btree (datum_tinggi);
+
+
+--
+-- Name: design_version_dibuat_oleh; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_dibuat_oleh ON public.design_version USING btree (dibuat_oleh);
+
+
+--
+-- Name: design_version_diganti_oleh; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_diganti_oleh ON public.design_version USING btree (diganti_oleh);
+
+
+--
+-- Name: design_version_diputus_oleh; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_diputus_oleh ON public.design_version USING btree (diputus_oleh);
+
+
+--
+-- Name: design_version_epsg; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_epsg ON public.design_version USING btree (epsg);
+
+
+--
+-- Name: design_version_job_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_job_id ON public.design_version USING btree (job_id);
+
+
+--
+-- Name: design_version_satu_berlaku; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX design_version_satu_berlaku ON public.design_version USING btree (design_id) WHERE (status = 'berlaku'::text);
+
+
+--
+-- Name: design_version_satu_terbuka; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX design_version_satu_terbuka ON public.design_version USING btree (design_id) WHERE (status = ANY (ARRAY['draf'::text, 'diajukan'::text]));
+
+
+--
+-- Name: design_version_surface_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX design_version_surface_id ON public.design_version USING btree (surface_id);
+
+
+--
 -- Name: dpdaily_as_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -20012,6 +20742,41 @@ CREATE INDEX ekspor_koordinat_job ON public.ekspor_koordinat USING btree (assign
 --
 
 CREATE INDEX ekspor_koordinat_oleh ON public.ekspor_koordinat USING btree (oleh);
+
+
+--
+-- Name: engineering_design_dibuat_oleh; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX engineering_design_dibuat_oleh ON public.engineering_design USING btree (dibuat_oleh);
+
+
+--
+-- Name: engineering_design_divisi; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX engineering_design_divisi ON public.engineering_design USING btree (divisi);
+
+
+--
+-- Name: engineering_design_project_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX engineering_design_project_id ON public.engineering_design USING btree (project_id);
+
+
+--
+-- Name: engineering_design_satu; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX engineering_design_satu ON public.engineering_design USING btree (location_id, unsur, lower(bagian));
+
+
+--
+-- Name: engineering_design_unsur; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX engineering_design_unsur ON public.engineering_design USING btree (unsur);
 
 
 --
@@ -21576,6 +22341,13 @@ CREATE INDEX qaqc_runs_assignment_idx ON public.qaqc_runs USING btree (assignmen
 
 
 --
+-- Name: ref_design_param_unsur; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ref_design_param_unsur ON public.ref_design_param USING btree (unsur);
+
+
+--
 -- Name: ref_job_opsi_nama; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22212,6 +22984,34 @@ CREATE TRIGGER trg_a_wo_location BEFORE INSERT OR UPDATE OF location_id ON publi
 
 
 --
+-- Name: processing_jobs trg_ab_desain; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_ab_desain BEFORE INSERT ON public.processing_jobs FOR EACH ROW EXECUTE FUNCTION public.design_pisah();
+
+
+--
+-- Name: surface_comparisons trg_ab_desain; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_ab_desain BEFORE INSERT ON public.surface_comparisons FOR EACH ROW EXECUTE FUNCTION public.design_pisah();
+
+
+--
+-- Name: surfaces trg_ab_desain; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_ab_desain BEFORE INSERT ON public.surfaces FOR EACH ROW EXECUTE FUNCTION public.design_pisah();
+
+
+--
+-- Name: survey_files trg_ab_desain; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_ab_desain BEFORE INSERT ON public.survey_files FOR EACH ROW EXECUTE FUNCTION public.design_pisah();
+
+
+--
 -- Name: assignments trg_ajukan_notify; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -22303,10 +23103,24 @@ CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.deliverables
 
 
 --
+-- Name: design_version trg_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.design_version FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
+
+
+--
 -- Name: dp_daily_reports trg_audit; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.dp_daily_reports FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
+
+
+--
+-- Name: engineering_design trg_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.engineering_design FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
 
 
 --
@@ -22695,6 +23509,13 @@ CREATE TRIGGER trg_crs_blok BEFORE INSERT OR UPDATE OF lat, lon, crs_manual, pro
 
 
 --
+-- Name: produk_versi trg_desain_acuan; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_desain_acuan AFTER UPDATE OF status ON public.produk_versi FOR EACH ROW EXECUTE FUNCTION public.design_acuan_lama();
+
+
+--
 -- Name: processing_jobs trg_dispatch_job; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -22825,6 +23646,27 @@ CREATE TRIGGER trg_job_move_project AFTER UPDATE OF location_id, location_text O
 --
 
 CREATE TRIGGER trg_job_notify AFTER INSERT OR UPDATE OF assigned_to, team_member_ids, status, due_date ON public.assignments FOR EACH ROW EXECUTE FUNCTION public.job_notify();
+
+
+--
+-- Name: design_file trg_kunci; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_kunci BEFORE INSERT OR DELETE OR UPDATE ON public.design_file FOR EACH ROW EXECUTE FUNCTION public.design_kunci();
+
+
+--
+-- Name: design_parameter trg_kunci; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_kunci BEFORE INSERT OR DELETE OR UPDATE ON public.design_parameter FOR EACH ROW EXECUTE FUNCTION public.design_kunci();
+
+
+--
+-- Name: design_version trg_kunci; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_kunci BEFORE UPDATE ON public.design_version FOR EACH ROW EXECUTE FUNCTION public.design_kunci();
 
 
 --
@@ -23245,6 +24087,13 @@ CREATE TRIGGER trg_zz_olah_kabar AFTER UPDATE OF status ON public.processing_job
 --
 
 CREATE TRIGGER trg_zz_validasi_kabar AFTER UPDATE OF validasi ON public.survey_files FOR EACH ROW EXECUTE FUNCTION public.validasi_kabar();
+
+
+--
+-- Name: processing_jobs trg_zzz_desain; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_zzz_desain AFTER UPDATE OF status ON public.processing_jobs FOR EACH ROW EXECUTE FUNCTION public.design_hasil();
 
 
 --
@@ -24018,6 +24867,174 @@ ALTER TABLE ONLY public.deliverables
 
 
 --
+-- Name: design_comparison design_comparison_banding_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_banding_id_fkey FOREIGN KEY (banding_id) REFERENCES public.surface_comparisons(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_comparison design_comparison_design_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_design_id_fkey FOREIGN KEY (design_id) REFERENCES public.engineering_design(id) ON DELETE CASCADE;
+
+
+--
+-- Name: design_comparison design_comparison_dibuat_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_dibuat_oleh_fkey FOREIGN KEY (dibuat_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_comparison design_comparison_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_job_id_fkey FOREIGN KEY (job_id) REFERENCES public.processing_jobs(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_comparison design_comparison_versi_a_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_versi_a_fkey FOREIGN KEY (versi_a) REFERENCES public.design_version(id) ON DELETE CASCADE;
+
+
+--
+-- Name: design_comparison design_comparison_versi_b_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_comparison
+    ADD CONSTRAINT design_comparison_versi_b_fkey FOREIGN KEY (versi_b) REFERENCES public.design_version(id) ON DELETE CASCADE;
+
+
+--
+-- Name: design_file design_file_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_file
+    ADD CONSTRAINT design_file_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.survey_files(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_file design_file_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_file
+    ADD CONSTRAINT design_file_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.design_version(id) ON DELETE CASCADE;
+
+
+--
+-- Name: design_parameter design_parameter_kode_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_parameter
+    ADD CONSTRAINT design_parameter_kode_fkey FOREIGN KEY (kode) REFERENCES public.ref_design_param(kode);
+
+
+--
+-- Name: design_parameter design_parameter_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_parameter
+    ADD CONSTRAINT design_parameter_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.design_version(id) ON DELETE CASCADE;
+
+
+--
+-- Name: design_version design_version_acuan_produk_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_acuan_produk_id_fkey FOREIGN KEY (acuan_produk_id) REFERENCES public.produk_versi(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_version design_version_acuan_surface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_acuan_surface_id_fkey FOREIGN KEY (acuan_surface_id) REFERENCES public.surfaces(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_version design_version_banding_eg_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_banding_eg_id_fkey FOREIGN KEY (banding_eg_id) REFERENCES public.surface_comparisons(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_version design_version_datum_tinggi_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_datum_tinggi_fkey FOREIGN KEY (datum_tinggi) REFERENCES public.ref_datum_tinggi(kode);
+
+
+--
+-- Name: design_version design_version_design_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_design_id_fkey FOREIGN KEY (design_id) REFERENCES public.engineering_design(id) ON DELETE CASCADE;
+
+
+--
+-- Name: design_version design_version_dibuat_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_dibuat_oleh_fkey FOREIGN KEY (dibuat_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_version design_version_diganti_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_diganti_oleh_fkey FOREIGN KEY (diganti_oleh) REFERENCES public.design_version(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_version design_version_diputus_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_diputus_oleh_fkey FOREIGN KEY (diputus_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_version design_version_epsg_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_epsg_fkey FOREIGN KEY (epsg) REFERENCES public.ref_crs(epsg);
+
+
+--
+-- Name: design_version design_version_job_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_job_id_fkey FOREIGN KEY (job_id) REFERENCES public.processing_jobs(id) ON DELETE SET NULL;
+
+
+--
+-- Name: design_version design_version_surface_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.design_version
+    ADD CONSTRAINT design_version_surface_id_fkey FOREIGN KEY (surface_id) REFERENCES public.surfaces(id) ON DELETE SET NULL;
+
+
+--
 -- Name: dp_daily_reports dp_daily_reports_reviewed_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -24047,6 +25064,46 @@ ALTER TABLE ONLY public.ekspor_koordinat
 
 ALTER TABLE ONLY public.ekspor_koordinat
     ADD CONSTRAINT ekspor_koordinat_oleh_fkey FOREIGN KEY (oleh) REFERENCES public.profiles(id);
+
+
+--
+-- Name: engineering_design engineering_design_dibuat_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.engineering_design
+    ADD CONSTRAINT engineering_design_dibuat_oleh_fkey FOREIGN KEY (dibuat_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: engineering_design engineering_design_divisi_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.engineering_design
+    ADD CONSTRAINT engineering_design_divisi_fkey FOREIGN KEY (divisi) REFERENCES public.ref_division(name) ON UPDATE CASCADE;
+
+
+--
+-- Name: engineering_design engineering_design_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.engineering_design
+    ADD CONSTRAINT engineering_design_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.ref_location(id);
+
+
+--
+-- Name: engineering_design engineering_design_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.engineering_design
+    ADD CONSTRAINT engineering_design_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
+
+
+--
+-- Name: engineering_design engineering_design_unsur_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.engineering_design
+    ADD CONSTRAINT engineering_design_unsur_fkey FOREIGN KEY (unsur) REFERENCES public.ref_design_element(kode);
 
 
 --
@@ -24922,6 +25979,14 @@ ALTER TABLE ONLY public.ref_area
 
 
 --
+-- Name: ref_design_param ref_design_param_unsur_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_design_param
+    ADD CONSTRAINT ref_design_param_unsur_fkey FOREIGN KEY (unsur) REFERENCES public.ref_design_element(kode);
+
+
+--
 -- Name: ref_job_bagian ref_job_bagian_job_type_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -25655,10 +26720,45 @@ CREATE POLICY akun_aktif ON public.deliverables AS RESTRICTIVE TO authenticated 
 
 
 --
+-- Name: design_comparison akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.design_comparison AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: design_file akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.design_file AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: design_parameter akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.design_parameter AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: design_version akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.design_version AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: dp_daily_reports akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY akun_aktif ON public.dp_daily_reports AS RESTRICTIVE TO authenticated USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: engineering_design akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.engineering_design AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
 
 
 --
@@ -25876,6 +26976,20 @@ CREATE POLICY akun_aktif ON public.qfield_packages AS RESTRICTIVE TO authenticat
 --
 
 CREATE POLICY akun_aktif ON public.ref_area AS RESTRICTIVE TO authenticated USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: ref_design_element akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.ref_design_element AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: ref_design_param akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.ref_design_param AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
 
 
 --
@@ -26266,6 +27380,45 @@ CREATE POLICY baca ON public.dataset_ukur FOR SELECT USING (((project_id IN ( SE
 
 
 --
+-- Name: design_comparison baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.design_comparison FOR SELECT USING ((design_id IN ( SELECT engineering_design.id
+   FROM public.engineering_design)));
+
+
+--
+-- Name: design_file baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.design_file FOR SELECT USING ((version_id IN ( SELECT design_version.id
+   FROM public.design_version)));
+
+
+--
+-- Name: design_parameter baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.design_parameter FOR SELECT USING ((version_id IN ( SELECT design_version.id
+   FROM public.design_version)));
+
+
+--
+-- Name: design_version baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.design_version FOR SELECT USING ((design_id IN ( SELECT engineering_design.id
+   FROM public.engineering_design)));
+
+
+--
+-- Name: engineering_design baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.engineering_design FOR SELECT USING (((( SELECT public.my_role() AS my_role) = ANY (ARRAY['data_processor'::public.app_role, 'team_leader'::public.app_role, 'head_geodetic'::public.app_role, 'executive'::public.app_role, 'admin'::public.app_role])) AND (project_id IN ( SELECT public.visible_projects() AS visible_projects))));
+
+
+--
 -- Name: produk_isi baca; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -26278,6 +27431,20 @@ CREATE POLICY baca ON public.produk_isi FOR SELECT USING ((produk_id IN ( SELECT
 --
 
 CREATE POLICY baca ON public.produk_versi FOR SELECT USING (((project_id IN ( SELECT public.visible_projects() AS visible_projects)) AND ((NOT ( SELECT public.is_field_role() AS is_field_role)) OR (assignment_id IN ( SELECT public.visible_jobs() AS visible_jobs)))));
+
+
+--
+-- Name: ref_design_element baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.ref_design_element FOR SELECT USING (true);
+
+
+--
+-- Name: ref_design_param baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.ref_design_param FOR SELECT USING (true);
 
 
 --
@@ -26518,6 +27685,30 @@ CREATE POLICY deliv_update ON public.deliverables FOR UPDATE USING ((public.has_
 ALTER TABLE public.deliverables ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: design_comparison; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.design_comparison ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: design_file; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.design_file ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: design_parameter; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.design_parameter ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: design_version; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.design_version ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: survey_code_dictionary dict_read; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -26563,6 +27754,12 @@ ALTER TABLE public.ekspor_koordinat ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY ekspor_read ON public.ekspor_koordinat FOR SELECT TO authenticated USING (( SELECT public.is_section_head() AS is_section_head));
 
+
+--
+-- Name: engineering_design; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.engineering_design ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: equipment; Type: ROW SECURITY; Schema: public; Owner: -
@@ -27401,6 +28598,18 @@ CREATE POLICY ref_datum_tinggi_tambah ON public.ref_datum_tinggi FOR INSERT TO a
 
 CREATE POLICY ref_datum_tinggi_ubah ON public.ref_datum_tinggi FOR UPDATE TO authenticated USING (( SELECT public.is_section_head() AS is_section_head)) WITH CHECK (( SELECT public.is_section_head() AS is_section_head));
 
+
+--
+-- Name: ref_design_element; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_design_element ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ref_design_param; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_design_param ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: ref_division; Type: ROW SECURITY; Schema: public; Owner: -
@@ -29169,6 +30378,141 @@ GRANT ALL ON FUNCTION public.decide(p_entity text, p_id uuid, p_decision text, p
 
 REVOKE ALL ON FUNCTION public.deliverable_gate() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.deliverable_gate() TO service_role;
+
+
+--
+-- Name: FUNCTION desain_ajukan(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_ajukan(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_ajukan(p jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.desain_ajukan(p jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION desain_banding(a uuid, b uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_banding(a uuid, b uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_banding(a uuid, b uuid) TO service_role;
+GRANT ALL ON FUNCTION public.desain_banding(a uuid, b uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION desain_buka(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_buka(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_buka(p jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.desain_buka(p jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION desain_daftar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_daftar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_daftar() TO service_role;
+GRANT ALL ON FUNCTION public.desain_daftar() TO authenticated;
+
+
+--
+-- Name: FUNCTION desain_param_atur(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_param_atur(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_param_atur(p jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.desain_param_atur(p jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION desain_putus(p uuid, p_keputusan text, p_catatan text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_putus(p uuid, p_keputusan text, p_catatan text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_putus(p uuid, p_keputusan text, p_catatan text) TO service_role;
+
+
+--
+-- Name: FUNCTION desain_rinci(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_rinci(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_rinci(p uuid) TO service_role;
+GRANT ALL ON FUNCTION public.desain_rinci(p uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION desain_tarik(p uuid, p_alasan text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.desain_tarik(p uuid, p_alasan text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.desain_tarik(p uuid, p_alasan text) TO service_role;
+GRANT ALL ON FUNCTION public.desain_tarik(p uuid, p_alasan text) TO authenticated;
+
+
+--
+-- Name: FUNCTION design_acuan_lama(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_acuan_lama() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_acuan_lama() TO service_role;
+
+
+--
+-- Name: FUNCTION design_antre(p_versi uuid, p_kind text, p_inputs uuid[], p_params jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_antre(p_versi uuid, p_kind text, p_inputs uuid[], p_params jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_antre(p_versi uuid, p_kind text, p_inputs uuid[], p_params jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION design_banding_buat(a uuid, b uuid, p_oleh uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_banding_buat(a uuid, b uuid, p_oleh uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_banding_buat(a uuid, b uuid, p_oleh uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION design_beda_param(a uuid, b uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_beda_param(a uuid, b uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_beda_param(a uuid, b uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION design_hasil(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_hasil() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_hasil() TO service_role;
+
+
+--
+-- Name: FUNCTION design_kunci(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_kunci() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_kunci() TO service_role;
+
+
+--
+-- Name: FUNCTION design_pisah(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_pisah() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_pisah() TO service_role;
+
+
+--
+-- Name: FUNCTION design_volume(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.design_volume(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.design_volume(p uuid) TO service_role;
 
 
 --
@@ -32609,6 +33953,38 @@ GRANT ALL ON TABLE public.deliverables TO service_role;
 
 
 --
+-- Name: TABLE design_comparison; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.design_comparison TO service_role;
+GRANT SELECT ON TABLE public.design_comparison TO authenticated;
+
+
+--
+-- Name: TABLE design_file; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.design_file TO service_role;
+GRANT SELECT ON TABLE public.design_file TO authenticated;
+
+
+--
+-- Name: TABLE design_parameter; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.design_parameter TO service_role;
+GRANT SELECT ON TABLE public.design_parameter TO authenticated;
+
+
+--
+-- Name: TABLE design_version; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.design_version TO service_role;
+GRANT SELECT ON TABLE public.design_version TO authenticated;
+
+
+--
 -- Name: TABLE dp_daily_reports; Type: ACL; Schema: public; Owner: -
 --
 
@@ -32622,6 +33998,14 @@ GRANT ALL ON TABLE public.dp_daily_reports TO service_role;
 
 GRANT ALL ON TABLE public.ekspor_koordinat TO service_role;
 GRANT SELECT ON TABLE public.ekspor_koordinat TO authenticated;
+
+
+--
+-- Name: TABLE engineering_design; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.engineering_design TO service_role;
+GRANT SELECT ON TABLE public.engineering_design TO authenticated;
 
 
 --
@@ -33111,6 +34495,22 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.ref_crs TO authenticated;
 
 GRANT ALL ON TABLE public.ref_datum_tinggi TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.ref_datum_tinggi TO authenticated;
+
+
+--
+-- Name: TABLE ref_design_element; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.ref_design_element TO service_role;
+GRANT SELECT ON TABLE public.ref_design_element TO authenticated;
+
+
+--
+-- Name: TABLE ref_design_param; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.ref_design_param TO service_role;
+GRANT SELECT ON TABLE public.ref_design_param TO authenticated;
 
 
 --
