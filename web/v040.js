@@ -359,7 +359,7 @@ window.hoForm = async (aid, kind = 'data_lapangan') => {
   form('Kirim data lapangan & dokumentasi ke Data Processing', [
     {n:'assignment_id', l:'Job', type:'select', req:1, v:aid, opts:mine.map(a => [a.id, `${projCode(a.project_id)} — ${a.title}`])},
     {type:'row', items:[{n:'kind', l:'Jenis', type:'select', req:1, v:kind, opts:[['data_lapangan','Data lapangan'],['qfield','Hasil QField (ZIP)'],['dokumentasi','Dokumentasi saja'],['revisi','Revisi data yang dikembalikan']]},
-                        {n:'survey_date', l:'Tanggal ukur', type:'date', v:todayW(), req:1}, {n:'points_count', l:'Jumlah titik', type:'number'}]},
+                        {n:'survey_date', l:'Tanggal ukur', type:'date', v:todayW(), req:1}]},
     {n:'files', l:'Berkas data (CSV/TXT/RW5/ZIP QField/GPKG/DXF…)', type:'file', multiple:true},
     {n:'photos', l:'Foto dokumentasi', type:'file', multiple:true, accept:'image/*'},
     {n:'note', l:'Catatan untuk Data Processing', type:'textarea', rows:2}
@@ -373,7 +373,7 @@ window.hoForm = async (aid, kind = 'data_lapangan') => {
     for (const f of d.files || []) { const p = `${pid}/handover/${hid}/${safeName(f.name)}`;
       const up = await sb.storage.from('raw-survey').upload(p, f); if (up.error) throw up.error; files.push([f, p]); }
     await run(sb.from('data_handovers').insert({id:hid, client_id:hid, assignment_id:d.assignment_id, from_user:S.me.id, kind:d.kind, survey_date:d.survey_date,
-      points_count:d.points_count ? +d.points_count : null, note:d.note, photo_paths}));
+      note:d.note, photo_paths}));
     for (const [f, p] of files) {
       const fmt = fmtOf(f.name), qf = d.kind === 'qfield' && ['ZIP','GPKG'].includes(fmt);
       await run(sb.from('survey_files').insert({project_id:pid, assignment_id:d.assignment_id, handover_id:hid, file_name:f.name, format:fmt, storage_path:p, size_bytes:f.size,

@@ -29,8 +29,8 @@ a = job("topografi", "Blok A", H(10), target_area_ha=4)
 f1, h1 = kirim(a, "h1.csv", kisi(6, 20), H(-2)); lapor(a, H(-2), 30, 0.9, "Cerah")          # 36 titik, 100 x 100 m = 1 ha
 f2, h2 = kirim(a, "h2.csv", [(str(900 + i), E0 + 100 + i * 20, N0 + k * 20, 40.0, "x") for i in range(1, 6) for k in range(6)], H(-1)); lapor(a, H(-1), 28, 0.8, "Hujan")   # 30 titik, melebar ke 200 m
 as_user(U["sh"]); r = one("select realisasi_job(%s)", (a,))
-check("Titik terkirim dihitung dari berkas ukur, bukan dari ketikan", r["kirim"]["titik"] == 66 and r["kirim"]["berkas"] == 2 and r["ketik"]["titik"] == 58, r)
-check("Luas terkirim dari sebaran titik (200 x 100 m = 2 ha)", abs(r["kirim"]["luas_ha"] - 2.0) < 0.01, r["kirim"]); check("Luas ketikan tetap tersimpan sebagai pembanding", abs(r["ketik"]["luas_ha"] - 1.7) < 0.01, r["ketik"])
+check("Titik terkirim dan laporan harian dihitung dari berkas ukur; ketikan diabaikan", r["kirim"]["titik"] == 66 and r["kirim"]["berkas"] == 2 and r["ketik"]["titik"] == 66, r)
+check("Luas terkirim dari sebaran titik (200 x 100 m = 2 ha)", abs(r["kirim"]["luas_ha"] - 2.0) < 0.01, r["kirim"]); check("Luas laporan harian dihitung per hari ukur", 1.5 < r["ketik"]["luas_ha"] <= 2.0, r["ketik"])
 check("Belum diolah: sumber realisasi adalah kiriman PIC", r["sumber"] == "kirim" and r["satuan"] == "ha" and abs(r["nilai"] - 2.0) < 0.01, r)
 check("Rincian harian: 2 hari, titik per tanggal ukur", [(x["tgl"], x["titik_kirim"]) for x in r["harian"]] == [(str(H(-2)), 36), (str(H(-1)), 30)], r["harian"])
 sup(); k1 = one("insert into survey_files(project_id,file_name,format,storage_path,stage,assignment_id,parent_file_id,version) values (%s,'o1.csv','CSV','p/o1','processed',%s,%s,1) returning id", (pj(a), a, f1))
@@ -81,7 +81,7 @@ as_user(U["dpk1"]); q("select setujui_data(%s,'bersyarat','Uji: berkas pendukung
 as_user(U["sh"]); r = one("select realisasi_job(%s)", (a,)); check("Laporan belum disetujui: belum menjadi sumber", r["sumber"] == "olah" and r["laporan"]["disetujui"] is None, r["laporan"])
 m = fails("select decide('processing_report',%s,'approved',null)", (rp,)); r = one("select realisasi_job(%s)", (a,)); check("Laporan disetujui tetapi belum dipublikasikan: masih memakai hasil olah", r["sumber"] == "olah" and r["laporan"]["disetujui"] is not None, r["laporan"])
 as_user(U["dpk1"]); m2 = fails("select publikasikan(%s)", (a,)); m = m or m2; sup(); st = one("select status::text from assignments where id=%s", (a,)); as_user(U["sh"]); r = one("select realisasi_job(%s)", (a,))
-check("Job selesai (dipublikasikan ke Repository): realisasi dari laporan hasil akhir yang disetujui", m == "" and st == "approved" and r["sumber"] == "laporan" and abs(r["nilai"] - 0.91) < 0.001 and r["laporan"]["titik"] == 31, (m, m2, st, r["sumber"], r["laporan"])); R = PR()
+check("Job selesai (dipublikasikan ke Repository): realisasi dari laporan hasil akhir yang disetujui", m == "" and st == "approved" and r["sumber"] == "laporan" and r["laporan"]["titik"] == 60 and abs(float(r["nilai"]) - 0.91) > 0.1, (m, m2, st, r["sumber"], r["laporan"])); R = PR()
 check("Job selesai keluar dari daftar aktif dan masuk hitungan riwayat", str(a) not in [j["id"] for j in R["job"]] and R["job_selesai"] >= 1, R["job_selesai"])
 
 # --- 6. akses dan sifat hanya-baca

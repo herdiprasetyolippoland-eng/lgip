@@ -35,8 +35,8 @@ check("Usulan job di blok timnya diterima", pj(n1) == "", pj(n1))
 check("Nama blok tim lain tidak menjadi job di blok itu", (pj(n2) or True) and not q("select 1 from assignments a join ref_location l on l.id=a.location_id where l.code='HWBPWK'"))
 # kode job (sejak v1.2.0: wilayah-lokasi-klasifikasi-tipe-objek-tanggal-urut)
 sup(); jc = lambda k: one("select job_code from assignments where id=%s", (J[k],))
-check("Urutan kode: wilayah-proyek-klasifikasi-objek-tanggal-urut", re.fullmatch(r"LKR-CRESTWD-PROJ-SO-KAVK611-261229-\d\d", jc("f")), jc("f"))
-n0 = jc("f")[-2:]; as_user(U["sh"]); q("update assignments set object_name='Blok B', location_id=%s where id=%s", (L["CCREST"], J["f"])); check("Kode mengikuti isian sebelum diterima, nomor urut tetap", jc("f") == f"LKR-CCREST-PROJ-SO-BLKB-261229-{n0}", jc("f"))
+check("Urutan kode: wilayah-proyek-klasifikasi-objek-tanggal-urut", re.fullmatch(r"LKR-CRESTWD-PROJ-SO-KAVK611-P\d\d-261229-\d\d", jc("f")), jc("f"))
+n0 = jc("f")[-2:]; as_user(U["sh"]); q("update assignments set object_name='Blok B', location_id=%s where id=%s", (L["CCREST"], J["f"])); check("Kode mengikuti isian sebelum diterima, nomor urut tetap", re.fullmatch(rf"LKR-CCREST-PROJ-SO-BLKB-P\d\d-261229-{n0}", jc("f")), jc("f"))
 as_user(U["svk"]); q("select accept_job(%s)", (J["f"],)); as_user(U["sh"]); a = jc("f"); q("update assignments set object_name='Lain' where id=%s", (J["f"],)); check("Kode tetap setelah job diterima", jc("f") == a)
 k2 = [uuid.uuid4() for _ in range(3)]
 for i in k2: q("insert into assignments(id,title,object_name,job_type,assigned_to,location_id,target_points,due_date,work_date) values (%s,'g','Kavling K6-11','stake_out',%s,%s,3,'2031-03-04','2031-03-03')", (i, U["svk"], L["CRESTWD"]))   # tanggal jauh, supaya tidak berbagi nomor urut dengan job lain di uji ini

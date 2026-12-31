@@ -43,7 +43,7 @@ as_user(U["svk"]); q("select accept_job(%s)", (jx,)); cat("svk", assignment_id=j
 def kirim(j, nama, g):
     as_user(U["svk"]); h = uuid.uuid4(); q("insert into data_handovers(id,client_id,assignment_id,from_user,kind,survey_date) values (%s,%s,%s,%s,'data_lapangan',%s)", (h, h, j, U["svk"], hari)); f = berkas("svk", pid, j, nama, "CSV", h=h); sup(); titik(f, pid, g); return h, f
 h1, f1 = kirim(jx, "a.csv", 0); check("Kiriman yang belum diterima belum menjadi dataset", DS(jx) is None); as_user(U["dpk1"]); q("select handover_receive(%s)", (h1,)); d1 = DS(jx); check("Diterima: dataset masuk, revisi 1", d1 and d1["status"] == "masuk" and d1["revisi"] == 1 and d1["titik"] == 26, d1)
-h2, f2 = kirim(jx, "b.csv", 60); as_user(U["dpk1"]); q("select handover_receive(%s)", (h2,)); d2 = DS(jx); check("Kiriman tambahan: revisi 2 pada dataset yang sama", d2["id"] == d1["id"] and d2["revisi"] == 2 and d2["titik"] == 52, d2)
+h2, f2 = kirim(jx, "b.csv", 60); as_user(U["dpk1"]); q("select handover_receive(%s)", (h2,)); d2 = DS(jx); check("Kiriman tambahan: revisi 2 pada dataset yang sama; BM yang sama dihitung sekali", d2["id"] == d1["id"] and d2["revisi"] == 2 and d2["titik"] == 51, d2)
 as_user(U["dpk1"]); q("select handover_return(%s,'Titik di luar blok')", (h2,)); d2 = DS(jx); check("Kiriman yang dikembalikan keluar dari dataset", d2["revisi"] == 1 and d2["titik"] == 26, d2)
 as_user(U["sh"]); q("select batal_job(%s,'Uji batal')", (jx,)); check("Job dibatalkan: dataset batal, tanpa produk", DS(jx)["status"] == "batal" and not PR(jx))
 # surface terpilih, dan kegagalan penyusunan

@@ -2,20 +2,20 @@
 import sys, uuid, json, psycopg
 exec(open(__file__.replace("test_v082", "test_v062")).read().split('JOB = "insert')[0])
 JOB = "insert into assignments(id,title,object_name,job_type,category,assigned_to,team_member_ids,location_id,work_date,due_date,target_area_ha,accepted_at) values (%s,'B',%s,'topografi','lapangan',%s,%s,%s,current_date,current_date+3,1,now()) returning 1"
-j, j2 = uuid.uuid4(), uuid.uuid4(); as_user(U["sh"]); q(JOB, (j, "B1", U["svk"], [U["ask"]], L["CRESTWD"])); q(JOB, (j2, "B2", U["svk2"], [], L["CRESTWD"])); kode = one("select job_code from assignments where id=%s", (j,)); pid = one("select project_id from assignments where id=%s", (j,))
+j, j2 = uuid.uuid4(), uuid.uuid4(); as_user(U["sh"]); q(JOB, (j, "B1", U["svk"], [U["ask"]], L["CRESTWD"])); q(JOB, (j2, "B2", U["svk2"], [], L["CRESTWD"])); kode = one("select job_code from assignments where id=%s", (j,)); kd = "-RAW-".join((kode.rsplit("-", 2)[0], "-".join(kode.rsplit("-", 2)[1:]))); pid = one("select project_id from assignments where id=%s", (j,))
 # ---------- nama berkas
 sup(); q("select set_config('lgip.bypass_guard','on',true)"); h = uuid.uuid4(); q("insert into data_handovers(id,project_id,assignment_id,from_user) values (%s,%s,%s,%s) returning 1", (h, pid, j, U["svk"]))
 def kirim(n, fmt, peran):
     i = uuid.uuid4(); return q("insert into survey_files(id,project_id,assignment_id,handover_id,file_name,format,storage_path,stage,peran) values (%s,%s,%s,%s,%s,%s,%s,'raw',%s) returning id,std_name", (i, pid, j, h, n, fmt, f"{h}/{i}", peran))[0]
-a1 = kirim("Data lapangan.CSV", "CSV", "ukur"); check("RAW = 0.0_kode", a1["std_name"] == f"0.0_{kode}.csv", a1)
-check("RAW kedua -02", kirim("b.csv", "CSV", "ukur")["std_name"] == f"0.0_{kode}-02.csv"); check("RAW ketiga -03 walau jenis lain", kirim("c.txt", "TXT", "ukur")["std_name"] == f"0.0_{kode}-03.txt")
-d1 = kirim("site.dwg", "DWG", "gambar"); check("Gambar = 0.1_kode", d1["std_name"] == f"0.1_{kode}.dwg", d1); check("Gambar PDF -02", kirim("site.pdf", "PDF", "gambar")["std_name"] == f"0.1_{kode}-02.pdf")
-check("Berita acara = 0.2_kode", kirim("ba.pdf", "PDF", "berita_acara")["std_name"] == f"0.2_{kode}.pdf"); check("Berita acara lembar 2", kirim("ba2.jpg", "LAINNYA", "berita_acara")["std_name"] == f"0.2_{kode}-02.jpg")
-check("Titik rencana terpisah", kirim("rc.csv", "CSV", "rencana")["std_name"] == f"0.0_{kode}_RENCANA.csv"); check("RAW tidak terganggu titik rencana", kirim("d.csv", "CSV", "ukur")["std_name"] == f"0.0_{kode}-04.csv")
+a1 = kirim("Data lapangan.CSV", "CSV", "ukur"); check("RAW = 0.0_kode", a1["std_name"] == f"0.0_{kd}.csv", a1)
+check("RAW kedua -02", kirim("b.csv", "CSV", "ukur")["std_name"] == f"0.0_{kd}-02.csv"); check("RAW ketiga -03 walau jenis lain", kirim("c.txt", "TXT", "ukur")["std_name"] == f"0.0_{kd}-03.txt")
+d1 = kirim("site.dwg", "DWG", "gambar"); check("Gambar = 0.1_kode", d1["std_name"] == f"0.1_{kd}.dwg", d1); check("Gambar PDF -02", kirim("site.pdf", "PDF", "gambar")["std_name"] == f"0.1_{kd}-02.pdf")
+check("Berita acara = 0.2_kode", kirim("ba.pdf", "PDF", "berita_acara")["std_name"] == f"0.2_{kd}.pdf"); check("Berita acara lembar 2", kirim("ba2.jpg", "LAINNYA", "berita_acara")["std_name"] == f"0.2_{kd}-02.jpg")
+check("Titik rencana terpisah", kirim("rc.csv", "CSV", "rencana")["std_name"] == f"0.0_{kode}_RENCANA.csv"); check("RAW tidak terganggu titik rencana", kirim("d.csv", "CSV", "ukur")["std_name"] == f"0.0_{kd}-04.csv")
 for n in range(5, 12): x = kirim(f"{n}.csv", "CSV", "ukur")
-check("Nomor sampai dua angka", x["std_name"] == f"0.0_{kode}-11.csv", x)
-q("update survey_files set assignment_id=assignment_id where id=%s returning 1", (a1["id"],)); check("Diperbarui: nomor tetap", one("select std_name from survey_files where id=%s", (a1["id"],)) == f"0.0_{kode}.csv")
-q("update survey_files set peran='berita_acara' where id=%s returning 1", (d1["id"],)); check("Kriteria dikoreksi: nama ikut", one("select std_name from survey_files where id=%s", (d1["id"],)) == f"0.2_{kode}-03.dwg")
+check("Nomor sampai dua angka", x["std_name"] == f"0.0_{kd}-11.csv", x)
+q("update survey_files set assignment_id=assignment_id where id=%s returning 1", (a1["id"],)); check("Diperbarui: nomor tetap", one("select std_name from survey_files where id=%s", (a1["id"],)) == f"0.0_{kd}.csv")
+q("update survey_files set peran='berita_acara' where id=%s returning 1", (d1["id"],)); check("Kriteria dikoreksi: nama ikut", one("select std_name from survey_files where id=%s", (d1["id"],)) == f"0.2_{kd}-03.dwg")
 ol = uuid.uuid4(); check("Hasil olah memakai pola 1.0", "1.0_" in q("insert into survey_files(id,project_id,parent_file_id,file_name,format,storage_path,stage,peran) values (%s,%s,%s,'o.csv','CSV',%s,'processed','ukur') returning std_name", (ol, pid, a1["id"], f"db://{ol}"))[0]["std_name"])
 check("Daftar kiriman memakai nama baku", all(f["file_name"].startswith(("0.0_","0.1_","0.2_")) for f in one("select file_list from v_handovers where id=%s", (h,))))
 # ---------- jumlah titik
