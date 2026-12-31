@@ -1,0 +1,22 @@
+// LGIP v3.25.3 — analisis spasial memeriksa kelengkapan sebelum dikirim ke server, supaya yang muncul petunjuk dan bukan galat teknis.
+{ const peta53 = 'Unggah layernya di Rencana, tab Peta dan layer.', batas53 = 'Unggah batas proyek di Rencana, tab Blok dan batas.';
+  // yang kurang untuk tiap jenis analisis; kosong berarti siap dijalankan
+  const kurang53 = (k, batas) => { const v = id => $('#' + id)?.value || '', angka = id => +v(id) > 0;
+    if (k === 'boundary_compare') return !v('sa_l1') ? `Belum ada layer referensi untuk proyek ini. ${peta53}` : !v('sa_f1') ? 'Layer referensi ini tidak punya fitur. Pilih layer lain.' : !v('sa_f2') && !batas ? `Proyek ini belum punya batas. Pilih layer hasil ukur, atau unggah batas proyek dulu.` : '';
+    if (k === 'landuse') return !v('sa_l1') ? `Belum ada layer untuk proyek ini. ${peta53}` : !batas ? `Proyek ini belum punya batas, jadi luasnya belum bisa dipotong. ${batas53}` : '';
+    if (k === 'buffer') return !v('sa_l1') ? `Belum ada layer untuk proyek ini. ${peta53}` : !angka('sa_d') ? 'Isi jarak buffer lebih dari 0 meter.' : '';
+    if (k === 'intersect') return !v('sa_l1') || !v('sa_l2') ? `Irisan butuh dua layer. ${peta53}` : v('sa_l1') === v('sa_l2') ? 'Pilih dua layer yang berbeda.' : '';
+    if (k === 'coverage') return !batas ? `Proyek ini belum punya batas, jadi cakupannya belum bisa dihitung. ${batas53}` : !angka('sa_c') ? 'Isi ukuran sel lebih dari 0 meter.' : '';
+    return ''; };
+  const f = PAGES.analysis;
+  PAGES.analysis = async m => { await f(m); const b = m.querySelector('#sa_run'); if (!b) return; const k = S._sa || 'landuse', kartu = b.closest('.card');
+    let batas = true; if (['landuse', 'coverage', 'boundary_compare'].includes(k)) { const r = await run(sb.from('v_project_health').select('boundary_geojson').eq('id', projSel()).maybeSingle()); batas = !!r?.boundary_geojson; } if (!b.isConnected) return;
+    b.insertAdjacentHTML('afterend', '<p id="sa_ket53" class="muted" role="status" style="margin:8px 0 0"></p>'); const ket = m.querySelector('#sa_ket53');
+    const periksa = () => { const t = kurang53(k, batas); b.disabled = !!t; ket.textContent = t; ket.hidden = !t; };
+    // daftar fitur diisi sesudah pilihan layer berubah, jadi diperiksa lagi begitu isinya datang
+    kartu.addEventListener('change', periksa); kartu.addEventListener('input', periksa); for (const id of ['sa_f1', 'sa_f2']) { const e = m.querySelector('#' + id); if (e) new MutationObserver(periksa).observe(e, {childList:true}); }
+    periksa(); };
+  const g = PAGES.masterplan;
+  PAGES.masterplan = async m => { await g(m); const b = m.querySelector('#mp_run'), l = m.querySelector('#mp_l'); if (!b || l?.value) return; b.disabled = true; const o = m.querySelector('#sa_out'); if (o) o.textContent = `Belum ada layer masterplan untuk proyek ini. ${peta53}`; };
+}
+if (window.KAMUS_EN) for (const [k, v] of Object.entries({'Proyek ini belum punya batas, jadi luasnya belum bisa dipotong. Unggah batas proyek di Rencana, tab Blok dan batas.':'This project has no boundary yet, so the area cannot be clipped. Upload it under Plan, Blocks and boundaries tab.', 'Proyek ini belum punya batas, jadi cakupannya belum bisa dihitung. Unggah batas proyek di Rencana, tab Blok dan batas.':'This project has no boundary yet, so coverage cannot be calculated. Upload it under Plan, Blocks and boundaries tab.', 'Belum ada layer untuk proyek ini. Unggah layernya di Rencana, tab Peta dan layer.':'This project has no layer yet. Upload one under Plan, Map and layers tab.', 'Belum ada layer referensi untuk proyek ini. Unggah layernya di Rencana, tab Peta dan layer.':'This project has no reference layer yet. Upload one under Plan, Map and layers tab.', 'Belum ada layer masterplan untuk proyek ini. Unggah layernya di Rencana, tab Peta dan layer.':'This project has no masterplan layer yet. Upload one under Plan, Map and layers tab.', 'Irisan butuh dua layer. Unggah layernya di Rencana, tab Peta dan layer.':'Intersection needs two layers. Upload them under Plan, Map and layers tab.', 'Pilih dua layer yang berbeda.':'Choose two different layers.', 'Isi jarak buffer lebih dari 0 meter.':'Enter a buffer distance above 0 metres.', 'Isi ukuran sel lebih dari 0 meter.':'Enter a cell size above 0 metres.', 'Layer referensi ini tidak punya fitur. Pilih layer lain.':'This reference layer has no features. Choose another layer.'})) if (!Object.hasOwn(window.KAMUS_EN, k)) window.KAMUS_EN[k] = v;
