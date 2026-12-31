@@ -25,7 +25,7 @@ sup(); q("insert into leaves(profile_id,start_date,end_date,kind,created_by) val
 sup(); q("update app_setting set value=value||'{\"aktif\":false}' where key='pengingat_selesai'"); check("Bisa dimatikan dari pengaturan", ingat(jam(h2, 18)) == 0)
 as_user(U["svk"]); check("Pengguna tidak bisa menjalankan atau membaca tabelnya", fails("select ingatkan_selesai()") != "" and fails("select * from pengingat_selesai") != "")
 print("== berkas bersama Portal dan HP"); AK = os.path.join(os.path.dirname(__file__), "..", ".."); sama = lambda n, f=None: open(os.path.join(AK, "web", n), "rb").read() == open(os.path.join(AK, "field", "www", f or n), "rb").read()
-for n in ("vt_mesin.js", "vt_gambar.js", "vt_layer.js", "notif.js", "vendor/three.min.js"): check("Isi %s sama di Portal dan HP" % n, sama(n))
+for n in ("vt_mesin.js", "vt_gambar.js", "vt_layer.js", "notif.js", "setuju.js", "vendor/three.min.js"): check("Isi %s sama di Portal dan HP" % n, sama(n))
 import subprocess
 JS = """const N=require(process.argv[1]),k=+new Date(2026,11,31,15,0),L=(h,kind,a,r)=>({id:h,kind,assignment_id:a,read_at:r,created_at:new Date(k-h*36e5).toISOString()});const D=[L(1,'data_ok','a'),L(2,'data_masuk','a'),L(3,'lokasi',null,1),L(4,'lokasi',null,1),L(5,'job_lupa','b'),L(20,'job_baru','c'),L(21,'job_baru',null),L(22,'job_baru',null),L(70,'versi',null,1),L(400,'job_selesai','d',1)];const S=f=>N.susun(D,f,k).map(w=>w.k+':'+w.n+':'+w.G.length).join();console.log(JSON.stringify([S('semua'),S('tindak'),S('alat'),['ukur_selesai','ukur_ulang','instruksi_hasil','integritas'].map(N.klas).join()]))"""
 r = json.loads(subprocess.run(["node", "-e", JS, os.path.abspath(os.path.join(AK, "web", "notif.js"))], capture_output=True, text=True).stdout)

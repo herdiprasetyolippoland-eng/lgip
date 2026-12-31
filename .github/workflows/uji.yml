@@ -15,7 +15,7 @@ concurrency:
 jobs:
   uji:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     services:
       db:
         image: postgis/postgis:16-3.4
@@ -39,4 +39,5 @@ jobs:
       - name: Jalankan seluruh uji
         env:
           LGIP_UJI_PG: postgresql://postgres:postgres@127.0.0.1:5432
+          LGIP_UJI_SERENTAK: 3
         run: bash worker/tests/jalankan.sh
