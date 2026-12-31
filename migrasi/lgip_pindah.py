@@ -164,6 +164,9 @@ def impor():
         Lm = satu(c, "select extnamespace::regnamespace::text from pg_extension where extname='postgis'")
         if Lm != T["ekstensi"].get("postgis"):
             sys.exit(f"PostGIS di server baru ada di skema {Lm}, di server lama {T['ekstensi'].get('postgis')}. Pakai server yang masih kosong.")
+        # izin bawaan server baru dicabut dulu. Bila dibiarkan, tiap tabel dan fungsi yang dipasang ikut terbuka untuk pengunjung tanpa login
+        for j in ("tables", "sequences", "functions"):
+            c.execute(f"alter default privileges in schema public revoke all on {j} from anon, authenticated, service_role")
     # akun lebih dulu: tabel profil merujuk ke akun, dan pemicu pembuat profil belum terpasang
     with psycopg.connect(db) as c:
         for t in ("users", "identities"):

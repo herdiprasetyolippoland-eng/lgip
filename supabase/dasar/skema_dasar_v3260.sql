@@ -5551,6 +5551,17 @@ CREATE FUNCTION public.kabari_input(p uuid, p_teks text) RETURNS void
 
 
 --
+-- Name: kalibrasi_acuan(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kalibrasi_acuan(p_alat uuid, p_on date) RETURNS TABLE(certificate_no text, valid_until date, sintetis boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select k.certificate_no, k.valid_until, coalesce(k.data_source, '') ~* 'sintetis' or coalesce(k.certificate_no, '') ~* '^SINT' from equipment_calibrations k where k.equipment_id = p_alat and k.calibrated_on <= p_on order by k.valid_until desc nulls last, k.calibrated_on desc limit 1 $$;
+
+
+--
 -- Name: kalibrasi_selesai(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5728,7 +5739,9 @@ declare jb assignments%rowtype; th ref_tahap_unit%rowtype; o toleransi_konstruks
   -- alat: bila beberapa dipakai, ketidakpastian terbesar yang dihitung; alat khusus elevasi (waterpass) menentukan elevasinya
   select max(k.u_h_mm), coalesce(max(k.u_v_mm) filter (where k.u_h_mm is null), max(k.u_v_mm)), max(coalesce(k.u_antar_mm, k.u_h_mm * 1.5)) filter (where k.u_h_mm is not null), string_agg(distinct k.nama, ', '), bool_or(k.kind is null) into uh, uv, ur, al, ka from (select distinct unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) i from job_point_files(p) f where qa_ok(f.id)) z join equipment e on e.id = z.i left join ketelitian_alat k on k.kind = e.kind; if ka then uh := null; uv := null; ur := null; end if;
   select max(sd_h_cm) * 20, max(sd_v_cm) * 20 into kh, kv from titik_kontrol where id::text in (select jsonb_array_elements_text(coalesce(jb.kerja #> '{kontrol,ids}', '[]')));
-  if al is null then als := als || '"Alat ukur belum dipilih"'; end if; if o.status = 'usulan' or o.id is null then als := als || '"Toleransi masih usulan, belum disahkan Engineering"'; end if; if kh is null or kv is null then als := als || '"Ketelitian titik kontrol belum tercatat"'; end if; if vs.status <> 'berlaku' then als := als || '"Versi desain sudah diganti"'; end if; if vs.pengesah is null then als := als || '"Titik rencana belum disahkan Engineering"'; end if;
+  if al is null then als := als || '"Alat ukur belum dipilih"'; end if; if o.status = 'usulan' or o.id is null then als := als || '"Toleransi masih usulan, belum disahkan Engineering"'; end if; if kh is null or kv is null then als := als || '"Ketelitian titik kontrol belum tercatat"'; end if; if exists (select 1 from titik_kontrol where sintetis <> '{}' and id::text in (select jsonb_array_elements_text(coalesce(jb.kerja #> '{kontrol,ids}', '[]')))) then als := als || '"Datum atau ketelitian titik kontrol masih sintetis"'; end if;
+  if exists (select 1 from job_point_files(p) f cross join lateral unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) i join equipment e on e.id = i and e.calibration_required cross join lateral kalibrasi_acuan(i, coalesce(f.survey_date, f.uploaded_at::date)) z where qa_ok(f.id) and z.sintetis) then als := als || '"Sertifikat kalibrasi alat belum asli"'; end if;
+  if vs.status <> 'berlaku' then als := als || '"Versi desain sudah diganti"'; end if; if vs.pengesah is null then als := als || '"Titik rencana belum disahkan Engineering"'; end if;
   uh := sqrt(uh ^ 2 + coalesce(kh, 0) ^ 2); uv := sqrt(uv ^ 2 + coalesce(kv, 0) ^ 2);
   with r as (select q.*, b.kode unit, titik_kunci(q.no) k from titik_desain q join unit_bangunan b on b.id = q.unit_id where q.version_id = v and q.tahap = th.kode),
     m as (select s.id, s.point_no no, titik_kunci(s.point_no) k, s.easting x, s.northing y, s.elevation z, count(*) over (partition by titik_kunci(s.point_no)) kali, row_number() over (partition by titik_kunci(s.point_no) order by s.id desc) i from survey_points s where s.file_id in (select f.id from job_point_files(p) f where qa_ok(f.id)) and s.easting is not null and s.northing is not null and coalesce(code_base(s.code), '') not in ('bm', 'bmc', 'tbm', 'cp', 'gcp')),
@@ -8531,9 +8544,16 @@ begin
       where l.project_id = pr.id and l.kind <> 'umum' and l.lat is not null and not (d.j->>'ok')::boolean limit 1;
     elsif r.code = 'Q17_BM_DIFF' then
       insert into qaqc_issues (run_id, point_id, rule_code, severity, message, recommendation)
-      select v_run, x.id, r.code, case when x.dh > (p->>'h_kritis')::numeric or abs(x.dv) > (p->>'v_kritis')::numeric then 'critical' else 'warning' end::severity, format('Titik kontrol %s berbeda %s cm horizontal%s dari nilai terdaftar', x.nama, x.dh, coalesce(' dan ' || x.dv || ' cm vertikal', '')), r.recommendation
-      from (select q.id, t.nama, round((st_distance(st_makepoint(q.easting, q.northing), st_setsrid(st_transform(st_setsrid(st_makepoint(t.e, t.n), t.epsg), pr.utm_epsg), 0)) * 100)::numeric, 1) dh, case when t.z is not null and q.elevation is not null then round(((q.elevation - t.z) * 100)::numeric, 1) end dv
+      select v_run, x.id, r.code, case when x.dh > (p->>'h_kritis')::numeric or abs(x.dv) > (p->>'v_kritis')::numeric and x.pasti then 'critical' else 'warning' end::severity, format('Titik kontrol %s berbeda %s cm horizontal%s dari nilai terdaftar', x.nama, x.dh, coalesce(' dan ' || x.dv || ' cm vertikal', '') || case when x.dv is not null and not x.pasti then ' (datum tinggi titik ini belum pasti)' else '' end), r.recommendation
+      from (select q.id, t.nama, not 'datum_tinggi' = any(t.sintetis) pasti, round((st_distance(st_makepoint(q.easting, q.northing), st_setsrid(st_transform(st_setsrid(st_makepoint(t.e, t.n), t.epsg), pr.utm_epsg), 0)) * 100)::numeric, 1) dh, case when t.z is not null and q.elevation is not null then round(((q.elevation - t.z) * 100)::numeric, 1) end dv
         from _q q join titik_kontrol t on t.aktif and t.region_id = pr.region_id and pt_key(t.nama) = pt_key(q.point_no) and pt_key(q.point_no) <> '' where q.easting is not null and code_base(q.code) in ('bm','bmc','tbm','cp','gcp','chk')) x where x.dh > (p->>'h_cm')::numeric or abs(x.dv) > (p->>'v_cm')::numeric;
+    elsif r.code = 'Q18_SINTETIS' then
+      insert into qaqc_issues (run_id, rule_code, severity, message, recommendation)
+      select v_run, r.code, r.severity, format('Sertifikat kalibrasi %s belum asli (%s)', e.code, coalesce(k.certificate_no, 'tanpa nomor')), r.recommendation
+      from equipment e cross join lateral kalibrasi_acuan(e.id, coalesce(f.survey_date, f.uploaded_at::date)) k where e.id = any(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) and e.calibration_required and k.sintetis;
+      insert into qaqc_issues (run_id, rule_code, severity, message, recommendation)
+      select v_run, r.code, r.severity, format('Titik kontrol %s memakai datum tinggi atau ketelitian sintetis', string_agg(distinct t.nama, ', ')), r.recommendation
+      from _q q join titik_kontrol t on t.aktif and t.region_id = pr.region_id and pt_key(t.nama) = pt_key(q.point_no) and pt_key(q.point_no) <> '' where code_base(q.code) in ('bm','bmc','tbm','cp','gcp','chk') and t.sintetis <> '{}' having count(*) > 0;
     elsif r.code = 'Q11_BM_MISSING' then
       if n > 0 and not exists (select 1 from _q where code_base(code) in ('bm','bmc','tbm','cp','gcp')) then
         insert into qaqc_issues (run_id, rule_code, severity, message, recommendation)
@@ -9887,6 +9907,18 @@ declare d engineering_design%rowtype; r jsonb; v uuid; x jsonb; u uuid; ep int; 
 
 
 --
+-- Name: titik_asli(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.titik_asli(p uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if not is_section_head() then raise exception 'Nilai titik kontrol dinyatakan asli oleh Section Head.'; end if;
+  update titik_kontrol set sintetis = '{}', diubah_at = now() where id = p and aktif and datum_tinggi is not null and sd_h_cm is not null and sd_v_cm is not null; if not found then raise exception 'Isi datum tinggi dan kedua ketelitian lebih dulu.'; end if; end $$;
+
+
+--
 -- Name: titik_berlaku(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -9955,6 +9987,17 @@ CREATE FUNCTION public.titik_rinci(x jsonb, r smallint) RETURNS void
     SET search_path TO 'public'
     AS $$
   update titik_kontrol set orde = nullif(left(trim(x->>'orde'), 40), ''), sd_h_cm = nullif(x->>'sd_h_cm', '')::numeric, sd_v_cm = nullif(x->>'sd_v_cm', '')::numeric, pemasang = nullif(left(trim(x->>'pemasang'), 80), '') where aktif and region_id = r and upper(nama) = upper(trim(x->>'nama')) and (x ? 'orde' or x ? 'sd_h_cm' or x ? 'pemasang') $$;
+
+
+--
+-- Name: titik_sintetis_lepas(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.titik_sintetis_lepas() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$ begin
+  if new.sintetis = old.sintetis then new.sintetis := array(select k from unnest(old.sintetis) k where to_jsonb(new)->k is not distinct from to_jsonb(old)->k); end if; return new; end $$;
 
 
 --
@@ -17475,9 +17518,11 @@ CREATE TABLE public.titik_kontrol (
     sd_v_cm numeric,
     pemasang text,
     foto text[] DEFAULT '{}'::text[] NOT NULL,
+    sintetis text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT titik_kontrol_jenis_check CHECK ((jenis = ANY (ARRAY['bm'::text, 'cp'::text, 'ck'::text]))),
     CONSTRAINT titik_kontrol_kondisi_check CHECK ((kondisi = ANY (ARRAY['baik'::text, 'geser'::text, 'rusak'::text, 'hilang'::text]))),
-    CONSTRAINT titik_kontrol_nama_check CHECK (((length(TRIM(BOTH FROM nama)) >= 1) AND (length(TRIM(BOTH FROM nama)) <= 40)))
+    CONSTRAINT titik_kontrol_nama_check CHECK (((length(TRIM(BOTH FROM nama)) >= 1) AND (length(TRIM(BOTH FROM nama)) <= 40))),
+    CONSTRAINT titik_kontrol_sintetis_check CHECK ((sintetis <@ ARRAY['datum_tinggi'::text, 'sd_h_cm'::text, 'sd_v_cm'::text]))
 );
 
 
@@ -17563,6 +17608,13 @@ COMMENT ON COLUMN public.titik_kontrol.oleh IS 'Akun pelaku; merujuk ke profiles
 --
 
 COMMENT ON COLUMN public.titik_kontrol.at IS 'Waktu kejadian';
+
+
+--
+-- Name: COLUMN titik_kontrol.sintetis; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.titik_kontrol.sintetis IS 'Nama kolom yang nilainya masih sintetis. Kosong sendiri begitu nilainya diganti, atau lewat titik_asli() bila nilai aslinya kebetulan sama';
 
 
 --
@@ -21839,13 +21891,6 @@ CREATE UNIQUE INDEX equipment_serial_uq ON public.equipment USING btree (serial_
 
 
 --
--- Name: equipment_usage_open_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX equipment_usage_open_idx ON public.equipment_usage USING btree (equipment_id) WHERE (in_at IS NULL);
-
-
---
 -- Name: equipment_usage_satu; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -25048,6 +25093,13 @@ CREATE TRIGGER trg_qa_lepas_notify AFTER UPDATE OF qa_release_at ON public.surve
 --
 
 CREATE TRIGGER trg_qaqc_notify AFTER UPDATE OF result, score ON public.qaqc_runs FOR EACH ROW EXECUTE FUNCTION public.qaqc_notify();
+
+
+--
+-- Name: titik_kontrol trg_sintetis_lepas; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_sintetis_lepas BEFORE UPDATE ON public.titik_kontrol FOR EACH ROW WHEN ((old.sintetis <> '{}'::text[])) EXECUTE FUNCTION public.titik_sintetis_lepas();
 
 
 --
@@ -33336,6 +33388,14 @@ GRANT ALL ON FUNCTION public.kabari_input(p uuid, p_teks text) TO service_role;
 
 
 --
+-- Name: FUNCTION kalibrasi_acuan(p_alat uuid, p_on date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kalibrasi_acuan(p_alat uuid, p_on date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kalibrasi_acuan(p_alat uuid, p_on date) TO service_role;
+
+
+--
 -- Name: FUNCTION kalibrasi_selesai(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -35235,6 +35295,15 @@ GRANT ALL ON FUNCTION public.titik_ajukan(p jsonb) TO authenticated;
 
 
 --
+-- Name: FUNCTION titik_asli(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.titik_asli(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.titik_asli(p uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.titik_asli(p uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION titik_berlaku(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -35281,6 +35350,14 @@ GRANT ALL ON FUNCTION public.titik_proyek(p uuid) TO service_role;
 
 REVOKE ALL ON FUNCTION public.titik_rinci(x jsonb, r smallint) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.titik_rinci(x jsonb, r smallint) TO service_role;
+
+
+--
+-- Name: FUNCTION titik_sintetis_lepas(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.titik_sintetis_lepas() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.titik_sintetis_lepas() TO service_role;
 
 
 --

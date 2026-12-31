@@ -2,6 +2,8 @@
 
 Urutan ini sudah dijalankan utuh di server gladi pada 25 Desember 2026 dengan data uji: Supabase server sendiri (paket Docker resmi, PostgreSQL 17.6) ke Supabase server sendiri lain yang kosong. Yang belum pernah dijalankan: dari Supabase luar yang sedang dipakai, HTTPS dengan domain kantor, email reset kata sandi, dan APK di HP lewat jaringan seluler.
 
+Gladi kedua pada 31 Desember 2026 dengan LGIP 3.26.0, bagian database saja: 137 tabel dan 552 fungsi berpindah ke database kosong dan sama sampai isi barisnya. Gladi ini menemukan dan membetulkan izin bawaan server baru yang membuka semua fungsi tanpa login.
+
 ## Yang disiapkan IT
 
 1. Linux dengan Docker, dan paket [Supabase untuk server sendiri](https://supabase.com/docs/guides/self-hosting/docker). Jalankan `sh utils/generate-keys.sh`, lalu isi `SUPABASE_PUBLIC_URL`, `API_EXTERNAL_URL`, `SITE_URL`, SMTP, dan `DISABLE_SIGNUP=true` di `.env`.
