@@ -1,7 +1,7 @@
 # Skema dasar LGIP
 
-- `skema_dasar_v3210.sql`: seluruh struktur database (tabel, view, fungsi, pemicu, aturan akses, indeks, komentar), setara dengan skrip `01` sampai `85`.
-- `data_induk_v3210.sql`: isi data induk umum (tahap, jenis job, parameter olah, aturan QA/QC, CRS, kode survey). Daftar blok, personel, dan alat tidak ada di sini.
+- `skema_dasar_v3220.sql`: seluruh struktur database (tabel, view, fungsi, pemicu, aturan akses, indeks, komentar), setara dengan skrip `01` sampai `85`.
+- `data_induk_v3220.sql`: isi data induk umum (tahap, jenis job, parameter olah, aturan QA/QC, CRS, kode survey). Daftar blok, personel, dan alat tidak ada di sini.
 - `susun_dasar.sh`: menyusun ulang kedua berkas dan membuktikan sidiknya sama dengan hasil skrip bernomor.
 
 **Kegunaan:** pemasangan baru di server lain, misalnya saat serah terima ke IT, tanpa menjalankan puluhan skrip lama. Jalankan skema, lalu data induk, lalu skrip bernomor sesudah `84`.

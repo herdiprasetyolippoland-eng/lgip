@@ -1,0 +1,51 @@
+-- Membatalkan skrip 88: ringkasan unit untuk HP dan ketelitian antar-titik. HP versi 3.22 tetap berjalan; kartu unitnya tidak muncul.
+begin;
+CREATE OR REPLACE FUNCTION public.kesesuaian_hitung(p uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare jb assignments%rowtype; th ref_tahap_unit%rowtype; o toleransi_konstruksi%rowtype; fs text; v uuid; vs design_version%rowtype; uh numeric; uv numeric; kh numeric; kv numeric; al text; ka boolean; als jsonb := '[]'; hs jsonb; begin
+  select * into jb from assignments where id = p; select * into th from ref_tahap_unit where objek = jb.objek; if th.kode is null or jb.category <> 'lapangan' then return null; end if;
+  fs := case when coalesce((select sifat from ref_job_opsi where grup = 'type' and kode = jb.tipe), case when jb.tipe = 'SO' then 'stakeout' else 'ukur' end) = 'stakeout' then 'pasang' else 'hasil' end;
+  select (metadata->>'design_version')::uuid into v from survey_files where assignment_id = p and peran = 'rencana' and metadata ? 'design_version' order by uploaded_at desc limit 1; if v is null then return null; end if; select * into vs from design_version where id = v; select * into o from toleransi_konstruksi where tahap = th.kode and fase = fs and status <> 'diganti';
+  -- alat: bila beberapa dipakai, ketidakpastian terbesar yang dihitung; alat khusus elevasi (waterpass) menentukan elevasinya
+  select max(k.u_h_mm), coalesce(max(k.u_v_mm) filter (where k.u_h_mm is null), max(k.u_v_mm)), string_agg(distinct k.nama, ', '), bool_or(k.kind is null) into uh, uv, al, ka from (select distinct unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) i from job_point_files(p) f where qa_ok(f.id)) z join equipment e on e.id = z.i left join ketelitian_alat k on k.kind = e.kind; if ka then uh := null; uv := null; end if;
+  select max(sd_h_cm) * 20, max(sd_v_cm) * 20 into kh, kv from titik_kontrol where id::text in (select jsonb_array_elements_text(coalesce(jb.kerja #> '{kontrol,ids}', '[]')));
+  if al is null then als := als || '"Alat ukur belum dipilih"'; end if; if o.status is distinct from 'disahkan' then als := als || '"Toleransi masih usulan, belum disahkan Engineering"'; end if; if kh is null or kv is null then als := als || '"Ketelitian titik kontrol belum tercatat"'; end if; if vs.status <> 'berlaku' then als := als || '"Versi desain sudah diganti"'; end if; if vs.pengesah is null then als := als || '"Titik rencana belum disahkan Engineering"'; end if;
+  uh := sqrt(uh ^ 2 + coalesce(kh, 0) ^ 2); uv := sqrt(uv ^ 2 + coalesce(kv, 0) ^ 2);
+  with r as (select q.*, b.kode unit, titik_kunci(q.no) k from titik_desain q join unit_bangunan b on b.id = q.unit_id where q.version_id = v and q.tahap = th.kode),
+    m as (select s.id, s.point_no no, titik_kunci(s.point_no) k, s.easting x, s.northing y, s.elevation z, count(*) over (partition by titik_kunci(s.point_no)) kali, row_number() over (partition by titik_kunci(s.point_no) order by s.id desc) i from survey_points s where s.file_id in (select f.id from job_point_files(p) f where qa_ok(f.id)) and s.easting is not null and s.northing is not null and coalesce(code_base(s.code), '') not in ('bm', 'bmc', 'tbm', 'cp', 'gcp')),
+    j as (select r.*, m.no ukur, m.x, m.y, m.z uz, m.kali, ((m.x - r.e) * 1000)::numeric de, ((m.y - r.n) * 1000)::numeric dn, (dist2d(m.x - r.e, m.y - r.n) * 1000)::numeric dh, ((m.z - r.z) * 1000)::numeric dz from r left join m on m.k = r.k and r.k <> '' and m.i = 1),
+    n as (select j.*, case when o.posisi_mm is null then null when dh is null then 'belum' else nilai_batas(dh, o.posisi_mm, o.posisi_mm, uh) end hh, case when o.naik_mm is null then null when dz is null then 'belum' else nilai_batas(dz, o.naik_mm, o.turun_mm, uv) end hv,
+      case when dh is null then coalesce('Belum diukur. Titik ' || (select m2.no from m m2 where m2.i = 1 and not exists (select 1 from r r2 where r2.k = m2.k) and dist2d(m2.x - j.e, m2.y - j.n) <= 1 order by dist2d(m2.x - j.e, m2.y - j.n) limit 1) || ' ada di dekatnya, nomornya berbeda', 'Belum diukur')
+        when dh > 500 then coalesce('Kemungkinan tertukar dengan ' || (select r2.no from r r2 where r2.k <> j.k and dist2d(j.x - r2.e, j.y - r2.n) <= 0.5 order by dist2d(j.x - r2.e, j.y - r2.n) limit 1), 'Salah pasang atau salah nomor')
+        when o.naik_mm is not null and z is null then 'Elevasi rencana kosong' when o.naik_mm is not null and uz is null then 'Elevasi tidak diukur' when uh is null and o.posisi_mm is not null or uv is null and o.naik_mm is not null then case when al is null then 'Alat belum dipilih' else 'Alat ini tidak mengukur ' || case when uh is null and o.posisi_mm is not null then 'posisi' else 'elevasi' end end end ket from j),
+    h as (select n.*, case when 'tidak' in (hh, hv) then 'tidak' when o.id is null or coalesce(hh, hv) is null or 'belum' in (hh, hv) then 'belum' else 'sesuai' end hasil from n),
+    w as (select h.*, coalesce(ket, case when hasil = 'belum' then 'Selisih terlalu dekat dengan batas untuk ketelitian alat ini' end) kt from h),
+    -- jarak antar-titik dalam satu unit
+    s as (select a1.unit_id, a1.no a, b1.no b, ((dist2d(b1.x - a1.x, b1.y - a1.y) - dist2d(b1.e - a1.e, b1.n - a1.n)) * 1000)::numeric d from w a1 join w b1 on b1.unit_id = a1.unit_id and b1.no > a1.no where o.jarak_mm is not null and a1.dh is not null and b1.dh is not null and a1.dh <= 500 and b1.dh <= 500),
+    -- ketegakan: titik atas dan bawah pada as yang sama
+    g as (select w1.unit_id, w1.no a, w2.no b, (abs(w1.uz - w2.uz) * 1000)::numeric t, dist2d((w1.de - w2.de)::float8, (w1.dn - w2.dn)::float8)::numeric d from w w1 join w w2 on w2.no = w1.pasangan and w2.unit_id = w1.unit_id where o.tegak_permil is not null and w1.dh is not null and w2.dh is not null and abs(w1.uz - w2.uz) > 0.5),
+    t as (select unit_id, 'jarak' jenis, a, b, round(d, 1) d, o.jarak_mm batas, nilai_batas(d, o.jarak_mm, o.jarak_mm, uh * sqrt(2)::numeric) hasil from s union all select unit_id, 'tegak', a, b, round(d, 1), round(least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), 1), nilai_batas(d, least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), uh * sqrt(2)::numeric) from g),
+    -- pergeseran dan putaran seluruh unit (kuadrat terkecil), sebagai keterangan saja
+    c as (select unit_id, avg(e) ce, avg(w.n) cn, avg(x) cx, avg(y) cy, count(*) k from w where dh is not null and dh <= 500 group by 1), q as (select w.unit_id, atan2(sum((w.e - ce) * (y - cy) - (w.n - cn) * (x - cx)), sum((w.e - ce) * (x - cx) + (w.n - cn) * (y - cy))) p from w join c using (unit_id) where w.dh <= 500 group by 1),
+    e as (select w.unit_id, max(dist2d(x - cx - ((w.e - ce) * cos(q.p) - (w.n - cn) * sin(q.p)), y - cy - ((w.e - ce) * sin(q.p) + (w.n - cn) * cos(q.p)))) * 1000 sisa from w join c using (unit_id) join q using (unit_id) where w.dh <= 500 group by 1),
+    z as (select w.unit_id, w.unit, count(*) titik, count(dh) ukur, count(*) filter (where hasil = 'tidak') luar, count(*) filter (where hasil = 'belum') belum, string_agg(w.no, ', ' order by w.id) filter (where hasil = 'tidak') luar_no, jsonb_agg(jsonb_build_object('no', w.no, 'e', w.e, 'n', w.n, 'z', w.z, 'ue', w.x, 'un', w.y, 'uz', w.uz, 'de', round(de, 1), 'dn', round(dn, 1), 'dh', round(dh, 1), 'dz', round(dz, 1), 'hasil', hasil, 'ket', kt, 'kali', kali) order by w.id) baris from w group by 1, 2 having count(dh) > 0)
+  select jsonb_agg(jsonb_build_object('unit_id', z.unit_id, 'unit', z.unit, 'titik', z.titik, 'ukur', z.ukur, 'luar', z.luar, 'belum', z.belum, 'baris', z.baris, 'tambahan', (select jsonb_agg(jsonb_build_object('jenis', jenis, 'a', a, 'b', b, 'd', d, 'batas', batas, 'hasil', t.hasil) order by (t.hasil = 'tidak') desc, abs(d) desc) from t where t.unit_id = z.unit_id),
+    'hasil', case when z.luar > 0 or exists (select 1 from t where t.unit_id = z.unit_id and t.hasil = 'tidak') then 'tidak' when z.belum > 0 or exists (select 1 from t where t.unit_id = z.unit_id and t.hasil = 'belum') then 'belum' else 'sesuai' end,
+    'pola', case when c.k >= 3 then jsonb_build_object('timur', round(((cx - ce) * 1000)::numeric, 1), 'utara', round(((cy - cn) * 1000)::numeric, 1), 'geser', round((dist2d(cx - ce, cy - cn) * 1000)::numeric, 1), 'putar', round((q.p * 1000)::numeric, 2), 'sisa', round(e.sisa::numeric, 1), 'ket', case when dist2d(cx - ce, cy - cn) * 1000 > greatest(2 * e.sisa, coalesce(uh, 5)) then 'Seluruh unit bergeser bersama, bukan satu titik' when z.luar = 1 and z.ukur >= 4 then 'Hanya ' || z.luar_no || ' yang menyimpang; titik lain dalam unit ini mengikuti rencana' end) end) order by length(z.unit), z.unit) into hs from z left join c using (unit_id) left join q using (unit_id) left join e using (unit_id);
+  return jsonb_build_object('tahap', th.kode, 'tahap_nama', th.nama, 'fase', fs, 'version_id', v, 'versi', vs.versi, 'desain', (select kode from engineering_design where id = vs.design_id), 'toleransi', to_jsonb(o) - 'oleh' - 'file_id', 'alat', jsonb_build_object('nama', al, 'u_h_mm', round(uh, 1), 'u_v_mm', round(uv, 1)), 'sementara', jsonb_array_length(als) > 0, 'alasan', als, 'unit', coalesce(hs, '[]')); end $function$
+;
+CREATE OR REPLACE FUNCTION public.ketelitian_simpan(p jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ begin
+  if not coalesce(is_section_head(), false) then raise exception 'Mengisi ketelitian alat adalah wewenang Section Head.'; end if; if length(trim(coalesce(p->>'sumber', ''))) < 5 then raise exception 'Isi dasar ketelitiannya.'; end if; if least(coalesce(nullif(p->>'u_h_mm', '')::numeric, 1), coalesce(nullif(p->>'u_v_mm', '')::numeric, 1)) <= 0 then raise exception 'Ketelitian harus lebih dari nol.'; end if;
+  update ketelitian_alat set u_h_mm = nullif(p->>'u_h_mm', '')::numeric, u_v_mm = nullif(p->>'u_v_mm', '')::numeric, sumber = trim(p->>'sumber'), diubah_oleh = auth.uid(), diubah_pada = now() where kind = p->>'kind'; if not found then raise exception 'Jenis alat tidak dikenal.'; end if; end $function$
+;
+drop function if exists unit_hp(uuid); alter table ketelitian_alat drop column if exists u_antar_mm; delete from skema_migrasi where nomor = 88; notify pgrst, 'reload schema';
+commit;

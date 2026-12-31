@@ -5646,12 +5646,12 @@ CREATE FUNCTION public.kesesuaian_hitung(p uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare jb assignments%rowtype; th ref_tahap_unit%rowtype; o toleransi_konstruksi%rowtype; fs text; v uuid; vs design_version%rowtype; uh numeric; uv numeric; kh numeric; kv numeric; al text; ka boolean; als jsonb := '[]'; hs jsonb; begin
+declare jb assignments%rowtype; th ref_tahap_unit%rowtype; o toleransi_konstruksi%rowtype; fs text; v uuid; vs design_version%rowtype; uh numeric; uv numeric; ur numeric; kh numeric; kv numeric; al text; ka boolean; als jsonb := '[]'; hs jsonb; begin
   select * into jb from assignments where id = p; select * into th from ref_tahap_unit where objek = jb.objek; if th.kode is null or jb.category <> 'lapangan' then return null; end if;
   fs := case when coalesce((select sifat from ref_job_opsi where grup = 'type' and kode = jb.tipe), case when jb.tipe = 'SO' then 'stakeout' else 'ukur' end) = 'stakeout' then 'pasang' else 'hasil' end;
   select (metadata->>'design_version')::uuid into v from survey_files where assignment_id = p and peran = 'rencana' and metadata ? 'design_version' order by uploaded_at desc limit 1; if v is null then return null; end if; select * into vs from design_version where id = v; select * into o from toleransi_konstruksi where tahap = th.kode and fase = fs and status <> 'diganti';
   -- alat: bila beberapa dipakai, ketidakpastian terbesar yang dihitung; alat khusus elevasi (waterpass) menentukan elevasinya
-  select max(k.u_h_mm), coalesce(max(k.u_v_mm) filter (where k.u_h_mm is null), max(k.u_v_mm)), string_agg(distinct k.nama, ', '), bool_or(k.kind is null) into uh, uv, al, ka from (select distinct unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) i from job_point_files(p) f where qa_ok(f.id)) z join equipment e on e.id = z.i left join ketelitian_alat k on k.kind = e.kind; if ka then uh := null; uv := null; end if;
+  select max(k.u_h_mm), coalesce(max(k.u_v_mm) filter (where k.u_h_mm is null), max(k.u_v_mm)), max(coalesce(k.u_antar_mm, k.u_h_mm * 1.5)) filter (where k.u_h_mm is not null), string_agg(distinct k.nama, ', '), bool_or(k.kind is null) into uh, uv, ur, al, ka from (select distinct unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) i from job_point_files(p) f where qa_ok(f.id)) z join equipment e on e.id = z.i left join ketelitian_alat k on k.kind = e.kind; if ka then uh := null; uv := null; ur := null; end if;
   select max(sd_h_cm) * 20, max(sd_v_cm) * 20 into kh, kv from titik_kontrol where id::text in (select jsonb_array_elements_text(coalesce(jb.kerja #> '{kontrol,ids}', '[]')));
   if al is null then als := als || '"Alat ukur belum dipilih"'; end if; if o.status is distinct from 'disahkan' then als := als || '"Toleransi masih usulan, belum disahkan Engineering"'; end if; if kh is null or kv is null then als := als || '"Ketelitian titik kontrol belum tercatat"'; end if; if vs.status <> 'berlaku' then als := als || '"Versi desain sudah diganti"'; end if; if vs.pengesah is null then als := als || '"Titik rencana belum disahkan Engineering"'; end if;
   uh := sqrt(uh ^ 2 + coalesce(kh, 0) ^ 2); uv := sqrt(uv ^ 2 + coalesce(kv, 0) ^ 2);
@@ -5668,7 +5668,7 @@ declare jb assignments%rowtype; th ref_tahap_unit%rowtype; o toleransi_konstruks
     s as (select a1.unit_id, a1.no a, b1.no b, ((dist2d(b1.x - a1.x, b1.y - a1.y) - dist2d(b1.e - a1.e, b1.n - a1.n)) * 1000)::numeric d from w a1 join w b1 on b1.unit_id = a1.unit_id and b1.no > a1.no where o.jarak_mm is not null and a1.dh is not null and b1.dh is not null and a1.dh <= 500 and b1.dh <= 500),
     -- ketegakan: titik atas dan bawah pada as yang sama
     g as (select w1.unit_id, w1.no a, w2.no b, (abs(w1.uz - w2.uz) * 1000)::numeric t, dist2d((w1.de - w2.de)::float8, (w1.dn - w2.dn)::float8)::numeric d from w w1 join w w2 on w2.no = w1.pasangan and w2.unit_id = w1.unit_id where o.tegak_permil is not null and w1.dh is not null and w2.dh is not null and abs(w1.uz - w2.uz) > 0.5),
-    t as (select unit_id, 'jarak' jenis, a, b, round(d, 1) d, o.jarak_mm batas, nilai_batas(d, o.jarak_mm, o.jarak_mm, uh * sqrt(2)::numeric) hasil from s union all select unit_id, 'tegak', a, b, round(d, 1), round(least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), 1), nilai_batas(d, least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), uh * sqrt(2)::numeric) from g),
+    t as (select unit_id, 'jarak' jenis, a, b, round(d, 1) d, o.jarak_mm batas, nilai_batas(d, o.jarak_mm, o.jarak_mm, ur) hasil from s union all select unit_id, 'tegak', a, b, round(d, 1), round(least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), 1), nilai_batas(d, least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), ur) from g),
     -- pergeseran dan putaran seluruh unit (kuadrat terkecil), sebagai keterangan saja
     c as (select unit_id, avg(e) ce, avg(w.n) cn, avg(x) cx, avg(y) cy, count(*) k from w where dh is not null and dh <= 500 group by 1), q as (select w.unit_id, atan2(sum((w.e - ce) * (y - cy) - (w.n - cn) * (x - cx)), sum((w.e - ce) * (x - cx) + (w.n - cn) * (y - cy))) p from w join c using (unit_id) where w.dh <= 500 group by 1),
     e as (select w.unit_id, max(dist2d(x - cx - ((w.e - ce) * cos(q.p) - (w.n - cn) * sin(q.p)), y - cy - ((w.e - ce) * sin(q.p) + (w.n - cn) * cos(q.p)))) * 1000 sisa from w join c using (unit_id) join q using (unit_id) where w.dh <= 500 group by 1),
@@ -5732,8 +5732,8 @@ CREATE FUNCTION public.ketelitian_simpan(p jsonb) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ begin
-  if not coalesce(is_section_head(), false) then raise exception 'Mengisi ketelitian alat adalah wewenang Section Head.'; end if; if length(trim(coalesce(p->>'sumber', ''))) < 5 then raise exception 'Isi dasar ketelitiannya.'; end if; if least(coalesce(nullif(p->>'u_h_mm', '')::numeric, 1), coalesce(nullif(p->>'u_v_mm', '')::numeric, 1)) <= 0 then raise exception 'Ketelitian harus lebih dari nol.'; end if;
-  update ketelitian_alat set u_h_mm = nullif(p->>'u_h_mm', '')::numeric, u_v_mm = nullif(p->>'u_v_mm', '')::numeric, sumber = trim(p->>'sumber'), diubah_oleh = auth.uid(), diubah_pada = now() where kind = p->>'kind'; if not found then raise exception 'Jenis alat tidak dikenal.'; end if; end $$;
+  if not coalesce(is_section_head(), false) then raise exception 'Mengisi ketelitian alat adalah wewenang Section Head.'; end if; if length(trim(coalesce(p->>'sumber', ''))) < 5 then raise exception 'Isi dasar ketelitiannya.'; end if; if least(coalesce(nullif(p->>'u_h_mm', '')::numeric, 1), coalesce(nullif(p->>'u_v_mm', '')::numeric, 1), coalesce(nullif(p->>'u_antar_mm', '')::numeric, 1)) <= 0 then raise exception 'Ketelitian harus lebih dari nol.'; end if;
+  update ketelitian_alat set u_h_mm = nullif(p->>'u_h_mm', '')::numeric, u_v_mm = nullif(p->>'u_v_mm', '')::numeric, u_antar_mm = case when p ? 'u_antar_mm' then nullif(p->>'u_antar_mm', '')::numeric else u_antar_mm end, sumber = trim(p->>'sumber'), diubah_oleh = auth.uid(), diubah_pada = now() where kind = p->>'kind'; if not found then raise exception 'Jenis alat tidak dikenal.'; end if; end $$;
 
 
 --
@@ -10031,6 +10031,23 @@ declare s surfaces%rowtype; v uuid := coalesce(nullif(p->>'id', '')::uuid, gen_r
 
 
 --
+-- Name: unit_hp(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.unit_hp(p uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare a assignments%rowtype; k ref_tahap_unit%rowtype; o toleransi_konstruksi%rowtype; v uuid; f text; h jsonb; tp numeric; tv numeric; begin
+  if not coalesce(can_see_assignment(p), false) then raise exception 'Job tidak ditemukan.'; end if; select * into a from assignments where id = p; select * into k from ref_tahap_unit where objek = a.objek; select (metadata->>'design_version')::uuid into v from survey_files where assignment_id = p and peran = 'rencana' and metadata ? 'design_version' order by uploaded_at desc limit 1; if k.kode is null or v is null then return null; end if;
+  f := case when coalesce((select sifat from ref_job_opsi where grup = 'type' and kode = a.tipe), case when a.tipe = 'SO' then 'stakeout' else 'ukur' end) = 'stakeout' then 'pasang' else 'hasil' end; select * into o from toleransi_konstruksi where tahap = k.kode and fase = f and status <> 'diganti'; tp := least(o.posisi_mm, o.jarak_mm); tv := least(o.naik_mm, o.turun_mm); h := kesesuaian_hitung(p);
+  return jsonb_build_object('tahap', k.nama, 'fase', f, 'diperiksa', k.diperiksa, 'desain', (select d.kode || ' versi ' || x.versi from design_version x join engineering_design d on d.id = x.design_id where x.id = v), 'lama', (select status <> 'berlaku' from design_version where id = v), 'titik', (select count(*) from titik_desain where version_id = v and tahap = k.kode), 'unit_n', (select count(distinct unit_id) from titik_desain where version_id = v and tahap = k.kode), 'contoh', (select no from titik_desain where version_id = v and tahap = k.kode order by id limit 1),
+    'posisi_mm', o.posisi_mm, 'naik_mm', o.naik_mm, 'turun_mm', o.turun_mm, 'jarak_mm', o.jarak_mm, 'usulan', o.status is distinct from 'disahkan',
+    -- cukup: ketelitian alat paling besar 60% dari batasnya, supaya masih ada ruang untuk memutuskan
+    'alat', (select jsonb_object_agg(kind, jsonb_build_object('nama', nama, 'posisi', case when tp is null then null else coalesce(u_h_mm <= .6 * o.posisi_mm, false) end, 'elevasi', case when tv is null then null else coalesce(u_v_mm <= .6 * tv, false) end)) from ketelitian_alat),
+    'unit', (select coalesce(jsonb_agg(jsonb_build_object('unit', u->>'unit', 'hasil', u->>'hasil', 'ukur', u->'ukur', 'titik', u->'titik', 'pola', u #>> '{pola,ket}', 'geser', u #> '{pola,geser}', 'timur', u #> '{pola,timur}', 'utara', u #> '{pola,utara}', 'buruk', (select jsonb_agg(jsonb_build_object('no', b->>'no', 'de', b->'de', 'dn', b->'dn', 'dz', b->'dz', 'hasil', b->>'hasil', 'ket', b->>'ket')) from jsonb_array_elements(u->'baris') b where b->>'hasil' <> 'sesuai'))), '[]') from jsonb_array_elements(coalesce(h->'unit', '[]')) u)); end $$;
+
+
+--
 -- Name: upsert_alert(text, text, text, uuid, uuid, smallint, uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -13613,7 +13630,9 @@ CREATE TABLE public.ketelitian_alat (
     u_v_mm numeric,
     sumber text NOT NULL,
     diubah_oleh uuid,
-    diubah_pada timestamp with time zone DEFAULT now() NOT NULL
+    diubah_pada timestamp with time zone DEFAULT now() NOT NULL,
+    u_antar_mm numeric,
+    CONSTRAINT ketelitian_alat_u_antar_mm_check CHECK ((u_antar_mm > (0)::numeric))
 );
 
 
@@ -13622,6 +13641,13 @@ CREATE TABLE public.ketelitian_alat (
 --
 
 COMMENT ON TABLE public.ketelitian_alat IS 'Ketidakpastian ukur (tingkat kepercayaan 95%) per jenis alat';
+
+
+--
+-- Name: COLUMN ketelitian_alat.u_antar_mm; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.ketelitian_alat.u_antar_mm IS 'Ketidakpastian selisih antara dua titik yang diukur dari satu pendirian alat (95%), untuk jarak antar-as dan ketegakan';
 
 
 --
@@ -34966,6 +34992,15 @@ GRANT ALL ON FUNCTION public.uji_foto(p uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.uji_surface_simpan(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.uji_surface_simpan(p jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.uji_surface_simpan(p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION unit_hp(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.unit_hp(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.unit_hp(p uuid) TO service_role;
+GRANT ALL ON FUNCTION public.unit_hp(p uuid) TO authenticated;
 
 
 --

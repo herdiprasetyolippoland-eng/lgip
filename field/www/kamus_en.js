@@ -1,5 +1,13 @@
 // LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Batas posisi|Position limit
+Batas jarak antar-titik|Point spacing limit
+Batas elevasi|Elevation limit
+Alat yang dipilih cukup teliti untuk batas ini.|The selected instruments are accurate enough for this limit.
+Versi desain sudah diganti. Tunggu arahan Section Head sebelum memasang titik.|The design version has been replaced. Wait for the Section Head before setting out points.
+Hasil per unit|Results per unit
+Muncul setelah data ukur lolos QA/QC.|Shown once measured data passes QA/QC.
+Memeriksa letak dan elevasi, bukan kekuatan struktur.|Checks position and elevation, not structural strength.
 Desain|Design
 Versi desain|Design version
 Desain yang berlaku di tiap blok, versinya, dan selisih antarversi.|Designs in force in each block, their versions, and the differences between versions.
