@@ -6,7 +6,7 @@ def ins(**k):
     return f"insert into assignments({','.join(k)}) values ({','.join(['%s'] * len(k))}) returning id", list(k.values()), k["id"]
 def job(**k): as_user(U["sh"]); s, v, i = ins(**k); q(s, v); return i
 def row(i): sup(); return q("select * from assignments where id=%s", (i,))[0]
-sup(); check("Pilihan awal 7, 2, 13", [one("select count(*) from ref_job_opsi where grup=%s", (g,)) for g in ("klasifikasi", "type", "object")] == [7, 2, 13])
+sup(); check("Pilihan awal 7, 2, 17", [one("select count(*) from ref_job_opsi where grup=%s", (g,)) for g in ("klasifikasi", "type", "object")] == [7, 2, 17])
 MAP = {("LBD","SM"):"batas",("LBD","SO"):"stake_out",("SBP","SM"):"verifikasi",("MC0","SM"):"topografi",("MCO","SM"):"volume",("ASB","SM"):"as_built",("BWP","SO"):"bouwplank",("UTL","SM"):"utilitas",("IRD","SM"):"topografi",("IRD","SO"):"stake_out"}
 R = {k: row(job(klas="PROJ", tipe=k[1], objek=k[0])) for k in MAP}; check("Aturan olah mengikuti object dan type", all(R[k]["job_type"] == v for k, v in MAP.items()), {k: R[k]["job_type"] for k in MAP if R[k]["job_type"] != MAP[k]})
 import re; a = R[("BWP","SO")]; check("Kode job", re.fullmatch(r"LKR-CRESTWD-PROJ-SO-BWP-P\d\d-261225-\d\d", a["job_code"]), a["job_code"]); check("Nama job", a["title"] == "Stakeout Measurement · Crestwood · Bouwplank", a["title"])

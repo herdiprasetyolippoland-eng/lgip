@@ -2257,7 +2257,7 @@ CREATE TABLE public.processing_jobs (
     tinjau_catatan text,
     param_masalah jsonb,
     CONSTRAINT processing_jobs_golongan_galat_check CHECK ((golongan_galat = ANY (ARRAY['data'::text, 'sementara'::text, 'program'::text]))),
-    CONSTRAINT processing_jobs_kind_check CHECK ((kind = ANY (ARRAY['ingest'::text, 'transform'::text, 'terrain'::text, 'surface_compare'::text, 'civil3d_export'::text, 'civil3d_import'::text, 'layer_import'::text, 'qfield_package'::text, 'qfield_import'::text, 'uav'::text, 'saring_lahan'::text]))),
+    CONSTRAINT processing_jobs_kind_check CHECK ((kind = ANY (ARRAY['ingest'::text, 'transform'::text, 'terrain'::text, 'surface_compare'::text, 'civil3d_export'::text, 'civil3d_import'::text, 'layer_import'::text, 'qfield_package'::text, 'qfield_import'::text, 'uav'::text, 'saring_lahan'::text, 'baca_gambar'::text]))),
     CONSTRAINT processing_jobs_status_check CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text, 'cancelled'::text]))),
     CONSTRAINT processing_jobs_tinjau_check CHECK ((tinjau = ANY (ARRAY['perlu'::text, 'ditutup'::text])))
 );
@@ -3600,6 +3600,20 @@ CREATE FUNCTION public.foto_titik(p uuid, p_path text, p_hapus boolean DEFAULT f
   if not (is_section_head() or has_role('data_processor')) or p not in (select titik_terlihat()) then raise exception 'Foto titik diisi Section Head atau Data Processing wilayahnya.'; end if;
   if p_path !~ ('^titik/' || p || '/[A-Za-z0-9._-]+$') then raise exception 'Letak foto tidak sah.'; end if;
   update titik_kontrol set foto = case when p_hapus then array_remove(foto, p_path) when p_path = any(foto) then foto else foto || p_path end where id = p; end $_$;
+
+
+--
+-- Name: gambar_baca(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.gambar_baca(p_design uuid, p_file uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare d engineering_design%rowtype; f survey_files%rowtype; j uuid; lama text := current_setting('lgip.bypass_guard', true); begin
+  if not coalesce(can_process(), false) then raise exception 'Membaca gambar hanya untuk Data Processing dan Section Head.'; end if;
+  select * into d from engineering_design where id = p_design; if not found or not can_see_project(d.project_id) then raise exception 'Desain tidak ditemukan di wilayah Anda.'; end if; if d.unsur <> 'UNT' or d.status <> 'aktif' then raise exception 'Gambar unit hanya dibaca pada desain Titik konstruksi unit yang masih aktif.'; end if;
+  select * into f from survey_files where id = p_file and project_id = d.project_id; if not found or f.peran <> 'desain' then raise exception 'Berkas gambar tidak ditemukan di proyek ini.'; end if; if f.format <> 'DXF' then raise exception '%: simpan dulu sebagai DXF. DWG tidak bisa dibaca.', f.file_name; end if;
+  perform set_config('lgip.bypass_guard', 'on', true); insert into processing_jobs (project_id, kind, input_file_ids, params) values (d.project_id, 'baca_gambar', array[f.id], jsonb_build_object('gambar', d.id)) returning id into j; perform set_config('lgip.bypass_guard', coalesce(lama, 'off'), true); return j; end $$;
 
 
 --
@@ -5157,7 +5171,7 @@ CREATE FUNCTION public.job_result(p uuid) RETURNS jsonb
 declare a assignments%rowtype; t ref_job_type%rowtype; ids uuid[]; v_ren uuid[]; o jsonb; d jsonb; e int; g geometry; th numeric; tv numeric; begin
   if auth.uid() is not null and not can_see_assignment(p) then raise exception 'Job tidak ditemukan.'; end if;
   select * into a from assignments where id = p; select * into t from ref_job_type where key = a.job_type;
-  select utm_epsg, coalesce(nullif(spec->>'toleransi_h_cm', '')::numeric, t.tol_h_cm), coalesce(nullif(spec->>'toleransi_v_cm', '')::numeric, t.tol_v_cm) into e, th, tv from projects where id = a.project_id;
+  select utm_epsg into e from projects where id = a.project_id; select q.th, q.tv into th, tv from tol_job(p) q;
   select array_agg(id) into ids from job_point_files(p) f where qa_ok(f.id);
   select array_agg(distinct f.id) into v_ren from survey_files f where f.assignment_id = p and f.peran = 'rencana' and f.stage = 'raw' and exists (select 1 from survey_points s where s.file_id = f.id);
   o := jsonb_build_object('jenis', a.job_type, 'siap', ids is not null, 'tol_h_cm', th, 'tol_v_cm', tv, 'epsg', e);
@@ -5622,6 +5636,104 @@ CREATE FUNCTION public.kesehatan_sistem() RETURNS jsonb
     'job_aktif', (select count(*) from assignments where status in ('planned','in_progress','returned','submitted')), 'tanpa_dp', (select count(*) from ref_location l where l.active and l.status = 'baku' and l.kind <> 'umum' and not exists (select 1 from location_scope s where s.location_id = l.id and s.duty = 'dp')), 'tanpa_pic', (select count(*) from ref_location l where l.active and l.status = 'baku' and l.kind <> 'umum' and not exists (select 1 from location_scope s where s.location_id = l.id and s.duty = 'pic')),
     'proyek_tanpa_batas', (select count(*) from projects p where p.boundary is null and exists (select 1 from assignments a where a.project_id = p.id and a.status in ('planned','in_progress','returned','submitted'))),
     'tim', (select coalesce(jsonb_agg(jsonb_build_object('nama', p.full_name, 'peran', p.role, 'at', greatest((select max(k.at) from field_checkins k where k.user_id = p.id), (select max(r.created_at) from field_reports r where r.user_id = p.id), (select max(d.created_at) from dp_daily_reports d where d.user_id = p.id), (select max(h.received_at) from data_handovers h where h.received_by = p.id), (select max(z.submitted_at) from processing_reports z where z.submitted_by = p.id), (select max(c.created_at) from chat_messages c where c.user_id = p.id))) order by p.full_name), '[]') from profiles p where p.active and p.role in ('surveyor','data_processor'))); end $_$;
+
+
+--
+-- Name: kesesuaian_hitung(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kesesuaian_hitung(p uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare jb assignments%rowtype; th ref_tahap_unit%rowtype; o toleransi_konstruksi%rowtype; fs text; v uuid; vs design_version%rowtype; uh numeric; uv numeric; kh numeric; kv numeric; al text; ka boolean; als jsonb := '[]'; hs jsonb; begin
+  select * into jb from assignments where id = p; select * into th from ref_tahap_unit where objek = jb.objek; if th.kode is null or jb.category <> 'lapangan' then return null; end if;
+  fs := case when coalesce((select sifat from ref_job_opsi where grup = 'type' and kode = jb.tipe), case when jb.tipe = 'SO' then 'stakeout' else 'ukur' end) = 'stakeout' then 'pasang' else 'hasil' end;
+  select (metadata->>'design_version')::uuid into v from survey_files where assignment_id = p and peran = 'rencana' and metadata ? 'design_version' order by uploaded_at desc limit 1; if v is null then return null; end if; select * into vs from design_version where id = v; select * into o from toleransi_konstruksi where tahap = th.kode and fase = fs and status <> 'diganti';
+  -- alat: bila beberapa dipakai, ketidakpastian terbesar yang dihitung; alat khusus elevasi (waterpass) menentukan elevasinya
+  select max(k.u_h_mm), coalesce(max(k.u_v_mm) filter (where k.u_h_mm is null), max(k.u_v_mm)), string_agg(distinct k.nama, ', '), bool_or(k.kind is null) into uh, uv, al, ka from (select distinct unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) i from job_point_files(p) f where qa_ok(f.id)) z join equipment e on e.id = z.i left join ketelitian_alat k on k.kind = e.kind; if ka then uh := null; uv := null; end if;
+  select max(sd_h_cm) * 20, max(sd_v_cm) * 20 into kh, kv from titik_kontrol where id::text in (select jsonb_array_elements_text(coalesce(jb.kerja #> '{kontrol,ids}', '[]')));
+  if al is null then als := als || '"Alat ukur belum dipilih"'; end if; if o.status is distinct from 'disahkan' then als := als || '"Toleransi masih usulan, belum disahkan Engineering"'; end if; if kh is null or kv is null then als := als || '"Ketelitian titik kontrol belum tercatat"'; end if; if vs.status <> 'berlaku' then als := als || '"Versi desain sudah diganti"'; end if; if vs.pengesah is null then als := als || '"Titik rencana belum disahkan Engineering"'; end if;
+  uh := sqrt(uh ^ 2 + coalesce(kh, 0) ^ 2); uv := sqrt(uv ^ 2 + coalesce(kv, 0) ^ 2);
+  with r as (select q.*, b.kode unit, titik_kunci(q.no) k from titik_desain q join unit_bangunan b on b.id = q.unit_id where q.version_id = v and q.tahap = th.kode),
+    m as (select s.id, s.point_no no, titik_kunci(s.point_no) k, s.easting x, s.northing y, s.elevation z, count(*) over (partition by titik_kunci(s.point_no)) kali, row_number() over (partition by titik_kunci(s.point_no) order by s.id desc) i from survey_points s where s.file_id in (select f.id from job_point_files(p) f where qa_ok(f.id)) and s.easting is not null and s.northing is not null and coalesce(code_base(s.code), '') not in ('bm', 'bmc', 'tbm', 'cp', 'gcp')),
+    j as (select r.*, m.no ukur, m.x, m.y, m.z uz, m.kali, ((m.x - r.e) * 1000)::numeric de, ((m.y - r.n) * 1000)::numeric dn, (dist2d(m.x - r.e, m.y - r.n) * 1000)::numeric dh, ((m.z - r.z) * 1000)::numeric dz from r left join m on m.k = r.k and r.k <> '' and m.i = 1),
+    n as (select j.*, case when o.posisi_mm is null then null when dh is null then 'belum' else nilai_batas(dh, o.posisi_mm, o.posisi_mm, uh) end hh, case when o.naik_mm is null then null when dz is null then 'belum' else nilai_batas(dz, o.naik_mm, o.turun_mm, uv) end hv,
+      case when dh is null then coalesce('Belum diukur. Titik ' || (select m2.no from m m2 where m2.i = 1 and not exists (select 1 from r r2 where r2.k = m2.k) and dist2d(m2.x - j.e, m2.y - j.n) <= 1 order by dist2d(m2.x - j.e, m2.y - j.n) limit 1) || ' ada di dekatnya, nomornya berbeda', 'Belum diukur')
+        when dh > 500 then coalesce('Kemungkinan tertukar dengan ' || (select r2.no from r r2 where r2.k <> j.k and dist2d(j.x - r2.e, j.y - r2.n) <= 0.5 order by dist2d(j.x - r2.e, j.y - r2.n) limit 1), 'Salah pasang atau salah nomor')
+        when o.naik_mm is not null and z is null then 'Elevasi rencana kosong' when o.naik_mm is not null and uz is null then 'Elevasi tidak diukur' when uh is null and o.posisi_mm is not null or uv is null and o.naik_mm is not null then case when al is null then 'Alat belum dipilih' else 'Alat ini tidak mengukur ' || case when uh is null and o.posisi_mm is not null then 'posisi' else 'elevasi' end end end ket from j),
+    h as (select n.*, case when 'tidak' in (hh, hv) then 'tidak' when o.id is null or coalesce(hh, hv) is null or 'belum' in (hh, hv) then 'belum' else 'sesuai' end hasil from n),
+    w as (select h.*, coalesce(ket, case when hasil = 'belum' then 'Selisih terlalu dekat dengan batas untuk ketelitian alat ini' end) kt from h),
+    -- jarak antar-titik dalam satu unit
+    s as (select a1.unit_id, a1.no a, b1.no b, ((dist2d(b1.x - a1.x, b1.y - a1.y) - dist2d(b1.e - a1.e, b1.n - a1.n)) * 1000)::numeric d from w a1 join w b1 on b1.unit_id = a1.unit_id and b1.no > a1.no where o.jarak_mm is not null and a1.dh is not null and b1.dh is not null and a1.dh <= 500 and b1.dh <= 500),
+    -- ketegakan: titik atas dan bawah pada as yang sama
+    g as (select w1.unit_id, w1.no a, w2.no b, (abs(w1.uz - w2.uz) * 1000)::numeric t, dist2d((w1.de - w2.de)::float8, (w1.dn - w2.dn)::float8)::numeric d from w w1 join w w2 on w2.no = w1.pasangan and w2.unit_id = w1.unit_id where o.tegak_permil is not null and w1.dh is not null and w2.dh is not null and abs(w1.uz - w2.uz) > 0.5),
+    t as (select unit_id, 'jarak' jenis, a, b, round(d, 1) d, o.jarak_mm batas, nilai_batas(d, o.jarak_mm, o.jarak_mm, uh * sqrt(2)::numeric) hasil from s union all select unit_id, 'tegak', a, b, round(d, 1), round(least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), 1), nilai_batas(d, least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), least(o.tegak_permil * t / 1000, coalesce(o.tegak_maks_mm, 1e9)), uh * sqrt(2)::numeric) from g),
+    -- pergeseran dan putaran seluruh unit (kuadrat terkecil), sebagai keterangan saja
+    c as (select unit_id, avg(e) ce, avg(w.n) cn, avg(x) cx, avg(y) cy, count(*) k from w where dh is not null and dh <= 500 group by 1), q as (select w.unit_id, atan2(sum((w.e - ce) * (y - cy) - (w.n - cn) * (x - cx)), sum((w.e - ce) * (x - cx) + (w.n - cn) * (y - cy))) p from w join c using (unit_id) where w.dh <= 500 group by 1),
+    e as (select w.unit_id, max(dist2d(x - cx - ((w.e - ce) * cos(q.p) - (w.n - cn) * sin(q.p)), y - cy - ((w.e - ce) * sin(q.p) + (w.n - cn) * cos(q.p)))) * 1000 sisa from w join c using (unit_id) join q using (unit_id) where w.dh <= 500 group by 1),
+    z as (select w.unit_id, w.unit, count(*) titik, count(dh) ukur, count(*) filter (where hasil = 'tidak') luar, count(*) filter (where hasil = 'belum') belum, string_agg(w.no, ', ' order by w.id) filter (where hasil = 'tidak') luar_no, jsonb_agg(jsonb_build_object('no', w.no, 'e', w.e, 'n', w.n, 'z', w.z, 'ue', w.x, 'un', w.y, 'uz', w.uz, 'de', round(de, 1), 'dn', round(dn, 1), 'dh', round(dh, 1), 'dz', round(dz, 1), 'hasil', hasil, 'ket', kt, 'kali', kali) order by w.id) baris from w group by 1, 2 having count(dh) > 0)
+  select jsonb_agg(jsonb_build_object('unit_id', z.unit_id, 'unit', z.unit, 'titik', z.titik, 'ukur', z.ukur, 'luar', z.luar, 'belum', z.belum, 'baris', z.baris, 'tambahan', (select jsonb_agg(jsonb_build_object('jenis', jenis, 'a', a, 'b', b, 'd', d, 'batas', batas, 'hasil', t.hasil) order by (t.hasil = 'tidak') desc, abs(d) desc) from t where t.unit_id = z.unit_id),
+    'hasil', case when z.luar > 0 or exists (select 1 from t where t.unit_id = z.unit_id and t.hasil = 'tidak') then 'tidak' when z.belum > 0 or exists (select 1 from t where t.unit_id = z.unit_id and t.hasil = 'belum') then 'belum' else 'sesuai' end,
+    'pola', case when c.k >= 3 then jsonb_build_object('timur', round(((cx - ce) * 1000)::numeric, 1), 'utara', round(((cy - cn) * 1000)::numeric, 1), 'geser', round((dist2d(cx - ce, cy - cn) * 1000)::numeric, 1), 'putar', round((q.p * 1000)::numeric, 2), 'sisa', round(e.sisa::numeric, 1), 'ket', case when dist2d(cx - ce, cy - cn) * 1000 > greatest(2 * e.sisa, coalesce(uh, 5)) then 'Seluruh unit bergeser bersama, bukan satu titik' when z.luar = 1 and z.ukur >= 4 then 'Hanya ' || z.luar_no || ' yang menyimpang; titik lain dalam unit ini mengikuti rencana' end) end) order by length(z.unit), z.unit) into hs from z left join c using (unit_id) left join q using (unit_id) left join e using (unit_id);
+  return jsonb_build_object('tahap', th.kode, 'tahap_nama', th.nama, 'fase', fs, 'version_id', v, 'versi', vs.versi, 'desain', (select kode from engineering_design where id = vs.design_id), 'toleransi', to_jsonb(o) - 'oleh' - 'file_id', 'alat', jsonb_build_object('nama', al, 'u_h_mm', round(uh, 1), 'u_v_mm', round(uv, 1)), 'sementara', jsonb_array_length(als) > 0, 'alasan', als, 'unit', coalesce(hs, '[]')); end $$;
+
+
+--
+-- Name: kesesuaian_job(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kesesuaian_job(p uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if not coalesce(can_see_assignment(p), false) then raise exception 'Job tidak ditemukan.'; end if; return kesesuaian_hitung(p) || jsonb_build_object('job', (select job_code from assignments where id = p), 'disahkan', (select max(disahkan_pada) from kesesuaian_unit where assignment_id = p)); end $$;
+
+
+--
+-- Name: kesesuaian_rinci(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kesesuaian_rinci(p uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if not exists (select 1 from kesesuaian_unit k join unit_bangunan b on b.id = k.unit_id where k.id = p and can_see_project(b.project_id)) then raise exception 'Hasil tidak ditemukan di wilayah Anda.'; end if;
+  return (select to_jsonb(k) - 'disahkan_oleh' || jsonb_build_object('unit', b.kode, 'tipe', b.tipe, 'blok', l.name, 'job', a.job_code, 'pelaksana', (select full_name from profiles where id = a.assigned_to), 'tahap_nama', t.nama, 'pengesah', (select full_name from profiles where id = k.disahkan_oleh), 'desain', d.kode, 'versi', v.versi, 'nc', (select jsonb_build_object('kode', c.kode, 'status', c.status, 'keputusan', c.keputusan, 'pemutus', c.pemutus, 'no_dokumen', c.no_dokumen) from ketidaksesuaian c where c.kesesuaian_id = k.id limit 1), 'riwayat', (select jsonb_agg(jsonb_build_object('id', r.id, 'revisi', r.revisi, 'hasil', r.hasil, 'pada', r.disahkan_pada, 'luar', r.luar) order by r.revisi desc) from kesesuaian_unit r where r.unit_id = k.unit_id and r.tahap = k.tahap and r.fase = k.fase))
+    from kesesuaian_unit k join unit_bangunan b on b.id = k.unit_id join ref_location l on l.id = b.location_id join assignments a on a.id = k.assignment_id join ref_tahap_unit t on t.kode = k.tahap join design_version v on v.id = k.version_id join engineering_design d on d.id = v.design_id where k.id = p); end $$;
+
+
+--
+-- Name: kesesuaian_sahkan(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kesesuaian_sahkan(p uuid, p_catatan text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare a assignments%rowtype; h jsonb; u jsonb; k uuid; n int := 0; nc int := 0; tt text[]; aw text; nm text; begin
+  if not coalesce(is_section_head(), false) then raise exception 'Mengesahkan kesesuaian adalah wewenang Section Head.'; end if; select * into a from assignments where id = p for update; if not found then raise exception 'Job tidak ditemukan.'; end if; h := kesesuaian_hitung(p); if h is null then raise exception 'Job ini tidak terhubung ke titik rencana unit.'; end if; if h->'unit' = '[]' then raise exception 'Belum ada titik terukur yang lolos QA/QC.'; end if;
+  perform pg_advisory_xact_lock(hashtext('nc' || a.location_id)); aw := 'NC-' || (select code from ref_location where id = a.location_id) || '-';
+  for u in select * from jsonb_array_elements(h->'unit') loop
+    if exists (select 1 from kesesuaian_unit where unit_id = (u->>'unit_id')::uuid and tahap = h->>'tahap' and fase = h->>'fase' and terbaru and assignment_id = p and rincian = u and toleransi->>'id' is not distinct from h #>> '{toleransi,id}') then continue; end if;
+    update kesesuaian_unit set terbaru = false where unit_id = (u->>'unit_id')::uuid and tahap = h->>'tahap' and fase = h->>'fase' and terbaru;
+    insert into kesesuaian_unit (unit_id, tahap, fase, assignment_id, version_id, revisi, hasil, sementara, alasan, toleransi, alat, rincian, titik, luar, belum, catatan, disahkan_oleh) values ((u->>'unit_id')::uuid, h->>'tahap', h->>'fase', p, (h->>'version_id')::uuid, (select coalesce(max(revisi), 0) + 1 from kesesuaian_unit where unit_id = (u->>'unit_id')::uuid and tahap = h->>'tahap' and fase = h->>'fase'), u->>'hasil', (h->>'sementara')::boolean, h->'alasan', h->'toleransi', h->'alat', u, (u->>'titik')::int, (u->>'luar')::int, (u->>'belum')::int, nullif(trim(p_catatan), ''), auth.uid()) returning id into k; n := n + 1;
+    if u->>'hasil' <> 'belum' then update ketidaksesuaian x set status = 'ditutup', ditutup_pada = now(), ditutup_karena = case u->>'hasil' when 'sesuai' then 'Pengukuran ulang ' || a.job_code || ' sesuai' else 'Diganti hasil ukur ' || a.job_code end from kesesuaian_unit y where y.id = x.kesesuaian_id and x.unit_id = (u->>'unit_id')::uuid and x.tahap = h->>'tahap' and y.fase = h->>'fase' and x.status <> 'ditutup'; end if;
+    if u->>'hasil' = 'tidak' then select array_agg(distinct z) into tt from (select q->>'no' z from jsonb_array_elements(u->'baris') q where q->>'hasil' = 'tidak' union select (q->>'a') || ' ke ' || (q->>'b') from jsonb_array_elements(coalesce(nullif(u->'tambahan', 'null'), '[]')) q where q->>'hasil' = 'tidak') y;
+      select string_agg(s, '; ') into nm from (select (q->>'no') || ': posisi ' || coalesce(round((q->>'dh')::numeric)::text, '-') || ' mm' || coalesce(', elevasi ' || round((q->>'dz')::numeric) || ' mm', '') s from jsonb_array_elements(u->'baris') q where q->>'hasil' = 'tidak' union all select (q->>'jenis') || ' ' || (q->>'a') || ' ke ' || (q->>'b') || ': ' || (q->>'d') || ' mm' from jsonb_array_elements(coalesce(nullif(u->'tambahan', 'null'), '[]')) q where q->>'hasil' = 'tidak' limit 12) y;
+      insert into ketidaksesuaian (kode, kesesuaian_id, unit_id, tahap, titik, uraian) values (aw || lpad((select coalesce(max(substr(kode, length(aw) + 1)::int), 0) + 1 from ketidaksesuaian where left(kode, length(aw)) = aw)::text, 4, '0'), k, (u->>'unit_id')::uuid, h->>'tahap', tt, coalesce(nm, 'Di luar toleransi')); nc := nc + 1; end if; end loop;
+  return jsonb_build_object('unit', n, 'ketidaksesuaian', nc); end $$;
+
+
+--
+-- Name: ketelitian_simpan(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.ketelitian_simpan(p jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if not coalesce(is_section_head(), false) then raise exception 'Mengisi ketelitian alat adalah wewenang Section Head.'; end if; if length(trim(coalesce(p->>'sumber', ''))) < 5 then raise exception 'Isi dasar ketelitiannya.'; end if; if least(coalesce(nullif(p->>'u_h_mm', '')::numeric, 1), coalesce(nullif(p->>'u_v_mm', '')::numeric, 1)) <= 0 then raise exception 'Ketelitian harus lebih dari nol.'; end if;
+  update ketelitian_alat set u_h_mm = nullif(p->>'u_h_mm', '')::numeric, u_v_mm = nullif(p->>'u_v_mm', '')::numeric, sumber = trim(p->>'sumber'), diubah_oleh = auth.uid(), diubah_pada = now() where kind = p->>'kind'; if not found then raise exception 'Jenis alat tidak dikenal.'; end if; end $$;
 
 
 --
@@ -6420,6 +6532,31 @@ CREATE FUNCTION public.nama_input(i public.job_input, p_kode text) RETURNS text
 
 
 --
+-- Name: nc_putus(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.nc_putus(p jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare k text := p->>'keputusan'; f uuid := nullif(p->>'file_id', '')::uuid; x ketidaksesuaian%rowtype; begin
+  if not coalesce(is_section_head(), false) then raise exception 'Mencatat keputusan Engineering adalah wewenang Section Head.'; end if; select * into x from ketidaksesuaian where id = (p->>'id')::uuid for update; if not found then raise exception 'Catatan tidak ditemukan.'; end if; if x.status = 'ditutup' then raise exception '% sudah ditutup.', x.kode; end if;
+  if coalesce(k, '') not in ('perbaiki', 'terima', 'revisi') then raise exception 'Pilih keputusan Engineering.'; end if; if length(trim(coalesce(p->>'pemutus', ''))) < 3 or nullif(p->>'tgl', '') is null then raise exception 'Isi nama pemutus dari Engineering dan tanggalnya.'; end if; if (p->>'tgl')::date > (now() at time zone 'Asia/Jakarta')::date then raise exception 'Tanggal keputusan belum terjadi.'; end if;
+  if k = 'terima' and (f is null or length(trim(coalesce(p->>'no_dokumen', ''))) < 3) then raise exception 'Diterima apa adanya wajib disertai nomor dan berkas PDF keputusan Engineering.'; end if; if f is not null and not exists (select 1 from survey_files s join unit_bangunan b on b.project_id = s.project_id where s.id = f and b.id = x.unit_id and s.format = 'PDF') then raise exception 'Bukti harus PDF dari proyek yang sama.'; end if;
+  update ketidaksesuaian set status = 'diputuskan', keputusan = k, pemutus = trim(p->>'pemutus'), no_dokumen = nullif(trim(p->>'no_dokumen'), ''), tgl_putusan = (p->>'tgl')::date, file_id = f, catatan = nullif(trim(p->>'catatan'), ''), dicatat_oleh = auth.uid(), dicatat_pada = now() where id = x.id; end $$;
+
+
+--
+-- Name: nilai_batas(numeric, numeric, numeric, numeric); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.nilai_batas(d numeric, atas numeric, bawah numeric, u numeric) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$   -- d, batas, dan u dalam mm; u kosong berarti alat belum diketahui
+  select case when d is null or atas is null or u is null then 'belum' when d + u <= atas and d - u >= -bawah then 'sesuai' when d - u > atas or d + u < -bawah then 'tidak' else 'belum' end $$;
+
+
+--
 -- Name: nomor_akhir(uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6764,6 +6901,24 @@ declare me uuid; begin
 
 
 --
+-- Name: papan_unit(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.papan_unit(p_loc uuid DEFAULT NULL::uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare l ref_location%rowtype; begin
+  if my_role() is null then raise exception 'Akun belum aktif.'; end if;
+  if p_loc is null then return (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nama', x.name, 'kode', x.code, 'unit', n) order by x.name), '[]') from (select location_id, count(*) n from unit_bangunan where status <> 'nonaktif' and project_id in (select visible_projects()) group by 1) u join ref_location x on x.id = u.location_id); end if;
+  select * into l from ref_location where id = p_loc; if not found or not coalesce(can_see_project(l.project_id), false) then raise exception 'Blok tidak ditemukan di wilayah Anda.'; end if;
+  return jsonb_build_object('id', l.id, 'nama', l.name, 'project_id', l.project_id, 'tahap', (select jsonb_agg(to_jsonb(t) order by urut) from ref_tahap_unit t), 'desain', (select jsonb_agg(jsonb_build_object('kode', d.kode, 'nama', d.nama, 'versi', v.versi, 'pengesah', v.pengesah)) from engineering_design d join design_version v on v.design_id = d.id and v.status = 'berlaku' where d.location_id = l.id and d.unsur = 'UNT'),
+    'job', (select jsonb_agg(jsonb_build_object('id', a.id, 'kode', a.job_code, 'tahap', t.kode, 'tipe', a.tipe, 'status', a.status, 'lama', v.status <> 'berlaku', 'ukur', exists (select 1 from job_point_files(a.id) f where qa_ok(f.id)), 'sah', exists (select 1 from kesesuaian_unit k where k.assignment_id = a.id)) order by a.created_at desc) from assignments a join ref_tahap_unit t on t.objek = a.objek join lateral (select v.status from survey_files f join design_version v on v.id::text = f.metadata->>'design_version' where f.assignment_id = a.id and f.peran = 'rencana' limit 1) v on true where a.location_id = l.id and a.status <> 'cancelled' and can_see_assignment(a.id)),
+    'unit', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'kode', b.kode, 'tipe', b.tipe, 'lantai', b.lantai, 'peil', b.peil, 'status', b.status, 'rencana', (select jsonb_object_agg(tahap, n) from (select q.tahap, count(*) n from titik_desain q join design_version v on v.id = q.version_id and v.status = 'berlaku' where q.unit_id = b.id group by 1) z),
+      'hasil', (select jsonb_agg(jsonb_build_object('id', k.id, 'tahap', k.tahap, 'fase', k.fase, 'hasil', case when k.hasil = 'tidak' and exists (select 1 from ketidaksesuaian c where c.kesesuaian_id = k.id and c.keputusan = 'terima') then 'diterima' else k.hasil end, 'sementara', k.sementara, 'revisi', k.revisi, 'luar', k.luar, 'belum', k.belum, 'titik', k.titik, 'pada', k.disahkan_pada, 'job', a.job_code)) from kesesuaian_unit k join assignments a on a.id = k.assignment_id where k.unit_id = b.id and k.terbaru)) order by length(b.kode), b.kode), '[]') from unit_bangunan b where b.location_id = l.id and b.status <> 'nonaktif'),
+    'nc', (select jsonb_agg(jsonb_build_object('id', c.id, 'kode', c.kode, 'unit', b.kode, 'tahap', c.tahap, 'titik', to_jsonb(c.titik), 'uraian', c.uraian, 'status', c.status, 'keputusan', c.keputusan, 'pemutus', c.pemutus, 'no_dokumen', c.no_dokumen, 'tgl', c.tgl_putusan, 'catatan', c.catatan, 'dibuat', c.dibuat_pada, 'karena', c.ditutup_karena, 'berkas', (select jsonb_build_object('bucket', s.bucket, 'path', s.storage_path) from survey_files s where s.id = c.file_id)) order by c.status = 'ditutup', c.dibuat_pada desc) from ketidaksesuaian c join unit_bangunan b on b.id = c.unit_id where b.location_id = l.id)); end $$;
+
+
+--
 -- Name: param_periksa(text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -6883,16 +7038,17 @@ CREATE FUNCTION public.pasangan_rencana(p uuid) RETURNS TABLE(no text, ukur text
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  with t as (select coalesce(nullif(s.spec->>'toleransi_h_cm', '')::numeric, j.tol_h_cm) th, coalesce(nullif(s.spec->>'toleransi_v_cm', '')::numeric, j.tol_v_cm) tv from assignments a join projects s on s.id = a.project_id left join ref_job_type j on j.key = a.job_type where a.id = p),
+  with t as (select * from tol_job(p)),
     r as (select distinct on (pt_key(s.point_no)) s.id, s.point_no no, pt_key(s.point_no) k, s.easting x, s.northing y, s.elevation z from survey_points s join survey_files f on f.id = s.file_id
       where f.assignment_id = p and f.peran = 'rencana' and f.stage = 'raw' and s.easting is not null and s.northing is not null order by pt_key(s.point_no), s.id),
     u as (select s.id, s.point_no no, pt_key(s.point_no) k, s.easting x, s.northing y, s.elevation z from survey_points s where s.file_id in (select f.id from job_point_files(p) f where qa_ok(f.id)) and s.easting is not null and s.northing is not null and coalesce(code_base(s.code), '') not in ('bm','bmc','tbm','cp','gcp')),
     m1 as (select distinct on (r.id) r.id rid, u.id uid, 'nomor'::text cara from r join u on u.k = r.k and r.k <> '' where dist2d(u.x - r.x, u.y - r.y) <= 5 order by r.id, u.id desc),
     m2 as (select distinct on (r.id) r.id rid, u.id uid, 'terdekat'::text cara from r join u on abs(u.x - r.x) <= 1 and abs(u.y - r.y) <= 1 and dist2d(u.x - r.x, u.y - r.y) <= 1 where r.id not in (select rid from m1) and u.id not in (select uid from m1) order by r.id, dist2d(u.x - r.x, u.y - r.y)),
-    m as (select * from m1 union all select * from m2),
+    m3 as (select distinct on (r.id) r.id rid, u.id uid, 'nomor'::text cara from r join u on u.k = r.k and r.k <> '' where r.id not in (select rid from m1 union all select rid from m2) and u.id not in (select uid from m1 union all select uid from m2) and dist2d(u.x - r.x, u.y - r.y) <= 50 order by r.id, u.id desc),   -- nomor sama tetapi jauh: salah pasang, bukan belum terpasang
+    m as (select * from m1 union all select * from m2 union all select * from m3),
     z as (select r.no, u.no ukur, m.cara, r.x rx, r.y ry, r.z rz, u.x ux, u.y uy, u.z uz, round(((u.x - r.x) * 100)::numeric, 1) de, round(((u.y - r.y) * 100)::numeric, 1) dn, round((dist2d(u.x - r.x, u.y - r.y) * 100)::numeric, 1) dh,
       case when r.z is not null and r.z <> 0 and u.z is not null then round(((u.z - r.z) * 100)::numeric, 1) end dz from r left join m on m.rid = r.id left join u on u.id = m.uid)
-  select z.*, case when z.dh is null then null when t.th is null and t.tv is null then null else (t.th is null or z.dh <= t.th) and (t.tv is null or z.dz is null or abs(z.dz) <= t.tv) end from z, t $$;
+  select z.*, case when z.dh is null or (t.th is null and t.tv is null) then null when z.dh > t.th or z.dz > t.tv or z.dz < -t.tb then false when t.tv is not null and z.rz is not null and z.rz <> 0 and z.dz is null then null else true end from z, t $$;
 
 
 --
@@ -9522,6 +9678,54 @@ CREATE FUNCTION public.tautan_sah(p text) RETURNS boolean
 
 
 --
+-- Name: titik_ajukan(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.titik_ajukan(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare d engineering_design%rowtype; r jsonb; v uuid; x jsonb; u uuid; ep int; g geometry; bt geometry; kl text; cek jsonb := '[]'; n int; t text; ps numeric; begin
+  select * into d from engineering_design where id = (p->>'design_id')::uuid for update; if not found or d.unsur <> 'UNT' then raise exception 'Pilih desain Titik konstruksi unit.'; end if;
+  if jsonb_typeof(p->'titik') is distinct from 'array' or jsonb_array_length(p->'titik') = 0 then raise exception 'Belum ada titik rencana.'; end if; if jsonb_array_length(p->'titik') > 20000 or jsonb_array_length(coalesce(p->'unit', '[]')) > 2000 then raise exception 'Satu versi paling banyak 20.000 titik dan 2.000 unit. Bagi menurut bagian blok.'; end if;
+  if nullif(p->>'datum_tinggi', '') is null then raise exception 'Pilih datum tinggi titik rencana.'; end if;
+  r := desain_ajukan(p - 'titik' - 'unit' || '{"ajukan": false}'); v := (r->>'id')::uuid; delete from titik_desain where version_id = v; ep := (select epsg from design_version where id = v);
+  for x in select * from jsonb_array_elements(coalesce(p->'unit', '[]')) loop t := upper(trim(x->>'kode')); if t is null or t !~ '^[A-Z0-9][A-Z0-9-]{0,19}$' then raise exception 'Kode unit "%" tidak sah. Pakai huruf, angka, dan tanda hubung, paling panjang 20.', coalesce(x->>'kode', ''); end if;
+    g := null; if jsonb_typeof(x->'batas') = 'array' and jsonb_array_length(x->'batas') >= 3 then select st_makepolygon(st_makeline(array_agg(st_setsrid(st_makepoint((q->>0)::float8, (q->>1)::float8), ep) order by i) || st_setsrid(st_makepoint((x #>> '{batas,0,0}')::float8, (x #>> '{batas,0,1}')::float8), ep))) into g from jsonb_array_elements(x->'batas') with ordinality z(q, i); if not st_isvalid(g) then raise exception 'Garis batas unit % berpotongan sendiri.', t; end if; g := st_transform(g, 4326); end if;
+    insert into unit_bangunan (location_id, project_id, kode, tipe, lantai, peil, geom, dibuat_oleh) values (d.location_id, d.project_id, t, nullif(trim(x->>'tipe'), ''), nullif(x->>'lantai', '')::int, nullif(x->>'peil', '')::numeric, g, auth.uid())
+      on conflict (location_id, kode) do update set tipe = coalesce(excluded.tipe, unit_bangunan.tipe), lantai = coalesce(excluded.lantai, unit_bangunan.lantai), peil = coalesce(excluded.peil, unit_bangunan.peil), geom = coalesce(excluded.geom, unit_bangunan.geom); end loop;
+  select string_agg(distinct upper(trim(q->>'unit')), ', ') into t from jsonb_array_elements(p->'titik') q where not exists (select 1 from unit_bangunan b where b.location_id = d.location_id and b.kode = upper(trim(q->>'unit'))); if t is not null then raise exception 'Unit belum terdaftar: %.', left(t, 200); end if;
+  select string_agg(no, ', ') into t from (select upper(trim(q->>'no')) no from jsonb_array_elements(p->'titik') q group by 1 having count(*) > 1 limit 10) z; if t is not null then raise exception 'Nomor titik ganda: %.', t; end if;
+  if exists (select 1 from jsonb_array_elements(p->'titik') q where nullif(trim(q->>'no'), '') is null or (q->>'e')::float8 not between 100000 and 900000 or (q->>'n')::float8 not between 0 and 10000000 or q->>'e' is null or q->>'n' is null) then raise exception 'Ada titik tanpa nomor atau koordinatnya bukan UTM.'; end if;
+  insert into titik_desain (version_id, unit_id, tahap, no, e, n, z, pasangan, label_gambar) select v, b.id, q->>'tahap', upper(trim(q->>'no')), (q->>'e')::float8, (q->>'n')::float8, nullif(q->>'z', '')::float8, nullif(upper(trim(q->>'pasangan')), ''), nullif(trim(q->>'label'), '') from jsonb_array_elements(p->'titik') q join unit_bangunan b on b.location_id = d.location_id and b.kode = upper(trim(q->>'unit'));
+  -- pemeriksaan
+  select geom, kelas into bt, kl from blok_batas where location_id = d.location_id and status = 'berlaku' order by versi desc limit 1; if bt is null then select boundary into bt from projects where id = d.project_id; end if;
+  if bt is null then cek := cek || jsonb_build_object('cek', 'Batas blok', 'hasil', 'PERIKSA', 'rincian', 'blok belum punya batas, jadi posisi titik belum diperiksa');
+  else select count(*) into n from titik_desain where version_id = v and not st_dwithin(st_transform(bt, ep), st_setsrid(st_makepoint(e, titik_desain.n), ep), 5); if n = (select count(*) from titik_desain where version_id = v) then raise exception 'Semua titik berada di luar batas blok. Periksa koordinat gambarnya.'; end if;
+    cek := cek || jsonb_build_object('cek', 'Di dalam batas blok', 'hasil', case when n = 0 and kl is distinct from 'S' then 'OK' else 'PERIKSA' end, 'rincian', case when n > 0 then n || ' titik di luar batas' when kl = 'S' then 'semua di dalam, tetapi batas bloknya masih sementara' else 'semua titik di dalam' end); end if;
+  select count(*) into n from titik_desain a join titik_desain b on b.version_id = v and b.tahap = a.tahap and b.id > a.id and b.pasangan is distinct from a.no and a.pasangan is distinct from b.no and dist2d(a.e - b.e, a.n - b.n) < 0.1 where a.version_id = v; if n > 0 then cek := cek || jsonb_build_object('cek', 'Titik berimpit', 'hasil', 'PERIKSA', 'rincian', n || ' pasang titik berjarak kurang dari 10 cm'); end if;
+  select string_agg(nama || ' (' || c || ')', ', ') into t from (select k.nama, count(*) c from titik_desain a join ref_tahap_unit k on k.kode = a.tahap where a.version_id = v and a.z is null and exists (select 1 from toleransi_konstruksi o where o.tahap = a.tahap and o.status <> 'diganti' and o.naik_mm is not null) group by 1) z; if t is not null then cek := cek || jsonb_build_object('cek', 'Elevasi rencana', 'hasil', 'PERIKSA', 'rincian', 'belum ada pada ' || t); end if;
+  select string_agg(x1 || ' dan ' || x2, ', ') into t from (select min(no) x1, max(no) x2 from titik_desain where version_id = v group by tahap, pt_key(no) having count(*) > 1 limit 5) z; if t is not null then cek := cek || jsonb_build_object('cek', 'Nomor mirip', 'hasil', 'PERIKSA', 'rincian', 'sama bila tanda hubungnya hilang: ' || t); end if;
+  select string_agg(kode, ', ') into t from unit_bangunan b where b.location_id = d.location_id and b.kode in (select upper(trim(q->>'kode')) from jsonb_array_elements(coalesce(p->'unit', '[]')) q) and not exists (select 1 from titik_desain a where a.version_id = v and a.unit_id = b.id); if t is not null then cek := cek || jsonb_build_object('cek', 'Unit tanpa titik', 'hasil', 'PERIKSA', 'rincian', left(t, 200)); end if;
+  if not coalesce((p->>'ajukan')::boolean, true) then update design_version set periksa_rincian = cek where id = v; return r || jsonb_build_object('titik', jsonb_array_length(p->'titik')); end if;
+  r := desain_ajukan(p - 'titik' - 'unit' || '{"ajukan": true}'); update design_version set periksa_rincian = cek, periksa = case when exists (select 1 from jsonb_array_elements(cek) q where q->>'hasil' <> 'OK') then 'perlu_diperiksa' else 'lolos' end where id = v;
+  return r || jsonb_build_object('titik', jsonb_array_length(p->'titik'), 'cek', cek); end $_$;
+
+
+--
+-- Name: titik_berlaku(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.titik_berlaku() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare r record; d engineering_design%rowtype; begin
+  select * into d from engineering_design where id = new.design_id; if d.unsur <> 'UNT' then return new; end if; update unit_bangunan set status = 'aktif' where status = 'usulan' and id in (select unit_id from titik_desain where version_id = new.id);
+  for r in select distinct a.id, a.job_code, a.assigned_to from survey_files f join assignments a on a.id = f.assignment_id join design_version v on v.id::text = f.metadata->>'design_version' where v.design_id = new.design_id and v.id <> new.id and f.peran = 'rencana' and a.status not in ('approved', 'cancelled') loop
+    perform notify_users(array[r.assigned_to] || array(select id from profiles where active and role in ('team_leader', 'admin')), 'data_kerja', 'Titik rencana berganti ' || r.job_code, 'Desain ' || d.kode || ' sekarang versi ' || new.versi || '. Job ini masih memakai versi lama. Tunggu arahan Section Head sebelum melanjutkan.', r.id); end loop; return new; end $$;
+
+
+--
 -- Name: titik_hitung(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -9546,6 +9750,16 @@ CREATE FUNCTION public.titik_kontrol_isi() RETURNS trigger
   g := st_transform(st_setsrid(st_makepoint(new.e, new.n), new.epsg), 4326); new.lat := st_y(g); new.lon := st_x(g); new.nama := trim(new.nama);
   if new.lat is null or new.lat not between -12 and 7 or new.lon not between 94 and 142 then raise exception 'Titik %: koordinatnya jatuh di luar Indonesia. Periksa zona dan urutan E, N.', new.nama; end if;
   if new.location_id is not null then select * into l from ref_location where id = new.location_id; if l.lat is not null then d := duga_crs(new.e, new.n, new.epsg, l.lat, l.lon); if not (d->>'ok')::boolean then raise exception 'Titik %: jatuh % km dari blok %.%', new.nama, d->>'km', l.name, coalesce(' Kemungkinan ' || nullif(d->>'sebab', '') || '.', ''); end if; end if; end if; return new; end $$;
+
+
+--
+-- Name: titik_kunci(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.titik_kunci(t text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$ select trim(both '-' from regexp_replace(upper(coalesce(t, '')), '[^A-Z0-9]+', '-', 'g')) $$;
 
 
 --
@@ -9589,6 +9803,51 @@ CREATE FUNCTION public.titik_terlihat() RETURNS SETOF uuid
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ select t.id from titik_kontrol t where my_role() is not null and (can_see_region(t.region_id) or t.location_id in (select visible_locations())) $$;
+
+
+--
+-- Name: titik_unit_pasang(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.titik_unit_pasang() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare t ref_tahap_unit%rowtype; v uuid; f survey_files%rowtype; brk uuid := gen_random_uuid(); i job_input%rowtype; begin
+  if new.category <> 'lapangan' or new.job_approval <> 'approved' or new.objek is null or new.location_id is null then return new; end if; select * into t from ref_tahap_unit where objek = new.objek; if not found then return new; end if;
+  if exists (select 1 from survey_files where assignment_id = new.id and peran = 'rencana') then return new; end if;
+  select x.id into v from design_version x join engineering_design d on d.id = x.design_id where d.location_id = new.location_id and d.unsur = 'UNT' and x.status = 'berlaku' and exists (select 1 from titik_desain q where q.version_id = x.id and q.tahap = t.kode) order by lower(d.bagian) = lower(coalesce(new.bagian, '')) desc, (select count(*) from engineering_design e where e.location_id = new.location_id and e.unsur = 'UNT') = 1 desc, d.dibuat_pada limit 1; if v is null then return new; end if;
+  select s.* into f from design_file q join survey_files s on s.id = q.file_id where q.version_id = v and s.metadata->>'tahap' = t.kode limit 1; if f.id is null then return new; end if;
+  insert into survey_files (id, project_id, assignment_id, file_name, format, bucket, storage_path, size_bytes, stage, peran, crs_horizontal, crs_vertical, metadata, uploaded_by) values (brk, new.project_id, new.id, f.file_name, f.format, f.bucket, f.storage_path, f.size_bytes, 'raw', 'rencana', f.crs_horizontal, f.crs_vertical, jsonb_build_object('input', 'titik', 'asal', f.id, 'design_version', v), coalesce(auth.uid(), new.assigned_by));
+  insert into survey_points (project_id, file_id, stage, point_no, easting, northing, elevation, code, description) select new.project_id, brk, 'raw', q.no, q.e, q.n, q.z, 'stk', 'stk ' || q.no from titik_desain q where q.version_id = v and q.tahap = t.kode order by q.id;
+  insert into job_input (assignment_id, jenis, urut, nama_asli, format, ukuran, bucket, path, file_id, sumber, catatan) values (new.id, 'titik', 1, f.file_name, f.format, f.size_bytes, f.bucket, f.storage_path, brk, 'otomatis', (select 'Desain ' || d.kode || ' versi ' || x.versi from design_version x join engineering_design d on d.id = x.design_id where x.id = v)) returning * into i; update survey_files set std_name = nama_input(i, new.job_code) where id = brk; return new; end $$;
+
+
+--
+-- Name: tol_job(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.tol_job(p uuid) RETURNS TABLE(th numeric, tv numeric, tb numeric)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$   -- cm
+  select coalesce(case when o.id is null then nullif(s.spec->>'toleransi_h_cm', '')::numeric end, o.posisi_mm / 10, case when o.id is null then j.tol_h_cm end), coalesce(case when o.id is null then nullif(s.spec->>'toleransi_v_cm', '')::numeric end, o.naik_mm / 10, case when o.id is null then j.tol_v_cm end), coalesce(case when o.id is null then nullif(s.spec->>'toleransi_v_cm', '')::numeric end, o.turun_mm / 10, case when o.id is null then j.tol_v_cm end)
+  from assignments a join projects s on s.id = a.project_id left join ref_job_type j on j.key = a.job_type left join ref_tahap_unit k on k.objek = a.objek and exists (select 1 from survey_files f where f.assignment_id = a.id and f.peran = 'rencana' and f.metadata ? 'design_version')
+  left join toleransi_konstruksi o on o.tahap = k.kode and o.status <> 'diganti' and o.fase = case when coalesce((select sifat from ref_job_opsi where grup = 'type' and kode = a.tipe), case when a.tipe = 'SO' then 'stakeout' else 'ukur' end) = 'stakeout' then 'pasang' else 'hasil' end where a.id = p $$;
+
+
+--
+-- Name: toleransi_simpan(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.toleransi_simpan(p jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare i uuid; sah boolean := coalesce((p->>'sahkan')::boolean, false); begin
+  if not coalesce(is_section_head(), false) then raise exception 'Mengisi toleransi adalah wewenang Section Head.'; end if; if not exists (select 1 from ref_tahap_unit where kode = p->>'tahap') or coalesce(p->>'fase', '') not in ('pasang', 'hasil') then raise exception 'Pilih tahap.'; end if;
+  if sah and (length(trim(coalesce(p->>'pengesah', ''))) < 3 or length(trim(coalesce(p->>'no_dokumen', ''))) < 3 or nullif(p->>'tgl', '') is null) then raise exception 'Pengesahan wajib memuat nama dari Engineering, nomor dokumen, dan tanggal.'; end if; if length(trim(coalesce(p->>'sumber', ''))) < 5 then raise exception 'Isi dasar toleransinya.'; end if;
+  if coalesce(nullif(p->>'posisi_mm', ''), nullif(p->>'naik_mm', ''), nullif(p->>'tegak_permil', '')) is null then raise exception 'Isi minimal satu batas.'; end if;
+  update toleransi_konstruksi set status = 'diganti', diganti_pada = now() where tahap = p->>'tahap' and fase = p->>'fase' and status <> 'diganti';
+  insert into toleransi_konstruksi (tahap, fase, posisi_mm, naik_mm, turun_mm, jarak_mm, tegak_permil, tegak_maks_mm, status, sumber, pengesah, no_dokumen, tgl_dokumen, oleh) values (p->>'tahap', p->>'fase', nullif(p->>'posisi_mm', '')::numeric, nullif(p->>'naik_mm', '')::numeric, nullif(p->>'turun_mm', '')::numeric, nullif(p->>'jarak_mm', '')::numeric, nullif(p->>'tegak_permil', '')::numeric, nullif(p->>'tegak_maks_mm', '')::numeric, case when sah then 'disahkan' else 'usulan' end, trim(p->>'sumber'), case when sah then trim(p->>'pengesah') end, case when sah then trim(p->>'no_dokumen') end, case when sah then (p->>'tgl')::date end, auth.uid()) returning id into i; return i; end $$;
 
 
 --
@@ -13307,6 +13566,101 @@ COMMENT ON COLUMN public.kerja_libur.at IS 'Waktu kejadian';
 
 
 --
+-- Name: kesesuaian_unit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kesesuaian_unit (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    unit_id uuid NOT NULL,
+    tahap text NOT NULL,
+    fase text NOT NULL,
+    assignment_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    revisi integer NOT NULL,
+    terbaru boolean DEFAULT true NOT NULL,
+    hasil text NOT NULL,
+    sementara boolean NOT NULL,
+    alasan jsonb DEFAULT '[]'::jsonb NOT NULL,
+    toleransi jsonb NOT NULL,
+    alat jsonb NOT NULL,
+    rincian jsonb NOT NULL,
+    titik integer NOT NULL,
+    luar integer NOT NULL,
+    belum integer NOT NULL,
+    catatan text,
+    disahkan_oleh uuid,
+    disahkan_pada timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT kesesuaian_unit_fase_check CHECK ((fase = ANY (ARRAY['pasang'::text, 'hasil'::text]))),
+    CONSTRAINT kesesuaian_unit_hasil_check CHECK ((hasil = ANY (ARRAY['sesuai'::text, 'tidak'::text, 'belum'::text])))
+);
+
+
+--
+-- Name: TABLE kesesuaian_unit; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.kesesuaian_unit IS 'Hasil kesesuaian yang dibekukan saat disahkan: versi desain, toleransi, alat, dan rincian titik saat itu';
+
+
+--
+-- Name: ketelitian_alat; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ketelitian_alat (
+    kind text NOT NULL,
+    nama text NOT NULL,
+    u_h_mm numeric,
+    u_v_mm numeric,
+    sumber text NOT NULL,
+    diubah_oleh uuid,
+    diubah_pada timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE ketelitian_alat; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.ketelitian_alat IS 'Ketidakpastian ukur (tingkat kepercayaan 95%) per jenis alat';
+
+
+--
+-- Name: ketidaksesuaian; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ketidaksesuaian (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    kode text NOT NULL,
+    kesesuaian_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
+    tahap text NOT NULL,
+    titik text[] NOT NULL,
+    uraian text NOT NULL,
+    status text DEFAULT 'terbuka'::text NOT NULL,
+    keputusan text,
+    pemutus text,
+    no_dokumen text,
+    tgl_putusan date,
+    file_id uuid,
+    catatan text,
+    dicatat_oleh uuid,
+    dicatat_pada timestamp with time zone,
+    dibuat_pada timestamp with time zone DEFAULT now() NOT NULL,
+    ditutup_pada timestamp with time zone,
+    ditutup_karena text,
+    CONSTRAINT ketidaksesuaian_keputusan_check CHECK ((keputusan = ANY (ARRAY['perbaiki'::text, 'terima'::text, 'revisi'::text]))),
+    CONSTRAINT ketidaksesuaian_status_check CHECK ((status = ANY (ARRAY['terbuka'::text, 'diputuskan'::text, 'ditutup'::text])))
+);
+
+
+--
+-- Name: TABLE ketidaksesuaian; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.ketidaksesuaian IS 'Titik di luar toleransi dan keputusan Engineering atasnya';
+
+
+--
 -- Name: kode_lama; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -15657,6 +16011,29 @@ COMMENT ON COLUMN public.ref_tahap.persen IS 'Persen kemajuan job pada tahap ini
 
 
 --
+-- Name: ref_tahap_unit; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.ref_tahap_unit (
+    kode text NOT NULL,
+    urut integer NOT NULL,
+    nama text NOT NULL,
+    objek text NOT NULL,
+    penentu text NOT NULL,
+    awalan text NOT NULL,
+    diperiksa text NOT NULL,
+    CONSTRAINT ref_tahap_unit_penentu_check CHECK ((penentu = ANY (ARRAY['hasil'::text, 'semua'::text])))
+);
+
+
+--
+-- Name: TABLE ref_tahap_unit; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.ref_tahap_unit IS 'Tujuh tahap pekerjaan unit';
+
+
+--
 -- Name: regions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -16745,6 +17122,45 @@ COMMENT ON COLUMN public.titik_cek.at IS 'Waktu kejadian';
 
 
 --
+-- Name: titik_desain; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.titik_desain (
+    id bigint NOT NULL,
+    version_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
+    tahap text NOT NULL,
+    no text NOT NULL,
+    e double precision NOT NULL,
+    n double precision NOT NULL,
+    z double precision,
+    pasangan text,
+    label_gambar text
+);
+
+
+--
+-- Name: TABLE titik_desain; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.titik_desain IS 'Titik rencana per unit dan tahap, milik satu versi desain; terkunci setelah diajukan';
+
+
+--
+-- Name: titik_desain_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.titik_desain ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.titik_desain_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: titik_kontrol; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -16867,6 +17283,49 @@ COMMENT ON COLUMN public.titik_kontrol.at IS 'Waktu kejadian';
 
 
 --
+-- Name: toleransi_konstruksi; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.toleransi_konstruksi (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tahap text NOT NULL,
+    fase text NOT NULL,
+    posisi_mm numeric,
+    naik_mm numeric,
+    turun_mm numeric,
+    jarak_mm numeric,
+    tegak_permil numeric,
+    tegak_maks_mm numeric,
+    status text DEFAULT 'usulan'::text NOT NULL,
+    sumber text NOT NULL,
+    pengesah text,
+    no_dokumen text,
+    tgl_dokumen date,
+    file_id uuid,
+    oleh uuid,
+    pada timestamp with time zone DEFAULT now() NOT NULL,
+    diganti_pada timestamp with time zone,
+    CONSTRAINT toleransi_konstruksi_check CHECK (((naik_mm IS NULL) = (turun_mm IS NULL))),
+    CONSTRAINT toleransi_konstruksi_check1 CHECK (((status <> 'disahkan'::text) OR ((pengesah IS NOT NULL) AND (no_dokumen IS NOT NULL) AND (tgl_dokumen IS NOT NULL)))),
+    CONSTRAINT toleransi_konstruksi_fase_check CHECK ((fase = ANY (ARRAY['pasang'::text, 'hasil'::text]))),
+    CONSTRAINT toleransi_konstruksi_jarak_mm_check CHECK ((jarak_mm > (0)::numeric)),
+    CONSTRAINT toleransi_konstruksi_naik_mm_check CHECK ((naik_mm > (0)::numeric)),
+    CONSTRAINT toleransi_konstruksi_posisi_mm_check CHECK ((posisi_mm > (0)::numeric)),
+    CONSTRAINT toleransi_konstruksi_status_check CHECK ((status = ANY (ARRAY['usulan'::text, 'disahkan'::text, 'diganti'::text]))),
+    CONSTRAINT toleransi_konstruksi_tegak_maks_mm_check CHECK ((tegak_maks_mm > (0)::numeric)),
+    CONSTRAINT toleransi_konstruksi_tegak_permil_check CHECK ((tegak_permil > (0)::numeric)),
+    CONSTRAINT toleransi_konstruksi_turun_mm_check CHECK ((turun_mm > (0)::numeric))
+);
+
+
+--
+-- Name: TABLE toleransi_konstruksi; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.toleransi_konstruksi IS 'Toleransi per tahap dan fase. Berstatus usulan sampai disahkan Engineering';
+
+
+--
 -- Name: uji_surface; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -16912,6 +17371,35 @@ COMMENT ON COLUMN public.uji_surface.kelas IS 'Kelas vertikal menurut Peraturan 
 --
 
 COMMENT ON COLUMN public.uji_surface.titik IS 'Daftar titik cek: no, e, n, z ukur, zs elevasi surface, kode';
+
+
+--
+-- Name: unit_bangunan; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.unit_bangunan (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    location_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    kode text NOT NULL,
+    tipe text,
+    lantai integer,
+    peil numeric,
+    geom public.geometry(Polygon,4326),
+    status text DEFAULT 'usulan'::text NOT NULL,
+    dibuat_oleh uuid,
+    dibuat_pada timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT unit_bangunan_kode_check CHECK ((kode ~ '^[A-Z0-9][A-Z0-9-]{0,19}$'::text)),
+    CONSTRAINT unit_bangunan_lantai_check CHECK (((lantai >= 1) AND (lantai <= 99))),
+    CONSTRAINT unit_bangunan_status_check CHECK ((status = ANY (ARRAY['usulan'::text, 'aktif'::text, 'nonaktif'::text])))
+);
+
+
+--
+-- Name: TABLE unit_bangunan; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.unit_bangunan IS 'Daftar unit per blok; kodenya dibaca dari gambar Engineering (v3.21.0)';
 
 
 --
@@ -19654,6 +20142,46 @@ ALTER TABLE ONLY public.kerja_libur
 
 
 --
+-- Name: kesesuaian_unit kesesuaian_unit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kesesuaian_unit
+    ADD CONSTRAINT kesesuaian_unit_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: kesesuaian_unit kesesuaian_unit_unit_id_tahap_fase_revisi_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kesesuaian_unit
+    ADD CONSTRAINT kesesuaian_unit_unit_id_tahap_fase_revisi_key UNIQUE (unit_id, tahap, fase, revisi);
+
+
+--
+-- Name: ketelitian_alat ketelitian_alat_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketelitian_alat
+    ADD CONSTRAINT ketelitian_alat_pkey PRIMARY KEY (kind);
+
+
+--
+-- Name: ketidaksesuaian ketidaksesuaian_kode_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketidaksesuaian
+    ADD CONSTRAINT ketidaksesuaian_kode_key UNIQUE (kode);
+
+
+--
+-- Name: ketidaksesuaian ketidaksesuaian_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketidaksesuaian
+    ADD CONSTRAINT ketidaksesuaian_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: kode_lama kode_lama_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -20158,6 +20686,30 @@ ALTER TABLE ONLY public.ref_tahap
 
 
 --
+-- Name: ref_tahap_unit ref_tahap_unit_objek_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_tahap_unit
+    ADD CONSTRAINT ref_tahap_unit_objek_key UNIQUE (objek);
+
+
+--
+-- Name: ref_tahap_unit ref_tahap_unit_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_tahap_unit
+    ADD CONSTRAINT ref_tahap_unit_pkey PRIMARY KEY (kode);
+
+
+--
+-- Name: ref_tahap_unit ref_tahap_unit_urut_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ref_tahap_unit
+    ADD CONSTRAINT ref_tahap_unit_urut_key UNIQUE (urut);
+
+
+--
 -- Name: regions regions_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -20326,6 +20878,22 @@ ALTER TABLE ONLY public.titik_cek
 
 
 --
+-- Name: titik_desain titik_desain_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.titik_desain
+    ADD CONSTRAINT titik_desain_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: titik_desain titik_desain_version_id_no_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.titik_desain
+    ADD CONSTRAINT titik_desain_version_id_no_key UNIQUE (version_id, no);
+
+
+--
 -- Name: titik_kontrol titik_kontrol_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -20334,11 +20902,35 @@ ALTER TABLE ONLY public.titik_kontrol
 
 
 --
+-- Name: toleransi_konstruksi toleransi_konstruksi_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.toleransi_konstruksi
+    ADD CONSTRAINT toleransi_konstruksi_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: uji_surface uji_surface_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.uji_surface
     ADD CONSTRAINT uji_surface_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: unit_bangunan unit_bangunan_location_id_kode_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_bangunan
+    ADD CONSTRAINT unit_bangunan_location_id_kode_key UNIQUE (location_id, kode);
+
+
+--
+-- Name: unit_bangunan unit_bangunan_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_bangunan
+    ADD CONSTRAINT unit_bangunan_pkey PRIMARY KEY (id);
 
 
 --
@@ -22268,6 +22860,83 @@ CREATE INDEX kerja_libur_tgl ON public.kerja_libur USING btree (tanggal DESC);
 
 
 --
+-- Name: kesesuaian_job; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kesesuaian_job ON public.kesesuaian_unit USING btree (assignment_id);
+
+
+--
+-- Name: kesesuaian_terbaru; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX kesesuaian_terbaru ON public.kesesuaian_unit USING btree (unit_id, tahap, fase) WHERE terbaru;
+
+
+--
+-- Name: kesesuaian_unit_disahkan_oleh_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kesesuaian_unit_disahkan_oleh_fk ON public.kesesuaian_unit USING btree (disahkan_oleh);
+
+
+--
+-- Name: kesesuaian_unit_tahap_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kesesuaian_unit_tahap_fk ON public.kesesuaian_unit USING btree (tahap);
+
+
+--
+-- Name: kesesuaian_unit_version_id_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kesesuaian_unit_version_id_fk ON public.kesesuaian_unit USING btree (version_id);
+
+
+--
+-- Name: ketelitian_alat_diubah_oleh_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ketelitian_alat_diubah_oleh_fk ON public.ketelitian_alat USING btree (diubah_oleh);
+
+
+--
+-- Name: ketidaksesuaian_dicatat_oleh_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ketidaksesuaian_dicatat_oleh_fk ON public.ketidaksesuaian USING btree (dicatat_oleh);
+
+
+--
+-- Name: ketidaksesuaian_file_id_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ketidaksesuaian_file_id_fk ON public.ketidaksesuaian USING btree (file_id);
+
+
+--
+-- Name: ketidaksesuaian_kesesuaian_id_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ketidaksesuaian_kesesuaian_id_fk ON public.ketidaksesuaian USING btree (kesesuaian_id);
+
+
+--
+-- Name: ketidaksesuaian_tahap_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ketidaksesuaian_tahap_fk ON public.ketidaksesuaian USING btree (tahap);
+
+
+--
+-- Name: ketidaksesuaian_unit; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ketidaksesuaian_unit ON public.ketidaksesuaian USING btree (unit_id, tahap);
+
+
+--
 -- Name: leaves_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22611,6 +23280,20 @@ CREATE INDEX titik_cek_job ON public.titik_cek USING btree (assignment_id);
 
 
 --
+-- Name: titik_desain_tahap_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX titik_desain_tahap_fk ON public.titik_desain USING btree (tahap);
+
+
+--
+-- Name: titik_desain_unit; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX titik_desain_unit ON public.titik_desain USING btree (unit_id, tahap);
+
+
+--
 -- Name: titik_kontrol_lok; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22622,6 +23305,34 @@ CREATE INDEX titik_kontrol_lok ON public.titik_kontrol USING btree (location_id)
 --
 
 CREATE UNIQUE INDEX titik_kontrol_nama ON public.titik_kontrol USING btree (region_id, upper(nama)) WHERE aktif;
+
+
+--
+-- Name: toleransi_konstruksi_file_id_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX toleransi_konstruksi_file_id_fk ON public.toleransi_konstruksi USING btree (file_id);
+
+
+--
+-- Name: toleransi_konstruksi_oleh_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX toleransi_konstruksi_oleh_fk ON public.toleransi_konstruksi USING btree (oleh);
+
+
+--
+-- Name: toleransi_konstruksi_tahap_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX toleransi_konstruksi_tahap_fk ON public.toleransi_konstruksi USING btree (tahap);
+
+
+--
+-- Name: toleransi_satu; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX toleransi_satu ON public.toleransi_konstruksi USING btree (tahap, fase) WHERE (status <> 'diganti'::text);
 
 
 --
@@ -22643,6 +23354,27 @@ CREATE INDEX uji_surface_p ON public.uji_surface USING btree (project_id);
 --
 
 CREATE INDEX uji_surface_s ON public.uji_surface USING btree (surface_id, at DESC);
+
+
+--
+-- Name: unit_bangunan_dibuat_oleh_fk; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX unit_bangunan_dibuat_oleh_fk ON public.unit_bangunan USING btree (dibuat_oleh);
+
+
+--
+-- Name: unit_bangunan_geom; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX unit_bangunan_geom ON public.unit_bangunan USING gist (geom);
+
+
+--
+-- Name: unit_bangunan_proyek; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX unit_bangunan_proyek ON public.unit_bangunan USING btree (project_id);
 
 
 --
@@ -23310,6 +24042,27 @@ CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.job_isu FOR 
 
 
 --
+-- Name: kesesuaian_unit trg_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.kesesuaian_unit FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
+
+
+--
+-- Name: ketelitian_alat trg_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.ketelitian_alat FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
+
+
+--
+-- Name: ketidaksesuaian trg_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.ketidaksesuaian FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
+
+
+--
 -- Name: kpi_targets trg_audit; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -23552,6 +24305,20 @@ CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.survey_files
 --
 
 CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.titik_kontrol FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
+
+
+--
+-- Name: toleransi_konstruksi trg_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.toleransi_konstruksi FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
+
+
+--
+-- Name: unit_bangunan trg_audit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_audit AFTER INSERT OR DELETE OR UPDATE ON public.unit_bangunan FOR EACH ROW EXECUTE FUNCTION public.audit_trigger();
 
 
 --
@@ -23811,6 +24578,13 @@ CREATE TRIGGER trg_kunci BEFORE INSERT OR DELETE OR UPDATE ON public.design_para
 --
 
 CREATE TRIGGER trg_kunci BEFORE UPDATE ON public.design_version FOR EACH ROW EXECUTE FUNCTION public.design_kunci();
+
+
+--
+-- Name: titik_desain trg_kunci; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_kunci BEFORE INSERT OR DELETE OR UPDATE ON public.titik_desain FOR EACH ROW EXECUTE FUNCTION public.design_kunci();
 
 
 --
@@ -24227,10 +25001,24 @@ CREATE TRIGGER trg_zz_olah_kabar AFTER UPDATE OF status ON public.processing_job
 
 
 --
+-- Name: design_version trg_zz_titik; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_zz_titik AFTER UPDATE OF status ON public.design_version FOR EACH ROW WHEN (((new.status = 'berlaku'::text) AND (old.status <> 'berlaku'::text))) EXECUTE FUNCTION public.titik_berlaku();
+
+
+--
 -- Name: survey_files trg_zz_validasi_kabar; Type: TRIGGER; Schema: public; Owner: -
 --
 
 CREATE TRIGGER trg_zz_validasi_kabar AFTER UPDATE OF validasi ON public.survey_files FOR EACH ROW EXECUTE FUNCTION public.validasi_kabar();
+
+
+--
+-- Name: assignments trg_zzy_titik_unit; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_zzy_titik_unit AFTER INSERT OR UPDATE OF job_approval ON public.assignments FOR EACH ROW EXECUTE FUNCTION public.titik_unit_pasang();
 
 
 --
@@ -25619,6 +26407,94 @@ ALTER TABLE ONLY public.kerja_libur
 
 
 --
+-- Name: kesesuaian_unit kesesuaian_unit_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kesesuaian_unit
+    ADD CONSTRAINT kesesuaian_unit_assignment_id_fkey FOREIGN KEY (assignment_id) REFERENCES public.assignments(id) ON DELETE CASCADE;
+
+
+--
+-- Name: kesesuaian_unit kesesuaian_unit_disahkan_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kesesuaian_unit
+    ADD CONSTRAINT kesesuaian_unit_disahkan_oleh_fkey FOREIGN KEY (disahkan_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: kesesuaian_unit kesesuaian_unit_tahap_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kesesuaian_unit
+    ADD CONSTRAINT kesesuaian_unit_tahap_fkey FOREIGN KEY (tahap) REFERENCES public.ref_tahap_unit(kode);
+
+
+--
+-- Name: kesesuaian_unit kesesuaian_unit_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kesesuaian_unit
+    ADD CONSTRAINT kesesuaian_unit_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.unit_bangunan(id);
+
+
+--
+-- Name: kesesuaian_unit kesesuaian_unit_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kesesuaian_unit
+    ADD CONSTRAINT kesesuaian_unit_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.design_version(id);
+
+
+--
+-- Name: ketelitian_alat ketelitian_alat_diubah_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketelitian_alat
+    ADD CONSTRAINT ketelitian_alat_diubah_oleh_fkey FOREIGN KEY (diubah_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ketidaksesuaian ketidaksesuaian_dicatat_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketidaksesuaian
+    ADD CONSTRAINT ketidaksesuaian_dicatat_oleh_fkey FOREIGN KEY (dicatat_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ketidaksesuaian ketidaksesuaian_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketidaksesuaian
+    ADD CONSTRAINT ketidaksesuaian_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.survey_files(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ketidaksesuaian ketidaksesuaian_kesesuaian_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketidaksesuaian
+    ADD CONSTRAINT ketidaksesuaian_kesesuaian_id_fkey FOREIGN KEY (kesesuaian_id) REFERENCES public.kesesuaian_unit(id) ON DELETE CASCADE;
+
+
+--
+-- Name: ketidaksesuaian ketidaksesuaian_tahap_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketidaksesuaian
+    ADD CONSTRAINT ketidaksesuaian_tahap_fkey FOREIGN KEY (tahap) REFERENCES public.ref_tahap_unit(kode);
+
+
+--
+-- Name: ketidaksesuaian ketidaksesuaian_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.ketidaksesuaian
+    ADD CONSTRAINT ketidaksesuaian_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.unit_bangunan(id);
+
+
+--
 -- Name: kode_lama kode_lama_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -26627,6 +27503,30 @@ ALTER TABLE ONLY public.titik_cek
 
 
 --
+-- Name: titik_desain titik_desain_tahap_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.titik_desain
+    ADD CONSTRAINT titik_desain_tahap_fkey FOREIGN KEY (tahap) REFERENCES public.ref_tahap_unit(kode);
+
+
+--
+-- Name: titik_desain titik_desain_unit_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.titik_desain
+    ADD CONSTRAINT titik_desain_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.unit_bangunan(id);
+
+
+--
+-- Name: titik_desain titik_desain_version_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.titik_desain
+    ADD CONSTRAINT titik_desain_version_id_fkey FOREIGN KEY (version_id) REFERENCES public.design_version(id) ON DELETE CASCADE;
+
+
+--
 -- Name: titik_kontrol titik_kontrol_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -26651,6 +27551,30 @@ ALTER TABLE ONLY public.titik_kontrol
 
 
 --
+-- Name: toleransi_konstruksi toleransi_konstruksi_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.toleransi_konstruksi
+    ADD CONSTRAINT toleransi_konstruksi_file_id_fkey FOREIGN KEY (file_id) REFERENCES public.survey_files(id) ON DELETE SET NULL;
+
+
+--
+-- Name: toleransi_konstruksi toleransi_konstruksi_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.toleransi_konstruksi
+    ADD CONSTRAINT toleransi_konstruksi_oleh_fkey FOREIGN KEY (oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: toleransi_konstruksi toleransi_konstruksi_tahap_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.toleransi_konstruksi
+    ADD CONSTRAINT toleransi_konstruksi_tahap_fkey FOREIGN KEY (tahap) REFERENCES public.ref_tahap_unit(kode);
+
+
+--
 -- Name: uji_surface uji_surface_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -26672,6 +27596,30 @@ ALTER TABLE ONLY public.uji_surface
 
 ALTER TABLE ONLY public.uji_surface
     ADD CONSTRAINT uji_surface_surface_id_fkey FOREIGN KEY (surface_id) REFERENCES public.surfaces(id) ON DELETE CASCADE;
+
+
+--
+-- Name: unit_bangunan unit_bangunan_dibuat_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_bangunan
+    ADD CONSTRAINT unit_bangunan_dibuat_oleh_fkey FOREIGN KEY (dibuat_oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
+-- Name: unit_bangunan unit_bangunan_location_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_bangunan
+    ADD CONSTRAINT unit_bangunan_location_id_fkey FOREIGN KEY (location_id) REFERENCES public.ref_location(id);
+
+
+--
+-- Name: unit_bangunan unit_bangunan_project_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.unit_bangunan
+    ADD CONSTRAINT unit_bangunan_project_id_fkey FOREIGN KEY (project_id) REFERENCES public.projects(id);
 
 
 --
@@ -27007,6 +27955,27 @@ CREATE POLICY akun_aktif ON public.job_titik AS RESTRICTIVE TO authenticated USI
 
 
 --
+-- Name: kesesuaian_unit akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.kesesuaian_unit AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: ketelitian_alat akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.ketelitian_alat AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: ketidaksesuaian akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.ketidaksesuaian AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: kpi_targets akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -27224,6 +28193,13 @@ CREATE POLICY akun_aktif ON public.ref_sow AS RESTRICTIVE TO authenticated USING
 
 
 --
+-- Name: ref_tahap_unit akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.ref_tahap_unit AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: regions akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -27315,10 +28291,31 @@ CREATE POLICY akun_aktif ON public.terrain_anomalies AS RESTRICTIVE TO authentic
 
 
 --
+-- Name: titik_desain akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.titik_desain AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: toleransi_konstruksi akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.toleransi_konstruksi AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: uji_surface akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY akun_aktif ON public.uji_surface AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
+-- Name: unit_bangunan akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.unit_bangunan AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
 
 
 --
@@ -27601,6 +28598,29 @@ CREATE POLICY baca ON public.engineering_design FOR SELECT USING (((( SELECT pub
 
 
 --
+-- Name: kesesuaian_unit baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.kesesuaian_unit FOR SELECT USING ((unit_id IN ( SELECT unit_bangunan.id
+   FROM public.unit_bangunan)));
+
+
+--
+-- Name: ketelitian_alat baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.ketelitian_alat FOR SELECT USING (true);
+
+
+--
+-- Name: ketidaksesuaian baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.ketidaksesuaian FOR SELECT USING ((unit_id IN ( SELECT unit_bangunan.id
+   FROM public.unit_bangunan)));
+
+
+--
 -- Name: produk_isi baca; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -27637,10 +28657,39 @@ CREATE POLICY baca ON public.ref_produk FOR SELECT USING (true);
 
 
 --
+-- Name: ref_tahap_unit baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.ref_tahap_unit FOR SELECT USING (true);
+
+
+--
 -- Name: sesi_kerja baca; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY baca ON public.sesi_kerja FOR SELECT USING ((assignment_id IN ( SELECT public.visible_jobs() AS visible_jobs)));
+
+
+--
+-- Name: titik_desain baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.titik_desain FOR SELECT USING ((unit_id IN ( SELECT unit_bangunan.id
+   FROM public.unit_bangunan)));
+
+
+--
+-- Name: toleransi_konstruksi baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.toleransi_konstruksi FOR SELECT USING (true);
+
+
+--
+-- Name: unit_bangunan baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.unit_bangunan FOR SELECT USING ((project_id IN ( SELECT public.visible_projects() AS visible_projects)));
 
 
 --
@@ -28221,6 +29270,24 @@ ALTER TABLE public.kerja_libur ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY kerja_libur_read ON public.kerja_libur FOR SELECT TO authenticated USING (((( SELECT public.my_role() AS my_role) IS NOT NULL) AND ((user_id = ( SELECT auth.uid() AS uid)) OR ( SELECT public.is_section_head() AS is_section_head))));
 
+
+--
+-- Name: kesesuaian_unit; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.kesesuaian_unit ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ketelitian_alat; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ketelitian_alat ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ketidaksesuaian; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ketidaksesuaian ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: kode_lama; Type: ROW SECURITY; Schema: public; Owner: -
@@ -29179,6 +30246,12 @@ CREATE POLICY ref_tahap_tulis ON public.ref_tahap USING (( SELECT public.is_sect
 
 
 --
+-- Name: ref_tahap_unit; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.ref_tahap_unit ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: regions; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -29414,6 +30487,12 @@ CREATE POLICY titik_cek_read ON public.titik_cek FOR SELECT TO authenticated USI
 
 
 --
+-- Name: titik_desain; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.titik_desain ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: titik_kontrol; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -29425,6 +30504,12 @@ ALTER TABLE public.titik_kontrol ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY titik_read ON public.titik_kontrol FOR SELECT TO authenticated USING ((id IN ( SELECT public.titik_terlihat() AS titik_terlihat)));
 
+
+--
+-- Name: toleransi_konstruksi; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.toleransi_konstruksi ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: uji_surface; Type: ROW SECURITY; Schema: public; Owner: -
@@ -29439,6 +30524,12 @@ ALTER TABLE public.uji_surface ENABLE ROW LEVEL SECURITY;
 CREATE POLICY uji_surface_baca ON public.uji_surface FOR SELECT USING ((surface_id IN ( SELECT surfaces.id
    FROM public.surfaces)));
 
+
+--
+-- Name: unit_bangunan; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.unit_bangunan ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: usulan_job; Type: ROW SECURITY; Schema: public; Owner: -
@@ -31027,6 +32118,15 @@ GRANT ALL ON FUNCTION public.foto_titik(p uuid, p_path text, p_hapus boolean) TO
 
 
 --
+-- Name: FUNCTION gambar_baca(p_design uuid, p_file uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.gambar_baca(p_design uuid, p_file uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.gambar_baca(p_design uuid, p_file uuid) TO service_role;
+GRANT ALL ON FUNCTION public.gambar_baca(p_design uuid, p_file uuid) TO authenticated;
+
+
+--
 -- Name: FUNCTION ganti_kode(p_nama text, p_lama text, p_baru text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -31930,6 +33030,50 @@ GRANT ALL ON FUNCTION public.kesehatan_sistem() TO service_role;
 
 
 --
+-- Name: FUNCTION kesesuaian_hitung(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kesesuaian_hitung(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kesesuaian_hitung(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION kesesuaian_job(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kesesuaian_job(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kesesuaian_job(p uuid) TO service_role;
+GRANT ALL ON FUNCTION public.kesesuaian_job(p uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION kesesuaian_rinci(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kesesuaian_rinci(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kesesuaian_rinci(p uuid) TO service_role;
+GRANT ALL ON FUNCTION public.kesesuaian_rinci(p uuid) TO authenticated;
+
+
+--
+-- Name: FUNCTION kesesuaian_sahkan(p uuid, p_catatan text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kesesuaian_sahkan(p uuid, p_catatan text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kesesuaian_sahkan(p uuid, p_catatan text) TO service_role;
+GRANT ALL ON FUNCTION public.kesesuaian_sahkan(p uuid, p_catatan text) TO authenticated;
+
+
+--
+-- Name: FUNCTION ketelitian_simpan(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.ketelitian_simpan(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ketelitian_simpan(p jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.ketelitian_simpan(p jsonb) TO authenticated;
+
+
+--
 -- Name: FUNCTION kirim_instruksi(p jsonb); Type: ACL; Schema: public; Owner: -
 --
 
@@ -32339,6 +33483,23 @@ GRANT ALL ON FUNCTION public.nama_input(i public.job_input, p_kode text) TO serv
 
 
 --
+-- Name: FUNCTION nc_putus(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.nc_putus(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.nc_putus(p jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.nc_putus(p jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION nilai_batas(d numeric, atas numeric, bawah numeric, u numeric); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.nilai_batas(d numeric, atas numeric, bawah numeric, u numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.nilai_batas(d numeric, atas numeric, bawah numeric, u numeric) TO service_role;
+
+
+--
 -- Name: FUNCTION nomor_akhir(p_job uuid, p_base text, p_kecuali uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -32503,6 +33664,15 @@ GRANT ALL ON FUNCTION public.orang_sesi(s public.sesi_kerja, d date) TO service_
 
 REVOKE ALL ON FUNCTION public.pakai_alat(p_alat uuid[], p_lama uuid[], p_job uuid, p_user uuid, p_at timestamp with time zone, p_kondisi text, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.pakai_alat(p_alat uuid[], p_lama uuid[], p_job uuid, p_user uuid, p_at timestamp with time zone, p_kondisi text, p_note text) TO service_role;
+
+
+--
+-- Name: FUNCTION papan_unit(p_loc uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.papan_unit(p_loc uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.papan_unit(p_loc uuid) TO service_role;
+GRANT ALL ON FUNCTION public.papan_unit(p_loc uuid) TO authenticated;
 
 
 --
@@ -33607,6 +34777,23 @@ GRANT ALL ON FUNCTION public.tautan_sah(p text) TO service_role;
 
 
 --
+-- Name: FUNCTION titik_ajukan(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.titik_ajukan(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.titik_ajukan(p jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.titik_ajukan(p jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION titik_berlaku(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.titik_berlaku() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.titik_berlaku() TO service_role;
+
+
+--
 -- Name: FUNCTION titik_hitung(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -33620,6 +34807,14 @@ GRANT ALL ON FUNCTION public.titik_hitung() TO service_role;
 
 REVOKE ALL ON FUNCTION public.titik_kontrol_isi() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.titik_kontrol_isi() TO service_role;
+
+
+--
+-- Name: FUNCTION titik_kunci(t text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.titik_kunci(t text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.titik_kunci(t text) TO service_role;
 
 
 --
@@ -33655,6 +34850,31 @@ GRANT ALL ON FUNCTION public.titik_terkini() TO service_role;
 REVOKE ALL ON FUNCTION public.titik_terlihat() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.titik_terlihat() TO authenticated;
 GRANT ALL ON FUNCTION public.titik_terlihat() TO service_role;
+
+
+--
+-- Name: FUNCTION titik_unit_pasang(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.titik_unit_pasang() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.titik_unit_pasang() TO service_role;
+
+
+--
+-- Name: FUNCTION tol_job(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.tol_job(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.tol_job(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION toleransi_simpan(p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.toleransi_simpan(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.toleransi_simpan(p jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.toleransi_simpan(p jsonb) TO authenticated;
 
 
 --
@@ -34415,6 +35635,30 @@ GRANT SELECT ON TABLE public.kerja_libur TO authenticated;
 
 
 --
+-- Name: TABLE kesesuaian_unit; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.kesesuaian_unit TO service_role;
+GRANT SELECT ON TABLE public.kesesuaian_unit TO authenticated;
+
+
+--
+-- Name: TABLE ketelitian_alat; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.ketelitian_alat TO service_role;
+GRANT SELECT ON TABLE public.ketelitian_alat TO authenticated;
+
+
+--
+-- Name: TABLE ketidaksesuaian; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.ketidaksesuaian TO service_role;
+GRANT SELECT ON TABLE public.ketidaksesuaian TO authenticated;
+
+
+--
 -- Name: TABLE kode_lama; Type: ACL; Schema: public; Owner: -
 --
 
@@ -34912,6 +36156,14 @@ GRANT ALL ON TABLE public.ref_tahap TO service_role;
 
 
 --
+-- Name: TABLE ref_tahap_unit; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.ref_tahap_unit TO service_role;
+GRANT SELECT ON TABLE public.ref_tahap_unit TO authenticated;
+
+
+--
 -- Name: TABLE regions; Type: ACL; Schema: public; Owner: -
 --
 
@@ -35084,6 +36336,22 @@ GRANT SELECT ON TABLE public.titik_cek TO authenticated;
 
 
 --
+-- Name: TABLE titik_desain; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.titik_desain TO service_role;
+GRANT SELECT ON TABLE public.titik_desain TO authenticated;
+
+
+--
+-- Name: SEQUENCE titik_desain_id_seq; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON SEQUENCE public.titik_desain_id_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.titik_desain_id_seq TO service_role;
+
+
+--
 -- Name: TABLE titik_kontrol; Type: ACL; Schema: public; Owner: -
 --
 
@@ -35092,11 +36360,27 @@ GRANT SELECT ON TABLE public.titik_kontrol TO authenticated;
 
 
 --
+-- Name: TABLE toleransi_konstruksi; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.toleransi_konstruksi TO service_role;
+GRANT SELECT ON TABLE public.toleransi_konstruksi TO authenticated;
+
+
+--
 -- Name: TABLE uji_surface; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT SELECT,REFERENCES,TRIGGER ON TABLE public.uji_surface TO authenticated;
 GRANT ALL ON TABLE public.uji_surface TO service_role;
+
+
+--
+-- Name: TABLE unit_bangunan; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.unit_bangunan TO service_role;
+GRANT SELECT ON TABLE public.unit_bangunan TO authenticated;
 
 
 --

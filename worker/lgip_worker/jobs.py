@@ -923,13 +923,17 @@ def handle_civil3d_import(job: Job):
     vb = d["vdatum"] and (job.q1("select datum_kenal(%s) k", (d["vdatum"],)) or {}).get("k")
     if p.get("desain") and p.get("datum") and vb != p["datum"]:
         checks.append({"cek": "Datum tinggi", "hasil": "PERIKSA", "rincian": f"berkas menyebut {d['vdatum']}, isian {p['datum']}" if d["vdatum"] else "berkas tidak menyebut datum tinggi"})
-    bnd = project_boundary_utm(job)
+    bnd, nama_batas, kelas = project_boundary_utm(job), "proyek", None
+    if bnd is None and p.get("desain"):   # v3.21.0: blok tanpa batas proyek diperiksa terhadap batas bloknya
+        rb = job.q1("select st_astext(st_transform(b.geom, %s)) g, b.kelas from design_version v join engineering_design d on d.id = v.design_id join blok_batas b on b.location_id = d.location_id and b.status = 'berlaku' where v.id = %s order by b.versi desc limit 1", (job.epsg, p["desain"]))
+        if rb:
+            bnd, nama_batas, kelas = swkt.loads(rb["g"]), "blok", rb["kelas"]
     if bnd is not None:
         from shapely import contains_xy
         inside = contains_xy(bnd.buffer(float(p.get("boundary_tolerance", 5))), xyz[:, 0], xyz[:, 1]).mean() * 100
-        checks.append({"cek": "Di dalam batas proyek (+toleransi)", "hasil": "OK" if inside >= 99 else "PERIKSA", "rincian": f"{inside:.1f}% simpul"})
+        checks.append({"cek": f"Di dalam batas {nama_batas} (+toleransi)", "hasil": "OK" if inside >= 99 and kelas != "S" else "PERIKSA", "rincian": f"{inside:.1f}% simpul" + ("; batas bloknya masih sementara" if kelas == "S" else "")})
     elif p.get("desain"):
-        checks.append({"cek": "Batas proyek", "hasil": "PERIKSA", "rincian": "proyek belum punya batas, jadi posisinya belum diperiksa"})
+        checks.append({"cek": "Batas proyek", "hasil": "PERIKSA", "rincian": "proyek dan blok belum punya batas, jadi posisinya belum diperiksa"})
     base_id = p.get("base_surface_id")
     if base_id:
         _, tb = load_surface(job, base_id)
@@ -1071,5 +1075,19 @@ def _poligon_genangan(hid):
     return unary_union([g if g.is_valid else g.buffer(0) for g in G]) if G else None
 
 
-HANDLERS = {"uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+def handle_baca_gambar(job: Job):
+    """Paket 6.1: gambar unit dari Engineering dibaca menjadi titik, garis batas, dan teks. Hasilnya bahan pilihan di Portal, belum menjadi titik rencana."""
+    from . import gambar as G
+    f, data = job.read_file(job.row["input_file_ids"][0])
+    r = job.q1("""select l.name, st_x(p) x, st_y(p) y from engineering_design d join ref_location l on l.id = d.location_id, lateral (select st_transform(coalesce((select st_centroid(b.geom) from blok_batas b where b.location_id = l.id and b.status = 'berlaku' limit 1), st_setsrid(st_makepoint(l.lon, l.lat), 4326)), %s) p) q where d.id = %s""", (job.epsg, job.params["gambar"]))
+    try:
+        g = G.baca_gambar(data)
+        letak = G.periksa_letak(g, (r["x"], r["y"])) if r and r["x"] is not None else "letak blok belum tercatat, jadi posisi gambar belum diperiksa"
+    except ValueError as x:
+        raise JobError(f"{f['file_name']}: {x}") from x
+    job.log(f"{len(g['layer'])} layer, {len(g['titik'])} titik atau lingkaran, {len(g['poligon'])} garis tertutup, {len(g['teks'])} teks; {letak}")
+    return {"gambar": g, "letak": letak, "berkas": f["file_name"]}
+
+
+HANDLERS = {"baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}
