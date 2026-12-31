@@ -73,6 +73,21 @@ CREATE TYPE public.assignment_status AS ENUM (
 
 
 --
+-- Name: baris_harian; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public.baris_harian AS (
+	tgl date,
+	titik_kirim integer,
+	titik_ketik integer,
+	luas_ketik numeric,
+	cuaca text,
+	hujan boolean,
+	dari_catatan boolean
+);
+
+
+--
 -- Name: data_stage; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -903,7 +918,7 @@ if a.status in ('approved','cancelled') then raise exception 'Job sudah ditutup.
 if not exists (select 1 from jsonb_array_elements(job_bagian(p_job)) x where x->>'k' = p_bagian and (x->>'n')::int > 0) then raise exception '% belum dikirim.', nm; end if;
 if not p_ok and length(trim(coalesce(p_note, ''))) < 5 then raise exception 'Tulis apa yang harus diperbaiki.'; end if;
 insert into job_bagian_cek (assignment_id, bagian, hasil, note, by_user) values (p_job, p_bagian, case when p_ok then 'sesuai' else 'perbaiki' end, nullif(trim(p_note), ''), auth.uid());
-if not p_ok then perform notify_users(array[a.assigned_to], 'data_kembali', nm || ' perlu diperbaiki ' || a.job_code, trim(p_note), a.id); else perform job_tutup(p_job); end if; end $$;
+if not p_ok then perform notify_users(array[a.assigned_to], 'data_kembali', nm || ' perlu diperbaiki ' || a.job_code, trim(p_note), a.id); end if; end $$;
 
 
 --
@@ -1471,7 +1486,7 @@ CREATE FUNCTION public.blok_lokasi() RETURNS jsonb
       (select jsonb_build_object('lat', u.la, 'lon', u.lo, 'n', u.n, 'akurasi', u.ak, 'sebar', u.sb) from (select percentile_cont(.5) within group (order by c.lat) la, percentile_cont(.5) within group (order by c.lon) lo, count(*) n, round(avg(c.accuracy_m)) ak, round(((max(c.lat) - min(c.lat)) + (max(c.lon) - min(c.lon)))::numeric * 111000) sb
          from field_checkins c join assignments j on j.id = c.assignment_id where j.location_id = l.id and c.kind <> 'check_out' and c.accuracy_m <= 50 and c.lat is not null and not coalesce((jarak_blok(l.id, c.lat, c.lon)->>'jauh')::boolean, false)) u where u.n > 0 and u.sb < 3000) as usulan
     from ref_location l left join ref_area a on a.code = l.area_code left join projects p on p.id = l.project_id left join profiles o on o.id = l.titik_oleh
-    where l.kind <> 'umum' and l.status = 'baku' and l.active and boleh_blok(l.id)) q $$;
+    where l.kind <> 'umum' and l.status = 'baku' and l.active and ((select is_section_head()) or (select has_role('data_processor')) and l.id in (select visible_locations()))) q $$;
 
 
 --
@@ -2784,10 +2799,10 @@ declare d engineering_design%rowtype; v design_version%rowtype; e ref_design_ele
     insert into design_parameter (version_id, kode, nilai) values (v.id, k, n); end loop;
   if not ajukan then return jsonb_build_object('id', v.id, 'versi', v.versi, 'status', 'draf'); end if;
   -- kelengkapan
-  if not exists (select 1 from design_file where version_id = v.id) then kr := kr || 'minimal satu berkas desain'; end if; if e.perlu_surface and sf is null then kr := kr || 'surface rencana (LandXML atau DXF 3DFACE)'; end if; if e.perlu_surface and s.id is null then kr := kr || 'tanah asli acuan'; end if; if sf is not null and nullif(p->>'datum_tinggi', '') is null then kr := kr || 'datum tinggi'; end if; if sf is not null and nullif(p->>'muka', '') is null then kr := kr || 'arti elevasi surface (muka akhir atau tanah dasar)'; end if;
+  if not exists (select 1 from design_file where version_id = v.id) then kr := array_append(kr, 'minimal satu berkas desain'); end if; if e.perlu_surface and sf is null then kr := array_append(kr, 'surface rencana (LandXML atau DXF 3DFACE)'); end if; if e.perlu_surface and s.id is null then kr := array_append(kr, 'tanah asli acuan'); end if; if sf is not null and nullif(p->>'datum_tinggi', '') is null then kr := array_append(kr, 'datum tinggi'); end if; if sf is not null and nullif(p->>'muka', '') is null then kr := array_append(kr, 'arti elevasi surface (muka akhir atau tanah dasar)'); end if;
   if p->>'tahap' = 'siap_bangun' then kr := kr || array_remove(array[case when nullif(trim(p->>'pengesah'), '') is null then 'nama pengesah dari Engineering' end, case when nullif(trim(p->>'no_dokumen'), '') is null then 'nomor dokumen' end, case when nullif(p->>'tgl_dokumen', '') is null then 'tanggal dokumen' end, case when not exists (select 1 from design_file where version_id = v.id and peran = 'pengesahan') then 'PDF bertanda tangan Engineering' end], null); end if;
   if nullif(p->>'tgl_dokumen', '')::date > (now() at time zone 'Asia/Jakarta')::date then raise exception 'Tanggal dokumen belum terjadi.'; end if;
-  if v.versi > 1 and length(trim(coalesce(p->>'catatan', ''))) < 5 then kr := kr || 'catatan perubahan'; end if; kr := kr || coalesce((select array_agg(q.nama order by q.urut) from ref_design_param q where q.unsur = d.unsur and q.aktif and q.wajib and not exists (select 1 from design_parameter z where z.version_id = v.id and z.kode = q.kode)), '{}');
+  if v.versi > 1 and length(trim(coalesce(p->>'catatan', ''))) < 5 then kr := array_append(kr, 'catatan perubahan'); end if; kr := kr || coalesce((select array_agg(q.nama order by q.urut) from ref_design_param q where q.unsur = d.unsur and q.aktif and q.wajib and not exists (select 1 from design_parameter z where z.version_id = v.id and z.kode = q.kode)), '{}');
   if cardinality(kr) > 0 then raise exception 'Belum lengkap: %.', array_to_string(kr, ', '); end if;
   select id into lm from design_version where design_id = d.id and id <> v.id and status <> 'dikembalikan' order by versi desc limit 1;
   if sf is not null and exists (select 1 from design_file a join design_file b on b.version_id = v.id and b.peran = 'surface' and b.sidik = a.sidik where a.version_id = lm and a.peran = 'surface') and design_beda_param(lm, v.id) = '[]' then raise exception 'Isi surface dan parameternya sama persis dengan versi sebelumnya, jadi tidak ada yang perlu diajukan.'; end if;
@@ -4419,7 +4434,7 @@ declare v jsonb := coalesce((select value from app_setting where key = 'penginga
   for r in select s, s.id sid, s.tahap, s.mulai, a.id jid, a.job_code, a.due_date, coalesce(g.timezone, 'Asia/Jakarta') z from sesi_kerja s join assignments a on a.id = s.assignment_id left join projects p on p.id = a.project_id left join regions g on g.id = p.region_id
     where s.selesai is null and a.status not in ('approved', 'cancelled') and not coalesce(a.on_hold, false) loop
     d := (p_kini at time zone r.z)::date; w := (p_kini at time zone r.z)::time; if hari_libur(d) is not null or exists (select 1 from pengingat_selesai where sesi_id = r.sid and tanggal = d) then continue; end if;
-    if r.tahap = 'lapangan' then select max(sent_at) into kirim from data_handovers where assignment_id = r.jid and sent_at > r.mulai and status <> 'dikembalikan'; else select max(created_at) into kirim from processing_reports where assignment_id = r.jid and created_at > r.mulai; end if;
+    if r.tahap = 'lapangan' then select max(sent_at) into kirim from data_handovers where assignment_id = r.jid and sent_at > r.mulai and status <> 'dikembalikan'; else select max(submitted_at) into kirim from processing_reports where assignment_id = r.jid and submitted_at > r.mulai; end if;
     akhir := greatest(r.mulai, (select max(at) from aktivitas where assignment_id = r.jid and tahap = r.tahap), case when r.tahap = 'lapangan' then (select max(at) from field_checkins where assignment_id = r.jid) end, (select max(uploaded_at) from survey_files where assignment_id = r.jid and uploaded_at > r.mulai));
     select max(g::date) into lalu from generate_series(d - 21, d - 1, interval '1 day') g where hari_libur(g::date) is null;
     al := case when kirim < p_kini - make_interval(mins => coalesce((v->>'setelah_kirim_menit')::int, 60)) and akhir < kirim + interval '15 minutes' and not exists (select 1 from pengingat_selesai where sesi_id = r.sid and alasan = 'kirim') then 'kirim'
@@ -7248,7 +7263,7 @@ CREATE FUNCTION public.prakiraan() RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare r record; x jsonb; hr record; hari date := (now() at time zone 'Asia/Jakarta')::date; v_job jsonb := '[]'; v_hari jsonb := '[]'; aktif boolean; sat text; target numeric; nyata numeric;
+declare r record; x jsonb; hr record; hari date := (now() at time zone 'Asia/Jakarta')::date; v_job jsonb := '[]'; v_hari jsonb := '[]'; aj jsonb[] := '{}'; ah jsonb[] := '{}'; hx jsonb; bk realisasi_beku%rowtype; aktif boolean; sat text; target numeric; nyata numeric;
   hk int; hh int; hc int; laju numeric; sisa numeric; sh int; dasar text; mulai date; selesai date; cepat date; lambat date; fr numeric; risiko text; sebab text[]; perlu numeric; hs int; n_selesai int := 0; hujan14 int; begin
   if auth.uid() is null or not is_section_head() then raise exception 'Prakiraan hanya untuk Section Head.'; end if;
   for r in select a.*, jt.name jenis, jt.short jsing, jt.default_days, jt.target_unit, rg.code tim, pr.full_name pic, w.code wo_kode, w.title wo_judul, w.due_date wo_tenggat
@@ -7256,9 +7271,10 @@ declare r record; x jsonb; hr record; hari date := (now() at time zone 'Asia/Jak
              left join profiles pr on pr.id = a.assigned_to left join work_orders w on w.id = a.work_order_id
             where a.status <> 'cancelled' and a.created_at > now() - interval '18 months' and can_see_assignment(a.id) order by a.due_date nulls last, a.created_at loop
     aktif := r.status <> 'approved'; if not aktif then n_selesai := n_selesai + 1; end if;
-    x := realisasi_inti(r.id); sat := r.target_unit; nyata := (x->>'nilai')::numeric;
+    bk := null; if not aktif then select * into bk from realisasi_beku where assignment_id = r.id and jejak = realisasi_jejak(r.id); end if;   -- job selesai: pakai hasil hitung semalam bila datanya tidak berubah
+    if bk.assignment_id is not null then x := bk.inti; hx := bk.harian; else x := realisasi_inti(r.id); select coalesce(jsonb_agg(to_jsonb(h) order by h.tgl), '[]') into hx from realisasi_harian(r.id) h; end if; sat := r.target_unit; nyata := (x->>'nilai')::numeric;
     target := case sat when 'ha' then r.target_area_ha when 'titik' then r.target_points end;
-    select count(*) filter (where h.titik_kirim > 0 or h.titik_ketik > 0 or h.luas_ketik > 0), count(*) filter (where h.hujan), count(*) into hk, hh, hc from realisasi_harian(r.id) h;
+    select count(*) filter (where h.titik_kirim > 0 or h.titik_ketik > 0 or h.luas_ketik > 0), count(*) filter (where h.hujan), count(*) into hk, hh, hc from jsonb_populate_recordset(null::baris_harian, hx) h;
     laju := case when hk > 0 and nyata > 0 then round(nyata / hk, 2) end; sebab := '{}'; selesai := null; cepat := null; lambat := null; risiko := null; sh := null; dasar := null; sisa := null;
     if aktif then
       hs := coalesce(r.durasi_hari, r.default_days, 2);
@@ -7279,12 +7295,12 @@ declare r record; x jsonb; hr record; hari date := (now() at time zone 'Asia/Jak
       if hh > 0 then sebab := sebab || format('%s hari hujan', hh); end if;
       if r.category = 'lapangan' and r.progress_pct >= 100 and (x#>>'{kirim,berkas}')::int = 0 and r.status = 'in_progress' then sebab := sebab || 'Data belum dikirim'::text; end if;
     end if;
-    if r.category = 'lapangan' then v_hari := v_hari || coalesce((select jsonb_agg(jsonb_build_object('jenis', r.jenis, 'tgl', h.tgl, 'hujan', h.hujan, 'n', case when sat = 'ha' then h.luas_ketik else greatest(h.titik_kirim, h.titik_ketik) end)) from realisasi_harian(r.id) h), '[]'::jsonb); end if;
-    v_job := v_job || jsonb_build_object('id', r.id, 'kode', r.job_code, 'judul', coalesce(r.object_name, r.title), 'jenis', r.jenis, 'jenis_kode', r.job_type, 'kategori', r.category, 'tim', r.tim, 'pic', r.pic,
+    if r.category = 'lapangan' then select ah || coalesce(array_agg(jsonb_build_object('jenis', r.jenis, 'tgl', h.tgl, 'hujan', h.hujan, 'n', case when sat = 'ha' then h.luas_ketik else greatest(h.titik_kirim, h.titik_ketik) end)), '{}') into ah from jsonb_populate_recordset(null::baris_harian, hx) h; end if;
+    aj := aj || jsonb_build_object('id', r.id, 'kode', r.job_code, 'judul', coalesce(r.object_name, r.title), 'jenis', r.jenis, 'jenis_kode', r.job_type, 'kategori', r.category, 'tim', r.tim, 'pic', r.pic,
       'status', r.status, 'aktif', aktif, 'ditahan', r.on_hold, 'progres', r.progress_pct, 'wo', r.wo_kode, 'wo_judul', r.wo_judul, 'wo_tenggat', r.wo_tenggat, 'tenggat', r.due_date, 'mulai', r.work_date,
       'satuan', sat, 'target', target, 'realisasi', x, 'hari_kerja', hk, 'hari_hujan', hh, 'laju', laju, 'sisa', sisa, 'sisa_hari', sh, 'dasar', dasar,
       'selesai', selesai, 'cepat', cepat, 'lambat', lambat, 'risiko', risiko, 'telat_hari', case when risiko = 'telat' then greatest(selesai, hari) - r.due_date end, 'sebab', to_jsonb(sebab));
-  end loop;
+  end loop; v_job := to_jsonb(aj); v_hari := to_jsonb(ah);
   select count(distinct h->>'tgl') into hujan14 from jsonb_array_elements(v_hari) h where (h->>'hujan')::boolean and (h->>'tgl')::date > hari - 14;
   return jsonb_build_object('hari_ini', hari, 'dibuat', now(), 'job_selesai', n_selesai,
     'ringkas', (select jsonb_build_object('aktif', count(*) filter (where (j->>'aktif')::boolean), 'telat', count(*) filter (where j->>'risiko' = 'telat'), 'rawan', count(*) filter (where j->>'risiko' = 'rawan'),
@@ -7755,6 +7771,19 @@ CREATE FUNCTION public.rangkai_nama(p_base text, n integer, p_file text) RETURNS
 
 
 --
+-- Name: realisasi_bekukan(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.realisasi_bekukan(p_maks integer DEFAULT 400) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare r record; n int := 0; begin
+  for r in select z.id, z.j from (select a.id, realisasi_jejak(a.id) j from assignments a where a.status = 'approved' and a.created_at > now() - interval '18 months') z left join realisasi_beku b on b.assignment_id = z.id where b.jejak is distinct from z.j limit p_maks loop
+    insert into realisasi_beku(assignment_id, jejak, inti, harian) values (r.id, r.j, realisasi_inti(r.id), (select coalesce(jsonb_agg(to_jsonb(h) order by h.tgl), '[]') from realisasi_harian(r.id) h))
+      on conflict (assignment_id) do update set jejak = excluded.jejak, inti = excluded.inti, harian = excluded.harian, dibuat_pada = now(); n := n + 1; end loop; return n; end $$;
+
+
+--
 -- Name: realisasi_harian(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7821,6 +7850,23 @@ declare a assignments%rowtype; sat text; k_t int; k_ha numeric; k_b int; o_t int
     'olah',  jsonb_build_object('titik', o_t, 'luas_ha', round(o_ha, 2), 'berkas', o_b, 'qa', o_qa),
     'ketik', jsonb_build_object('titik', t_t, 'luas_ha', round(t_ha, 2)),
     'laporan', jsonb_build_object('titik', l_t, 'luas_ha', l_ha, 'disetujui', l_at)); end $$;
+
+
+--
+-- Name: realisasi_jejak(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.realisasi_jejak(p uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select md5(concat_ws('|', a.updated_at, a.status, a.job_type, a.assigned_to, (select concat_ws(',', updated_at, md5(boundary::text)) from projects where id = a.project_id), (select target_unit from ref_job_type where key = a.job_type),
+    (select concat_ws(',', count(*), max(uploaded_at), string_agg(concat_ws(':', id, stage, version, survey_date, peran, handover_id, (select count(*) from survey_points s where s.file_id = f.id)), ';' order by id)) from survey_files f where assignment_id = p),
+    (select concat_ws(',', count(*), max(run_at)) from qaqc_runs where file_id in (select id from survey_files where assignment_id = p)),
+    (select string_agg(concat_ws(':', id, status, survey_date), ';' order by id) from data_handovers where assignment_id = p),
+    (select string_agg(concat_ws(':', id, status, points_processed, area_ha, reviewed_at), ';' order by id) from processing_reports where assignment_id = p),
+    (select md5(string_agg(r::text, ';' order by r.id)) from field_reports r where assignment_id = p), (select md5(string_agg(k::text, ';' order by k.id)) from aktivitas k where assignment_id = p),
+    (select string_agg(concat_ws(':', id, area_2d_m2), ';' order by id) from surfaces where assignment_id = p), (select string_agg(concat_ws(':', id, status, luas_m2), ';' order by id) from blok_batas where job_id = p))) from assignments a where a.id = p $$;
 
 
 --
@@ -14937,6 +14983,33 @@ COMMENT ON COLUMN public.qfield_packages.created_at IS 'Waktu baris dibuat';
 
 
 --
+-- Name: realisasi_beku; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.realisasi_beku (
+    assignment_id uuid NOT NULL,
+    jejak text NOT NULL,
+    inti jsonb NOT NULL,
+    harian jsonb NOT NULL,
+    dibuat_pada timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE realisasi_beku; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.realisasi_beku IS 'Hasil hitung realisasi job yang sudah selesai, disimpan tiap malam agar Prakiraan cepat. Turunan: boleh dikosongkan kapan saja, dihitung ulang sendiri.';
+
+
+--
+-- Name: COLUMN realisasi_beku.jejak; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.realisasi_beku.jejak IS 'Sidik keadaan data job saat dihitung. Bila data berubah, sidik tidak cocok dan hasil dihitung ulang.';
+
+
+--
 -- Name: ref_area; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -20467,6 +20540,14 @@ ALTER TABLE ONLY public.qfield_imports
 
 ALTER TABLE ONLY public.qfield_packages
     ADD CONSTRAINT qfield_packages_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: realisasi_beku realisasi_beku_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.realisasi_beku
+    ADD CONSTRAINT realisasi_beku_pkey PRIMARY KEY (assignment_id);
 
 
 --
@@ -27055,6 +27136,14 @@ ALTER TABLE ONLY public.qfield_packages
 
 
 --
+-- Name: realisasi_beku realisasi_beku_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.realisasi_beku
+    ADD CONSTRAINT realisasi_beku_assignment_id_fkey FOREIGN KEY (assignment_id) REFERENCES public.assignments(id) ON DELETE CASCADE;
+
+
+--
 -- Name: ref_area ref_area_region_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -29283,7 +29372,7 @@ ALTER TABLE public.job_peristiwa ENABLE ROW LEVEL SECURITY;
 -- Name: job_peristiwa job_peristiwa_baca; Type: POLICY; Schema: public; Owner: -
 --
 
-CREATE POLICY job_peristiwa_baca ON public.job_peristiwa FOR SELECT USING (((( SELECT public.my_role() AS my_role) IS NOT NULL) AND public.can_see_assignment(assignment_id)));
+CREATE POLICY job_peristiwa_baca ON public.job_peristiwa FOR SELECT USING (((( SELECT public.my_role() AS my_role) IS NOT NULL) AND (assignment_id IN ( SELECT public.visible_jobs() AS visible_jobs))));
 
 
 --
@@ -29786,6 +29875,12 @@ CREATE POLICY qrules_write ON public.qaqc_rules TO authenticated USING (( SELECT
 
 CREATE POLICY qruns_read ON public.qaqc_runs FOR SELECT USING (((project_id IN ( SELECT public.visible_projects() AS visible_projects)) AND ((NOT ( SELECT public.is_field_role() AS is_field_role)) OR (assignment_id IN ( SELECT public.visible_jobs() AS visible_jobs)))));
 
+
+--
+-- Name: realisasi_beku; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.realisasi_beku ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: ref_area; Type: ROW SECURITY; Schema: public; Owner: -
@@ -34085,6 +34180,14 @@ GRANT ALL ON FUNCTION public.rangkai_nama(p_base text, n integer, p_file text) T
 
 
 --
+-- Name: FUNCTION realisasi_bekukan(p_maks integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.realisasi_bekukan(p_maks integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.realisasi_bekukan(p_maks integer) TO service_role;
+
+
+--
 -- Name: FUNCTION realisasi_harian(p uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -34098,6 +34201,14 @@ GRANT ALL ON FUNCTION public.realisasi_harian(p uuid) TO service_role;
 
 REVOKE ALL ON FUNCTION public.realisasi_inti(p uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.realisasi_inti(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION realisasi_jejak(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.realisasi_jejak(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.realisasi_jejak(p uuid) TO service_role;
 
 
 --
@@ -36011,6 +36122,13 @@ GRANT ALL ON TABLE public.qfield_imports TO service_role;
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.qfield_packages TO authenticated;
 GRANT ALL ON TABLE public.qfield_packages TO service_role;
+
+
+--
+-- Name: TABLE realisasi_beku; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.realisasi_beku TO service_role;
 
 
 --

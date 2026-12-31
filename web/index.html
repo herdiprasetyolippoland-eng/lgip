@@ -17,7 +17,7 @@
 <script src="vendor/leaflet.draw.js"></script>
 <script src="../field/vendor/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Saira+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* =====================================================================
    TEMA GEODETIC DATUM — satu identitas, tiga mode
@@ -138,7 +138,7 @@ label.chk input{width:15px;min-width:0 !important;height:15px;padding:0;margin:0
   <button class="ghost sm" onclick="logout()">Keluar</button>
 </header>
 <div class="layout" id="layout" style="display:none"><nav id="nav" aria-label="Menu"></nav><main id="main"></main></div>
-<div id="auth"></div>
+<div id="auth"><div role="status" style="padding:38vh 16px 0;text-align:center;color:var(--ink2);font:500 15px system-ui,sans-serif">Memuat LGIP…</div></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
 <div id="toast" role="status"></div>
 
@@ -1006,6 +1006,7 @@ window.addEventListener('DOMContentLoaded', () => { S.mulai = true; Promise.reso
 <script src="v3200.js"></script>
 <script src="unit_gambar.js"></script>
 <script src="v3210.js"></script>
+<script src="v3230.js"></script>
 <script src="penjelasan.js"></script>
 </body>
 </html>
