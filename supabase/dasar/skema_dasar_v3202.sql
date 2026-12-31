@@ -2061,9 +2061,10 @@ declare c jsonb := '[]'; r jsonb := '[]'; j uuid; u uuid := auth.uid(); a assign
     c := jsonb_build_array(_cek('Bukan pengajuan Anda sendiri', h.requested_by is distinct from u), _cek('Alasan diisi', length(trim(coalesce(h.reason, ''))) >= 5), _cek('Tidak menonaktifkan data', coalesce(h.payload->>'active', 'true') <> 'false' and h.action <> 'delete'));
     r := (select coalesce(jsonb_agg(jsonb_build_array(k, case when h.action = 'update' then coalesce(h.before->>k, 'kosong') || ' menjadi ' else '' end || coalesce(h.payload->>k, 'kosong')) order by k), '[]') from jsonb_object_keys(h.payload) k) || jsonb_build_array(_baris('Alasan', h.reason));
   elsif p_t = 'survey_file' then select * into b from survey_files where id = p_id; j := b.assignment_id; x := coalesce((select result from qaqc_runs where file_id = p_id order by run_at desc limit 1), 'none');
-    if b.metadata ? 'product' then c := jsonb_build_array(_cek('Data sumbernya sudah tervalidasi', not exists (select 1 from survey_files q where q.id = any(coalesce((select array_agg(z::uuid) from jsonb_array_elements_text(b.metadata->'source_file_ids') z), array[b.parent_file_id])) and q.stage not in ('validated', 'approved'))));
+    if b.metadata ? 'product' then c := jsonb_build_array(_cek('Data sumbernya sudah tervalidasi', not exists (select 1 from sumber_berkas(p_id) q where not sumber_sah(q, j)), (select string_agg(coalesce(w.std_name, w.file_name), ', ') from sumber_berkas(p_id) q join survey_files w on w.id = q where not sumber_sah(q, j)))); i := uji_foto(p_id);
+      if i is not null then c := c || _cek('Foto udara sudah diuji titik cek', coalesce((i->>'jumlah')::int, 0) > 0, 'belum ada titik cek; ukur lalu olah ulang'); end if;
     else c := jsonb_build_array(_cek('QA/QC lolos', x not in ('fail', 'none'), case x when 'fail' then 'tidak lolos' when 'none' then 'belum dijalankan' end)); end if;
-    c := c || _cek('Terikat pada job', j is not null); r := jsonb_build_array(_baris('Berkas asal', b.file_name), _baris('Tahap', b.stage || ' menjadi ' || case b.stage when 'processed' then 'validated' else 'approved' end));
+    c := c || _cek('Terikat pada job', j is not null); r := jsonb_build_array(_baris('Berkas asal', b.file_name), _baris('Tahap', b.stage || ' menjadi ' || case when b.stage = 'processed' and (select status from assignments where id = j) is distinct from 'approved' then 'validated' else 'approved' end), _baris('Ketelitian titik cek', case when (i->>'jumlah')::int > 0 then 'RMSE tinggi ' || round((i->>'rmse_m')::numeric, 3) || ' m dari ' || (i->>'jumlah') || ' titik' end));
   elsif p_t = 'design_version' then select to_jsonb(v) || jsonb_build_object('acuan_status', (select status from produk_versi where id = v.acuan_produk_id), 'vol', design_volume(v.banding_eg_id), 'perlu', (select perlu_surface from ref_design_element e join engineering_design g on g.unsur = e.kode where g.id = v.design_id), 'berkas', (select string_agg(nama, ', ') from design_file where version_id = v.id and peran <> 'hasil'), 'lama', (select versi from design_version where design_id = v.design_id and status = 'berlaku')) into i from design_version v where v.id = p_id;
     c := jsonb_build_array(_cek('Berkas desain lolos pemeriksaan', i->>'periksa' in ('lolos', 'tanpa_surface'), (select string_agg(q->>'cek' || ' ' || coalesce(q->>'rincian', ''), '; ') from jsonb_array_elements(case jsonb_typeof(i->'periksa_rincian') when 'array' then i->'periksa_rincian' else '[]' end) q where q->>'hasil' not in ('OK', 'GAGAL'))), _cek('Tanah asli acuan masih berlaku', i->>'acuan_status' is not distinct from 'berlaku' or (i->>'acuan_produk_id' is null and not coalesce((i->>'perlu')::boolean, false))), _cek('Bukan pengajuan Anda sendiri', (i->>'dibuat_oleh')::uuid is distinct from u));
     r := jsonb_build_array(_baris('Berkas', i->>'berkas'), _baris('Tahap', replace(i->>'tahap', '_', ' ')), _baris('Mengganti', 'versi ' || (i->>'lama')), _baris('Pengesahan Engineering', coalesce((i->>'pengesah') || ', ' || (i->>'no_dokumen'), 'belum ada; hanya untuk tahap ' || replace(i->>'tahap', '_', ' '))), _baris('Perubahan', i->>'catatan'), _baris('Terhadap tanah asli', case when i->'vol' <> 'null' then 'galian ' || round((i #>> '{vol,galian_m3}')::numeric) || ' m3, timbunan ' || round((i #>> '{vol,timbunan_m3}')::numeric) || ' m3' end));
@@ -2695,19 +2696,16 @@ select stage into v_stage from survey_files where id = p_id;
 if v_stage = 'raw' then raise exception 'Berkas RAW tidak dinaikkan tahapnya. Buat berkas processed terlebih dahulu.'; end if;
 if p_decision = 'approved' then
 if exists (select 1 from survey_files where id = p_id and metadata ? 'product') then
-if exists (select 1 from survey_files s
-where s.id = any(coalesce((select array_agg(x::uuid) from survey_files f,
-jsonb_array_elements_text(f.metadata->'source_file_ids') x where f.id = p_id),
-array[(select parent_file_id from survey_files where id = p_id)]))
-and s.stage not in ('validated','approved')) then
+if exists (select 1 from sumber_berkas(p_id) q where not sumber_sah(q)) then
 raise exception 'Produk turunan hanya dapat divalidasi bila semua data sumbernya sudah VALIDATED.';
 end if;
 elsif coalesce((select result from qaqc_runs where file_id = p_id order by run_at desc limit 1), 'none') in ('fail','none') then
 raise exception 'Berkas belum lolos QA/QC (hasil terakhir gagal / belum dijalankan).';
 end if;
 if v_stage = 'processed' and v_sh then
-update survey_files set stage = 'validated' where id = p_id;
-update survey_points set stage = 'validated' where file_id = p_id;
+if exists (select 1 from survey_files f join assignments a on a.id = f.assignment_id where f.id = p_id and a.status = 'approved') then v_stage := 'approved'; else v_stage := 'validated'; end if;
+update survey_files set stage = v_stage::data_stage where id = p_id;
+update survey_points set stage = v_stage::data_stage where file_id = p_id;
 elsif v_stage = 'validated' and v_role in ('team_leader','head_geodetic','admin') then
 update survey_files set stage = 'approved' where id = p_id;
 update survey_points set stage = 'approved' where file_id = p_id;
@@ -8677,8 +8675,8 @@ CREATE FUNCTION public.setujui_banyak(p jsonb) RETURNS jsonb
 declare i record; x jsonb; o jsonb := '[]'; begin
   if not is_section_head() then raise exception 'Persetujuan ini wewenang Section Head.'; end if;
   if jsonb_typeof(p) <> 'array' or jsonb_array_length(p) not between 1 and 100 then raise exception 'Pilih 1 sampai 100 hal sekaligus.'; end if;
-  -- berkas sumber lebih dulu, supaya produk turunannya ikut memenuhi syarat dalam satu kali setuju
-  for i in select * from (select distinct q->>'t' t, (q->>'id')::uuid id, coalesce((select metadata ? 'product' from survey_files where id = (q->>'id')::uuid), false) turunan from jsonb_array_elements(p) q) z order by turunan, t, id loop
+  -- berkas sumber lebih dulu, lalu menurut waktu dibuat, supaya produk turunannya ikut memenuhi syarat dalam satu kali setuju
+  for i in select * from (select distinct q->>'t' t, (q->>'id')::uuid id, coalesce((select metadata ? 'product' from survey_files where id = (q->>'id')::uuid), false) turunan, (select uploaded_at from survey_files where id = (q->>'id')::uuid) waktu from jsonb_array_elements(p) q) z order by turunan, z.waktu nulls first, t, id loop
     begin
       if not exists (select 1 from v_review_queue where entity_type = i.t and entity_id = i.id) then raise exception 'Sudah diputuskan atau tidak lagi menunggu.'; end if;
       x := cek_satu(i.t, i.id); if not (x->>'siap')::boolean then raise exception 'Belum terpenuhi: %. Putuskan satu per satu.', (select string_agg(q->>'t', ', ') from jsonb_array_elements(x->'cek') q where not (q->>'ok')::boolean); end if;
@@ -8962,6 +8960,34 @@ begin
   end if;
   update assignments set status = 'submitted', submitted_at = now(), submit_note = nullif(trim(p_note), ''), updated_at = now() where id = p_assignment;
 end $$;
+
+
+--
+-- Name: sumber_berkas(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.sumber_berkas(p uuid) RETURNS SETOF uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select distinct u from survey_files f cross join lateral unnest(coalesce((select array_agg(z::uuid) from jsonb_array_elements_text(case jsonb_typeof(f.metadata->'source_file_ids') when 'array' then f.metadata->'source_file_ids' else '[]' end) z), array[f.parent_file_id])) u where f.id = p and u is not null $$;
+
+
+--
+-- Name: sumber_sah(uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.sumber_sah(p uuid, p_job uuid DEFAULT NULL::uuid, p_dalam integer DEFAULT 0) RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare f survey_files%rowtype; begin
+  select * into f from survey_files where id = p; if f.id is null or p_dalam > 5 then return false; end if;
+  if f.stage in ('validated', 'approved') then return true; end if;
+  if f.stage = 'raw' then return f.validasi is distinct from 'ditahan' and not exists (select 1 from survey_points s where s.file_id = p) and upper(coalesce(f.format, '')) not in ('CSV', 'TXT', 'PNT', 'XLS', 'XLSX'); end if;
+  if p_job is null or f.assignment_id is distinct from p_job then return false; end if;
+  if f.metadata ? 'product' then return not exists (select 1 from sumber_berkas(p) q where not sumber_sah(q, p_job, p_dalam + 1)); end if;
+  return coalesce((select result from qaqc_runs where file_id = p order by run_at desc limit 1), 'none') not in ('fail', 'none'); end $$;
 
 
 --
@@ -9713,6 +9739,17 @@ CREATE FUNCTION public.tugas_data_kerja() RETURNS jsonb
     AS $$
   select coalesce(jsonb_agg(to_jsonb(q) order by q.mulai desc, q.tgl), '[]') from (select a.id, a.job_code as kode, a.title as judul, pf.full_name as pic, a.work_date as tgl, a.due_date as tenggat, k.kurang, a.kerja #>> '{lapangan,mulai}' is not null as mulai, a.kerja #>> '{data_kerja,alasan}' as alasan from assignments a left join profiles pf on pf.id = a.assigned_to cross join lateral (select input_kurang(a.id) as kurang) k
     where (is_section_head() or has_role('data_processor')) and a.category = 'lapangan' and a.job_approval = 'approved' and a.status in ('planned','in_progress','returned') and a.kerja #>> '{lapangan,selesai}' is null and cardinality(k.kurang) > 0 and a.id in (select visible_jobs())) q $$;
+
+
+--
+-- Name: uji_foto(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.uji_foto(p uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(s.stats #> '{uav,uji}', '{}') from survey_files f join surfaces s on s.id::text = f.metadata->>'surface_id' where f.id = p and s.stats ? 'uav' $$;
 
 
 --
@@ -33352,6 +33389,22 @@ GRANT ALL ON FUNCTION public.submit_job(p_assignment uuid, p_note text) TO authe
 
 
 --
+-- Name: FUNCTION sumber_berkas(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.sumber_berkas(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.sumber_berkas(p uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION sumber_sah(p uuid, p_job uuid, p_dalam integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.sumber_sah(p uuid, p_job uuid, p_dalam integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.sumber_sah(p uuid, p_job uuid, p_dalam integer) TO service_role;
+
+
+--
 -- Name: FUNCTION surface_contours_geojson(p_surface uuid, p_major_only boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -33676,6 +33729,14 @@ GRANT ALL ON FUNCTION public.trg_sesi() TO service_role;
 REVOKE ALL ON FUNCTION public.tugas_data_kerja() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.tugas_data_kerja() TO authenticated;
 GRANT ALL ON FUNCTION public.tugas_data_kerja() TO service_role;
+
+
+--
+-- Name: FUNCTION uji_foto(p uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.uji_foto(p uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.uji_foto(p uuid) TO service_role;
 
 
 --

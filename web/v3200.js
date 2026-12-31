@@ -66,6 +66,11 @@ window.kirimv320 = async () => { const D = V320.X, T = D.versi.find(v => v.statu
 
 // istilah Inggris halaman ini; ditulis di sini supaya perubahan Portal tidak memicu APK baru
 if (window.KAMUS_EN) Object.assign(KAMUS_EN, Object.fromEntries(`Desain acuan|Reference design
+Foto udara sudah diuji titik cek|Aerial survey checked against check points
+belum ada titik cek; ukur lalu olah ulang|no check points; survey them, then reprocess
+Ketelitian titik cek|Check point accuracy
+Belum ada desain. Tekan Buka desain baru, lalu Data Processing mengirim versi pertamanya.|No design yet. Press Open a new design, then Data Processing sends its first version.
+Belum ada desain. Section Head membuka desain lebih dulu.|No design yet. The Section Head opens a design first.
 Desain acuan dari Engineering|Reference design from Engineering
 Desain dibuat dan disahkan Engineering. Di sini hanya versi yang dipakai tim survey sebagai acuan geometri dan elevasi.|Designs are made and certified by Engineering. This page only holds the version the survey team uses as its geometry and elevation reference.
 Acuan berlaku|Current reference

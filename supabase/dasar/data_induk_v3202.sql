@@ -22,20 +22,20 @@ SET row_security = off;
 -- Data for Name: app_setting; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.app_setting VALUES ('usulan_job', 'false', '2026-12-31 07:31:25.338283+00');
-INSERT INTO public.app_setting VALUES ('bagian_mulai', '"2026-12-31 07:31:25.624664+00"', '2026-12-31 07:31:25.624664+00');
-INSERT INTO public.app_setting VALUES ('izin_koordinat', '{"ya": false}', '2026-12-31 07:31:26.342096+00');
-INSERT INTO public.app_setting VALUES ('tukar_akhir_pekan', 'true', '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.app_setting VALUES ('libur_v230', 'true', '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.app_setting VALUES ('batas_mb', '{"db": 500, "berkas": 1000}', '2026-12-31 07:31:26.804728+00');
-INSERT INTO public.app_setting VALUES ('versi_android', '{"url": "https://github.com/herdiprasetyolippoland-eng/lgip/releases/download/field-build-39/LGIP-Field-39.apk", "aktif": true, "versi": "2.4.0"}', '2026-12-31 07:31:26.80776+00');
-INSERT INTO public.app_setting VALUES ('versi', '"2.4.0"', '2026-12-31 07:31:26.808287+00');
-INSERT INTO public.app_setting VALUES ('job_wajib_wo', 'true', '2026-12-31 07:31:27.039476+00');
-INSERT INTO public.app_setting VALUES ('param_mode', '"peringatan"', '2026-12-31 07:31:27.329433+00');
-INSERT INTO public.app_setting VALUES ('validasi_mode', '"catat"', '2026-12-31 07:31:27.364482+00');
-INSERT INTO public.app_setting VALUES ('jam_kerja', '{"jam": 8, "mulai": "08:30", "selesai": "17:30", "istirahat_mulai": "12:00", "istirahat_selesai": "13:00"}', '2026-12-31 07:31:27.476143+00');
-INSERT INTO public.app_setting VALUES ('retensi_mode', '"hitung"', '2026-12-31 07:31:27.55188+00');
-INSERT INTO public.app_setting VALUES ('pengingat_selesai', '{"aktif": true, "setelah_kirim_menit": 60}', '2026-12-31 07:31:28.166472+00');
+INSERT INTO public.app_setting VALUES ('usulan_job', 'false', '2026-12-31 07:59:16.757523+00');
+INSERT INTO public.app_setting VALUES ('bagian_mulai', '"2026-12-31 07:59:17.057661+00"', '2026-12-31 07:59:17.057661+00');
+INSERT INTO public.app_setting VALUES ('izin_koordinat', '{"ya": false}', '2026-12-31 07:59:17.830415+00');
+INSERT INTO public.app_setting VALUES ('tukar_akhir_pekan', 'true', '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.app_setting VALUES ('libur_v230', 'true', '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.app_setting VALUES ('batas_mb', '{"db": 500, "berkas": 1000}', '2026-12-31 07:59:18.388194+00');
+INSERT INTO public.app_setting VALUES ('versi_android', '{"url": "https://github.com/herdiprasetyolippoland-eng/lgip/releases/download/field-build-39/LGIP-Field-39.apk", "aktif": true, "versi": "2.4.0"}', '2026-12-31 07:59:18.392011+00');
+INSERT INTO public.app_setting VALUES ('versi', '"2.4.0"', '2026-12-31 07:59:18.392963+00');
+INSERT INTO public.app_setting VALUES ('job_wajib_wo', 'true', '2026-12-31 07:59:18.647311+00');
+INSERT INTO public.app_setting VALUES ('param_mode', '"peringatan"', '2026-12-31 07:59:18.960435+00');
+INSERT INTO public.app_setting VALUES ('validasi_mode', '"catat"', '2026-12-31 07:59:18.996329+00');
+INSERT INTO public.app_setting VALUES ('jam_kerja', '{"jam": 8, "mulai": "08:30", "selesai": "17:30", "istirahat_mulai": "12:00", "istirahat_selesai": "13:00"}', '2026-12-31 07:59:19.119666+00');
+INSERT INTO public.app_setting VALUES ('retensi_mode', '"hitung"', '2026-12-31 07:59:19.204052+00');
+INSERT INTO public.app_setting VALUES ('pengingat_selesai', '{"aktif": true, "setelah_kirim_menit": 60}', '2026-12-31 07:59:19.90001+00');
 
 
 --
@@ -368,28 +368,28 @@ INSERT INTO public.ref_job_bagian VALUES ('stake_out', 'raw', 'wajib', 'Hasil st
 -- Data for Name: ref_job_opsi; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.ref_job_opsi VALUES ('11ca2cbc-df8f-413a-823b-26d33cc7ed60', 'type', 'SM', 'Survey Measurement', 1, true, 'ukur', NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('4f907fee-212e-43da-99b8-02bd018813ae', 'type', 'SO', 'Stakeout Measurement', 2, true, 'stakeout', NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('dc2c6a25-649e-4b3c-9aca-07b9862a89a9', 'object', 'LBD', 'Land Boundary', 1, true, NULL, 'batas', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('d75fff61-2adc-4063-b8b2-544bb601abf0', 'object', 'SBP', 'Siteplan / Sellable Boundary Plan', 2, true, NULL, 'verifikasi', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('b1bc96a3-870b-4100-a073-70725af6fba3', 'object', 'MC0', 'MC(0)', 3, true, NULL, 'topografi', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('aa2f86f7-2ea0-44c0-92cd-2e399a3ae385', 'object', 'MCO', 'MC (Opname)', 4, true, NULL, 'volume', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('61812c25-afa2-4841-a690-943638f51359', 'object', 'ASB', 'As Built', 5, true, NULL, 'as_built', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('1ff31159-32d6-4ff9-8f23-ca6e67410359', 'object', 'BWP', 'Bouwplank', 6, true, NULL, 'bouwplank', 'bouwplank', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('b8fc2891-74d6-4372-92fc-a625da29c8d6', 'object', 'UTL', 'Utilitas', 7, true, NULL, 'utilitas', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('ba8e6dc2-9cd4-4d5d-b8a9-93ada37e11af', 'object', 'IRD', 'Internal Road', 8, true, NULL, 'topografi', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.128419+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('5f911ae3-dd85-4a99-a94a-b95e4f72ac4e', 'object', 'RKL', 'Rekonsiliasi Landbank', 9, true, NULL, 'batas', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.210621+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('f433303b-79dd-4319-9d3b-9271881b6716', 'object', 'TPO', 'Topografi Original', 10, true, NULL, 'topografi', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.210621+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('4c002a3c-406b-4dd8-8371-ff7b3c3872e0', 'object', 'IEX', 'Infrastruktur Existing', 11, true, NULL, 'utilitas', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.210621+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('620622b8-6f4d-46b9-b5b3-5b4250ac54b8', 'object', 'STR', 'Serah Terima Lahan Residensial / Microcell', 12, true, NULL, 'as_built', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.210621+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('81cc3b72-0a67-4f65-8419-fdfd5113d85b', 'object', 'STM', 'Serah Terima Lahan Macro Grading', 13, true, NULL, 'volume', 'stake_out', NULL, NULL, '2026-12-31 07:31:26.210621+00', NULL);
-INSERT INTO public.ref_job_opsi VALUES ('4afd9765-d65e-4da8-a619-6b78c13128af', 'klasifikasi', 'TOP', 'Topographic Survey', 2, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', 2);
-INSERT INTO public.ref_job_opsi VALUES ('f1fd5296-e578-47ce-adc1-1efc2d55b8b5', 'klasifikasi', 'ENG', 'Engineering & Infrastructure', 4, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', 3);
-INSERT INTO public.ref_job_opsi VALUES ('b2f8458f-f66c-487c-94c6-ede739fb7d22', 'klasifikasi', 'LAC', 'Land Acquisition / Landbank', 1, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', 1);
-INSERT INTO public.ref_job_opsi VALUES ('6f36d2b7-debf-4b16-98ba-6ae9599e970b', 'klasifikasi', 'MPL', 'Masterplanning Support', 3, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', 1);
-INSERT INTO public.ref_job_opsi VALUES ('08d60fcd-96e4-4905-acda-b53c758fe301', 'klasifikasi', 'PROJ', 'Construction Monitoring', 5, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', 4);
-INSERT INTO public.ref_job_opsi VALUES ('4c182abd-0076-4a66-8894-1e67cf57e5a1', 'klasifikasi', 'DBS', 'Survey Database', 6, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:31:26.128419+00', 2);
-INSERT INTO public.ref_job_opsi VALUES ('02ec249b-bf93-4c56-b3f9-614f7763675e', 'klasifikasi', 'ORIG', 'Topography Original', 2, true, NULL, NULL, NULL, 'Area yang belum punya data lapangan atau pemutakhiran topografi; dasar untuk masterplanning dan engineering sesudahnya. Bukan untuk MC(0) atau opname pada fase konstruksi.', NULL, '2026-12-31 07:31:27.645365+00', 2);
+INSERT INTO public.ref_job_opsi VALUES ('cb28fe0d-298e-4a0f-a1bd-b163c8d335ef', 'type', 'SM', 'Survey Measurement', 1, true, 'ukur', NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('29193e4a-ffb9-4a6a-b23a-24e2d0b28d45', 'type', 'SO', 'Stakeout Measurement', 2, true, 'stakeout', NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('c28b5e50-fb39-4b53-92dd-88d0b197486e', 'object', 'LBD', 'Land Boundary', 1, true, NULL, 'batas', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('5d4c9206-e4fd-4af6-aba8-5d35cdf0cbb6', 'object', 'SBP', 'Siteplan / Sellable Boundary Plan', 2, true, NULL, 'verifikasi', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('3604d5af-41de-47ab-ab3a-8e5ff0f5e1bc', 'object', 'MC0', 'MC(0)', 3, true, NULL, 'topografi', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('2125148d-1daf-4ec6-86e6-424a27c139ec', 'object', 'MCO', 'MC (Opname)', 4, true, NULL, 'volume', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('13089cbe-2213-415c-9b0d-6158ee1f6c7c', 'object', 'ASB', 'As Built', 5, true, NULL, 'as_built', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('7a062687-91e0-47d9-ba24-4e1db2dcfa01', 'object', 'BWP', 'Bouwplank', 6, true, NULL, 'bouwplank', 'bouwplank', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('894903cb-8181-4111-a022-a550eede15a6', 'object', 'UTL', 'Utilitas', 7, true, NULL, 'utilitas', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('7954ebf0-64be-42e5-852c-6be7cb3d59d9', 'object', 'IRD', 'Internal Road', 8, true, NULL, 'topografi', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.580276+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('939b8f77-d756-4b34-8fb0-df69fee29687', 'object', 'RKL', 'Rekonsiliasi Landbank', 9, true, NULL, 'batas', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.684909+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('d76d33bb-80ef-4854-90ea-217c2d812ff7', 'object', 'TPO', 'Topografi Original', 10, true, NULL, 'topografi', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.684909+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('afce0778-b890-418d-8b46-b2930324e23d', 'object', 'IEX', 'Infrastruktur Existing', 11, true, NULL, 'utilitas', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.684909+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('800e64f4-906e-4067-98fb-d6e7d19cd7a0', 'object', 'STR', 'Serah Terima Lahan Residensial / Microcell', 12, true, NULL, 'as_built', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.684909+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('31543a0a-beff-4a28-a064-b8a3bd710308', 'object', 'STM', 'Serah Terima Lahan Macro Grading', 13, true, NULL, 'volume', 'stake_out', NULL, NULL, '2026-12-31 07:59:17.684909+00', NULL);
+INSERT INTO public.ref_job_opsi VALUES ('598eabe3-3173-4656-a462-667a3f052004', 'klasifikasi', 'TOP', 'Topographic Survey', 2, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', 2);
+INSERT INTO public.ref_job_opsi VALUES ('bc146c4b-f83a-4c90-b655-0c26dc0a23c7', 'klasifikasi', 'ENG', 'Engineering & Infrastructure', 4, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', 3);
+INSERT INTO public.ref_job_opsi VALUES ('8420f55c-daa5-46d7-9d6c-79d06d86a6bf', 'klasifikasi', 'LAC', 'Land Acquisition / Landbank', 1, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', 1);
+INSERT INTO public.ref_job_opsi VALUES ('f9115d0f-b9f5-4b9e-9c50-e26bb9374798', 'klasifikasi', 'MPL', 'Masterplanning Support', 3, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', 1);
+INSERT INTO public.ref_job_opsi VALUES ('0ba49968-b3e9-4fd3-b3b2-6b1cff7b9696', 'klasifikasi', 'PROJ', 'Construction Monitoring', 5, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', 4);
+INSERT INTO public.ref_job_opsi VALUES ('a4095d58-218e-42c0-a871-969070205e49', 'klasifikasi', 'DBS', 'Survey Database', 6, true, NULL, NULL, NULL, NULL, NULL, '2026-12-31 07:59:17.580276+00', 2);
+INSERT INTO public.ref_job_opsi VALUES ('d5785189-a8af-4e9b-95d3-b0eac421cfd8', 'klasifikasi', 'ORIG', 'Topography Original', 2, true, NULL, NULL, NULL, 'Area yang belum punya data lapangan atau pemutakhiran topografi; dasar untuk masterplanning dan engineering sesudahnya. Bukan untuk MC(0) atau opname pada fase konstruksi.', NULL, '2026-12-31 07:59:19.30966+00', 2);
 
 
 --
@@ -537,33 +537,33 @@ INSERT INTO public.ref_klas_blok VALUES ('AD', 'Active Development Project', 'Ac
 -- Data for Name: ref_libur; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.ref_libur VALUES ('2026-12-25', 'Hari Raya Natal', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-01-01', 'Tahun Baru 2027', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-01-05', 'Isra Mikraj 1448 H', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-02-06', 'Tahun Baru Imlek 2578', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-08', 'Hari Suci Nyepi', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-10', 'Idulfitri 1448 H', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-11', 'Idulfitri 1448 H, hari kedua', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-26', 'Wafat Yesus Kristus', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-28', 'Paskah', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-05-01', 'Hari Buruh Internasional', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-05-06', 'Kenaikan Yesus Kristus', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-05-17', 'Iduladha 1448 H', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-05-20', 'Hari Raya Waisak 2571', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-06-01', 'Hari Lahir Pancasila', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-06-06', 'Tahun Baru Islam 1449 H', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-08-15', 'Maulid Nabi Muhammad SAW', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-08-17', 'Hari Kemerdekaan', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-12-25', 'Hari Raya Natal', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-12-26', 'Isra Mikraj 1449 H', 'nasional', true, NULL, '2026-12-31 07:31:26.641801+00');
-INSERT INTO public.ref_libur VALUES ('2027-02-05', 'Cuti bersama Imlek', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-09', 'Cuti bersama Idulfitri', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-12', 'Cuti bersama Idulfitri', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-15', 'Cuti bersama Idulfitri', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.ref_libur VALUES ('2027-03-25', 'Cuti bersama Wafat Yesus Kristus', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.ref_libur VALUES ('2027-05-18', 'Cuti bersama Iduladha', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.ref_libur VALUES ('2027-05-19', 'Cuti bersama Waisak', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
-INSERT INTO public.ref_libur VALUES ('2027-12-24', 'Cuti bersama Natal', 'cuti_bersama', true, NULL, '2026-12-31 07:31:26.752603+00');
+INSERT INTO public.ref_libur VALUES ('2026-12-25', 'Hari Raya Natal', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-01-01', 'Tahun Baru 2027', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-01-05', 'Isra Mikraj 1448 H', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-02-06', 'Tahun Baru Imlek 2578', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-08', 'Hari Suci Nyepi', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-10', 'Idulfitri 1448 H', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-11', 'Idulfitri 1448 H, hari kedua', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-26', 'Wafat Yesus Kristus', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-28', 'Paskah', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-05-01', 'Hari Buruh Internasional', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-05-06', 'Kenaikan Yesus Kristus', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-05-17', 'Iduladha 1448 H', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-05-20', 'Hari Raya Waisak 2571', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-06-01', 'Hari Lahir Pancasila', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-06-06', 'Tahun Baru Islam 1449 H', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-08-15', 'Maulid Nabi Muhammad SAW', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-08-17', 'Hari Kemerdekaan', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-12-25', 'Hari Raya Natal', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-12-26', 'Isra Mikraj 1449 H', 'nasional', true, NULL, '2026-12-31 07:59:18.208444+00');
+INSERT INTO public.ref_libur VALUES ('2027-02-05', 'Cuti bersama Imlek', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-09', 'Cuti bersama Idulfitri', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-12', 'Cuti bersama Idulfitri', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-15', 'Cuti bersama Idulfitri', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.ref_libur VALUES ('2027-03-25', 'Cuti bersama Wafat Yesus Kristus', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.ref_libur VALUES ('2027-05-18', 'Cuti bersama Iduladha', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.ref_libur VALUES ('2027-05-19', 'Cuti bersama Waisak', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
+INSERT INTO public.ref_libur VALUES ('2027-12-24', 'Cuti bersama Natal', 'cuti_bersama', true, NULL, '2026-12-31 07:59:18.329846+00');
 
 
 --
@@ -789,34 +789,35 @@ INSERT INTO public.skema_migrasi VALUES (54, '54_v281.sql', '314614c744a72c0ae3b
 INSERT INTO public.skema_migrasi VALUES (55, '55_v282.sql', '03195d391eaa3e116919c0ca300c3ca0979aae940c67da0a4897cd60082edf6f', NULL, NULL, 'dijalankan sebelum buku migrasi ada');
 INSERT INTO public.skema_migrasi VALUES (56, '56_v283.sql', 'b80ffadd528ac501637a44827cf84cd7c8f38213aa92fa90a01f1105c6ee689f', NULL, NULL, 'dijalankan sebelum buku migrasi ada');
 INSERT INTO public.skema_migrasi VALUES (57, '57_v284.sql', 'e1afd4aac3f3143121d67a951ab7aeed461c81daefee2f23061a7666f02b0b88', NULL, NULL, 'dijalankan sebelum buku migrasi ada');
-INSERT INTO public.skema_migrasi VALUES (58, '58_v290.sql', NULL, '2026-12-31 07:31:27.204742+00', 'postgres', 'fondasi skema: buku migrasi, tahap baku, peristiwa job, indeks, kamus data');
-INSERT INTO public.skema_migrasi VALUES (59, '59_v291.sql', NULL, '2026-12-31 07:31:27.244452+00', 'postgres', 'wilayah kerja Regional, Kawasan, Blok dan klasifikasi blok');
-INSERT INTO public.skema_migrasi VALUES (60, '60_v292.sql', NULL, '2026-12-31 07:31:27.288298+00', 'postgres', 'batas poligon blok berkelas, pemeriksaan otomatis, pengesahan, data sintetis');
-INSERT INTO public.skema_migrasi VALUES (61, '61_v300.sql', NULL, '2026-12-31 07:31:27.335871+00', 'postgres', 'Tahap 1 worker: parameter sah, golongan galat, batas ulang, tinjauan Section Head, notifikasi olah');
-INSERT INTO public.skema_migrasi VALUES (62, '62_v310.sql', NULL, '2026-12-31 07:31:27.371044+00', 'postgres', 'Tahap 1 paket 1.5: validasi baca berkas, gerbang sebelum QA/QC, pelepasan oleh Section Head');
-INSERT INTO public.skema_migrasi VALUES (63, '63_v320.sql', NULL, '2026-12-31 07:31:27.423756+00', 'postgres', 'Satu sumber tahap job, fase 1: persen per tahap, tahap siap ukur, pemicu peristiwa dilengkapi, penyelaras harian, kolom tahap di v_job_stage dan v_job_board');
-INSERT INTO public.skema_migrasi VALUES (64, '64_v330.sql', NULL, '2026-12-31 07:31:27.451357+00', 'postgres', 'Perbaikan uji terima: laporan pengolahan ditolak bila data ukur mentah belum diperiksa QA/QC server; jam kerja laporan harian paling banyak 16 jam');
-INSERT INTO public.skema_migrasi VALUES (65, '65_v331.sql', NULL, '2026-12-31 07:31:27.480316+00', 'postgres', 'Laporan harian Data Processing sebagai catatan harian saja: jam kerja baku 8 jam, lembur tidak dihitung, angka hasil job tidak lagi dibawa laporan harian');
-INSERT INTO public.skema_migrasi VALUES (66, '66_v340.sql', NULL, '2026-12-31 07:31:27.522552+00', 'postgres', 'Satu sumber tahap job, fase 2 sampai 4: kolom tahap lama diturunkan dari ref_tahap, job_base_stage dan job_pct dihapus');
-INSERT INTO public.skema_migrasi VALUES (67, '67_v340.sql', NULL, '2026-12-31 07:31:27.555162+00', 'postgres', 'Aturan retensi catatan: ref_retensi, retensi_jalankan mingguan, mode awal hanya menghitung');
-INSERT INTO public.skema_migrasi VALUES (68, '68_v341.sql', NULL, '2026-12-31 07:31:27.582986+00', 'postgres', 'Versi olah mempertahankan urutan ukur titik, supaya breakline tersambung benar');
-INSERT INTO public.skema_migrasi VALUES (69, '69_v350.sql', NULL, '2026-12-31 07:31:27.620483+00', 'postgres', 'Paket 2.1: syarat data per jenis pekerjaan, kode patok, selisih stakeout, titik rencana wajib');
-INSERT INTO public.skema_migrasi VALUES (70, '70_v360.sql', NULL, '2026-12-31 07:31:27.664431+00', 'postgres', 'Paket 2.2 langkah 1 dan 2: prioritas di Data induk, kolom hitungan job dijaga, pemeriksaan kolom');
-INSERT INTO public.skema_migrasi VALUES (71, '71_v380.sql', NULL, '2026-12-31 07:31:27.702594+00', 'postgres', 'Alat terrain untuk Data Prosesor: tepi surface, uji titik cek, catatan ukur ulang');
-INSERT INTO public.skema_migrasi VALUES (72, '72_v390.sql', NULL, '2026-12-31 07:31:27.757731+00', 'postgres', 'Paket 2.3: alat pada posisi dan berkas, jarak posisi, titik resmi KPI, aturan perimeter');
-INSERT INTO public.skema_migrasi VALUES (73, '73_v3100.sql', NULL, '2026-12-31 07:31:27.832794+00', 'postgres', 'Paket 2.6a dan 2.5a: integritas, satu pemulihan pekerjaan, hak fungsi, indeks spasial, data induk CRS dan datum, batas kerja');
-INSERT INTO public.skema_migrasi VALUES (74, '74_v3110.sql', NULL, '2026-12-31 07:31:27.861502+00', 'postgres', 'Paket 2.4 kode regional job dan proyek baru; bekal perimeter dan jarak untuk APK build 51');
-INSERT INTO public.skema_migrasi VALUES (75, '75_v3120.sql', NULL, '2026-12-31 07:31:27.894568+00', 'postgres', 'Layer acuan raster, KMZ, LandXML; foto udara; saringan lahan; gorong-gorong; ringkasan dan tumpang tindih blok');
-INSERT INTO public.skema_migrasi VALUES (76, '76_v3121.sql', NULL, '2026-12-31 07:31:27.919761+00', 'postgres', 'Pemicu langsung worker dengan izin Actions saja; kunci di Vault');
-INSERT INTO public.skema_migrasi VALUES (77, '77_v3122.sql', NULL, '2026-12-31 07:31:27.946256+00', 'postgres', 'Paket 2.2 langkah 3: kolom lama job dihapus');
-INSERT INTO public.skema_migrasi VALUES (78, '78_v3123.sql', NULL, '2026-12-31 07:31:27.991205+00', 'postgres', 'Jam kerja kosong tidak lagi dihitung 24 jam');
-INSERT INTO public.skema_migrasi VALUES (79, '79_v3130.sql', NULL, '2026-12-31 07:31:28.016792+00', 'postgres', 'Paket 3.2: dataset pengukuran dan versi produk');
-INSERT INTO public.skema_migrasi VALUES (80, '80_v3140.sql', NULL, '2026-12-31 07:31:28.073907+00', 'postgres', 'Nama berkas RAW dan PROCC; kode unik P01; berkas, titik, dan luas dihitung dari data');
-INSERT INTO public.skema_migrasi VALUES (81, '81_v3150.sql', NULL, '2026-12-31 07:31:28.11659+00', 'postgres', 'Laporan harian otomatis dari Job Mulai sampai Job Selesai');
-INSERT INTO public.skema_migrasi VALUES (82, '82_v3160.sql', NULL, '2026-12-31 07:31:28.166472+00', 'postgres', 'Pengingat Job Selesai yang belum ditekan');
-INSERT INTO public.skema_migrasi VALUES (83, '83_v3170.sql', NULL, '2026-12-31 07:31:28.197508+00', 'postgres', 'Daftar periksa persetujuan Section Head');
-INSERT INTO public.skema_migrasi VALUES (84, '84_v3180.sql', NULL, '2026-12-31 07:31:28.228501+00', 'postgres', 'APK baru langsung meminta pembaruan ke HP tim');
-INSERT INTO public.skema_migrasi VALUES (85, '85_v3200.sql', NULL, '2026-12-31 07:31:28.259801+00', 'postgres', 'Paket 4.1: desain acuan dan versinya, grading');
+INSERT INTO public.skema_migrasi VALUES (58, '58_v290.sql', NULL, '2026-12-31 07:59:18.825112+00', 'postgres', 'fondasi skema: buku migrasi, tahap baku, peristiwa job, indeks, kamus data');
+INSERT INTO public.skema_migrasi VALUES (59, '59_v291.sql', NULL, '2026-12-31 07:59:18.869795+00', 'postgres', 'wilayah kerja Regional, Kawasan, Blok dan klasifikasi blok');
+INSERT INTO public.skema_migrasi VALUES (60, '60_v292.sql', NULL, '2026-12-31 07:59:18.917345+00', 'postgres', 'batas poligon blok berkelas, pemeriksaan otomatis, pengesahan, data sintetis');
+INSERT INTO public.skema_migrasi VALUES (61, '61_v300.sql', NULL, '2026-12-31 07:59:18.967196+00', 'postgres', 'Tahap 1 worker: parameter sah, golongan galat, batas ulang, tinjauan Section Head, notifikasi olah');
+INSERT INTO public.skema_migrasi VALUES (62, '62_v310.sql', NULL, '2026-12-31 07:59:19.003473+00', 'postgres', 'Tahap 1 paket 1.5: validasi baca berkas, gerbang sebelum QA/QC, pelepasan oleh Section Head');
+INSERT INTO public.skema_migrasi VALUES (63, '63_v320.sql', NULL, '2026-12-31 07:59:19.063515+00', 'postgres', 'Satu sumber tahap job, fase 1: persen per tahap, tahap siap ukur, pemicu peristiwa dilengkapi, penyelaras harian, kolom tahap di v_job_stage dan v_job_board');
+INSERT INTO public.skema_migrasi VALUES (64, '64_v330.sql', NULL, '2026-12-31 07:59:19.093775+00', 'postgres', 'Perbaikan uji terima: laporan pengolahan ditolak bila data ukur mentah belum diperiksa QA/QC server; jam kerja laporan harian paling banyak 16 jam');
+INSERT INTO public.skema_migrasi VALUES (65, '65_v331.sql', NULL, '2026-12-31 07:59:19.1245+00', 'postgres', 'Laporan harian Data Processing sebagai catatan harian saja: jam kerja baku 8 jam, lembur tidak dihitung, angka hasil job tidak lagi dibawa laporan harian');
+INSERT INTO public.skema_migrasi VALUES (66, '66_v340.sql', NULL, '2026-12-31 07:59:19.171278+00', 'postgres', 'Satu sumber tahap job, fase 2 sampai 4: kolom tahap lama diturunkan dari ref_tahap, job_base_stage dan job_pct dihapus');
+INSERT INTO public.skema_migrasi VALUES (67, '67_v340.sql', NULL, '2026-12-31 07:59:19.20765+00', 'postgres', 'Aturan retensi catatan: ref_retensi, retensi_jalankan mingguan, mode awal hanya menghitung');
+INSERT INTO public.skema_migrasi VALUES (68, '68_v341.sql', NULL, '2026-12-31 07:59:19.240921+00', 'postgres', 'Versi olah mempertahankan urutan ukur titik, supaya breakline tersambung benar');
+INSERT INTO public.skema_migrasi VALUES (69, '69_v350.sql', NULL, '2026-12-31 07:59:19.282835+00', 'postgres', 'Paket 2.1: syarat data per jenis pekerjaan, kode patok, selisih stakeout, titik rencana wajib');
+INSERT INTO public.skema_migrasi VALUES (70, '70_v360.sql', NULL, '2026-12-31 07:59:19.330323+00', 'postgres', 'Paket 2.2 langkah 1 dan 2: prioritas di Data induk, kolom hitungan job dijaga, pemeriksaan kolom');
+INSERT INTO public.skema_migrasi VALUES (71, '71_v380.sql', NULL, '2026-12-31 07:59:19.372701+00', 'postgres', 'Alat terrain untuk Data Prosesor: tepi surface, uji titik cek, catatan ukur ulang');
+INSERT INTO public.skema_migrasi VALUES (72, '72_v390.sql', NULL, '2026-12-31 07:59:19.43601+00', 'postgres', 'Paket 2.3: alat pada posisi dan berkas, jarak posisi, titik resmi KPI, aturan perimeter');
+INSERT INTO public.skema_migrasi VALUES (73, '73_v3100.sql', NULL, '2026-12-31 07:59:19.517443+00', 'postgres', 'Paket 2.6a dan 2.5a: integritas, satu pemulihan pekerjaan, hak fungsi, indeks spasial, data induk CRS dan datum, batas kerja');
+INSERT INTO public.skema_migrasi VALUES (74, '74_v3110.sql', NULL, '2026-12-31 07:59:19.550104+00', 'postgres', 'Paket 2.4 kode regional job dan proyek baru; bekal perimeter dan jarak untuk APK build 51');
+INSERT INTO public.skema_migrasi VALUES (75, '75_v3120.sql', NULL, '2026-12-31 07:59:19.590303+00', 'postgres', 'Layer acuan raster, KMZ, LandXML; foto udara; saringan lahan; gorong-gorong; ringkasan dan tumpang tindih blok');
+INSERT INTO public.skema_migrasi VALUES (76, '76_v3121.sql', NULL, '2026-12-31 07:59:19.617203+00', 'postgres', 'Pemicu langsung worker dengan izin Actions saja; kunci di Vault');
+INSERT INTO public.skema_migrasi VALUES (77, '77_v3122.sql', NULL, '2026-12-31 07:59:19.648819+00', 'postgres', 'Paket 2.2 langkah 3: kolom lama job dihapus');
+INSERT INTO public.skema_migrasi VALUES (78, '78_v3123.sql', NULL, '2026-12-31 07:59:19.70739+00', 'postgres', 'Jam kerja kosong tidak lagi dihitung 24 jam');
+INSERT INTO public.skema_migrasi VALUES (79, '79_v3130.sql', NULL, '2026-12-31 07:59:19.741705+00', 'postgres', 'Paket 3.2: dataset pengukuran dan versi produk');
+INSERT INTO public.skema_migrasi VALUES (80, '80_v3140.sql', NULL, '2026-12-31 07:59:19.802413+00', 'postgres', 'Nama berkas RAW dan PROCC; kode unik P01; berkas, titik, dan luas dihitung dari data');
+INSERT INTO public.skema_migrasi VALUES (81, '81_v3150.sql', NULL, '2026-12-31 07:59:19.849033+00', 'postgres', 'Laporan harian otomatis dari Job Mulai sampai Job Selesai');
+INSERT INTO public.skema_migrasi VALUES (82, '82_v3160.sql', NULL, '2026-12-31 07:59:19.90001+00', 'postgres', 'Pengingat Job Selesai yang belum ditekan');
+INSERT INTO public.skema_migrasi VALUES (83, '83_v3170.sql', NULL, '2026-12-31 07:59:19.932991+00', 'postgres', 'Daftar periksa persetujuan Section Head');
+INSERT INTO public.skema_migrasi VALUES (84, '84_v3180.sql', NULL, '2026-12-31 07:59:19.970594+00', 'postgres', 'APK baru langsung meminta pembaruan ke HP tim');
+INSERT INTO public.skema_migrasi VALUES (85, '85_v3200.sql', NULL, '2026-12-31 07:59:20.00422+00', 'postgres', 'Paket 4.1: desain acuan dan versinya, grading');
+INSERT INTO public.skema_migrasi VALUES (86, '86_v3202.sql', NULL, '2026-12-31 07:59:20.096699+00', 'postgres', 'Antrean berkas hasil olah: sumber tanpa titik ukur dan produk berantai bisa disetujui');
 
 
 --
