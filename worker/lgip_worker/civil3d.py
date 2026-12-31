@@ -70,13 +70,20 @@ def read_landxml(data: bytes) -> dict:
     root = ET.fromstring(data)
     ns = root.tag.split("}")[0].strip("{") if root.tag.startswith("{") else ""
     t = (lambda x: f"{{{ns}}}{x}") if ns else (lambda x: x)
-    out = {"surfaces": [], "points": [], "epsg": None}
+    out = {"surfaces": [], "points": [], "epsg": None, "crs": None, "vdatum": None, "satuan": None}
+    un = next(iter(root.iter(t("Units"))), None)
+    for u in (un if un is not None else []):
+        out["satuan"] = u.get("linearUnit") or u.tag.split("}")[-1]
     cs = root.find(t("CoordinateSystem"))
-    if cs is not None and cs.get("epsgCode"):
+    if cs is not None:
+        out["crs"] = cs.get("name") or cs.get("desc") or cs.get("horizontalCoordinateSystemName")
+        out["vdatum"] = cs.get("verticalDatum")
         try:
             out["epsg"] = int(cs.get("epsgCode"))
-        except ValueError:
-            pass
+        except (TypeError, ValueError):                      # Civil 3D sering hanya menulis nama zona, misalnya UTM84-48S
+            m = re.search(r"UTM(?:84|\b).{0,12}?(\d{1,2})\s*([NS])\b", " ".join(filter(None, [out["crs"], cs.get("desc")])).upper().replace("ZONE", ""))
+            if m:
+                out["epsg"] = (32600 if m[2] == "N" else 32700) + int(m[1])
     for cg in root.iter(t("CgPoint")):
         v = (cg.text or "").split()
         if len(v) >= 2:

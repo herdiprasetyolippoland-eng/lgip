@@ -688,7 +688,7 @@ PAGES.deliverables = async m => {
   const rows = await run(sb.from('deliverables').select('*').order('due_date'));
   const C3 = {not_started:'Belum',sent_to_civil3d:'Dikirim ke Civil 3D',design_in_progress:'Desain berjalan',returned:'Kembali ke platform',validated:'Tervalidasi'};
   m.innerHTML = `<h1>Integrasi Rekayasa — Produk Serahan</h1><div class="sub">Pelacakan produk (DTM, kontur, LandXML, DWG) dan status pertukaran dua arah dengan Autodesk Civil 3D. Perhitungan rekayasa tetap di Civil 3D.</div>
-   <div class="toolbar"><button onclick="delivForm()">+ Produk serahan</button><button onclick="jobForm('civil3d_export')">Kirim paket ke Civil 3D</button><button class="ghost" onclick="jobForm('civil3d_import')">Impor hasil desain Civil 3D</button></div>
+   <div class="toolbar"><button onclick="delivForm()">+ Produk serahan</button><button onclick="jobForm('civil3d_export')">Kirim paket ke Civil 3D</button><button class="ghost" onclick="go('desain320')">Desain acuan dari Engineering</button></div>
    <div class="card">${table(rows,[{l:'Proyek',f:r=>esc(S.projects.find(p=>p.id===r.project_id)?.code)},{l:'Jenis',k:'kind'},{l:'Judul',k:'title'},
      {l:'Tahap',f:r=>st(r.stage)},{l:'Civil 3D',f:r=>esc(C3[r.civil3d_status])},{l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Status',f:r=>st(r.status)},
      {l:'',f:r=>{let b=`<button class="sm ghost" onclick="delivForm('${r.id}')">Ubah</button> `;

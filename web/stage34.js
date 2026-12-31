@@ -128,7 +128,7 @@ window.jobForm = async (kind, pre = {}) => {
     const dl = await run(sb.from('deliverables').select('id,title,civil3d_status').eq('project_id', pid).in('civil3d_status', ['sent_to_civil3d','design_in_progress']));
     fields.push({n:'inputs', l:'Berkas hasil Civil 3D (LandXML 1.2 / DXF 3DFACE) — unggah dulu di Repositori', type:'select', req:1, v:inputs[0],
         opts: await projectFiles(pid, f => f.stage === 'raw' && ['LANDXML','DXF'].includes(f.format))},
-      {type:'row', items:[{n:'kind', l:'Jenis surface', type:'select', v:'FG', opts:[['FG','FG — desain'],['IMPORT','Surface impor lain']]}, {n:'surface_name', l:'Nama surface di LandXML (opsional)'}]},
+      {type:'row', items:[{n:'kind', l:'Jenis surface', type:'select', v:'IMPORT', req:1, opts:[['IMPORT','Surface impor lain (bukan rencana)']]}, {n:'surface_name', l:'Nama surface di LandXML (opsional)'}]},
       {n:'base', l:'Bandingkan dengan EG (untuk validasi Δz & volume)', type:'select', opts: await projectSurfaces(pid)},
       {n:'deliverable', l:'Produk serahan terkait (status → kembali dari Civil 3D)', type:'select', opts: dl.map(x => [x.id, x.title])},
       {n:'cell', l:'Sel hitung volume (m)', type:'number', step:'0.05', v:0.5});

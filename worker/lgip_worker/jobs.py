@@ -758,9 +758,13 @@ def handle_surface_compare(job: Job):
     cell = float(p.get("cell", 0.5))
     lo = tb.xyz[:, :2].min(0)
     hi = tb.xyz[:, :2].max(0)
+    if tc is not None:                                        # hanya daerah yang dicakup keduanya, supaya sel tidak membesar karena luas salah satunya
+        lo, hi = np.maximum(lo, tc.xyz[:, :2].min(0)), np.minimum(hi, tc.xyz[:, :2].max(0))
     if bnd is not None:
         bx = np.array(bnd.bounds)
         lo, hi = np.maximum(lo, bx[:2]), np.minimum(hi, bx[2:])
+    if (hi <= lo).any():
+        raise JobError("Kedua permukaan tidak bertumpang tindih di dalam batas hitungan, jadi tidak ada yang bisa dibandingkan")
     while ((hi - lo) / cell).prod() > 9_000_000:
         cell *= 2
     x0, y1 = np.floor(lo[0] / cell) * cell, np.ceil(hi[1] / cell) * cell
@@ -886,33 +890,53 @@ def handle_civil3d_import(job: Job):
             raise JobError(f"{f['file_name']} rusak atau bukan LandXML ({ex}). Ekspor ulang dari Civil 3D") from ex
         if not d["surfaces"]:
             raise JobError("LandXML tidak berisi surface")
-        want = p.get("surface_name")
-        s = next((x for x in d["surfaces"] if x["name"] == want), d["surfaces"][0])
+        if d["satuan"] and d["satuan"].lower() not in ("meter", "metre", "metric"):
+            raise JobError(f"LandXML memakai satuan {d['satuan']}, bukan meter. Ubah satuan gambar dan ekspor di Civil 3D, lalu kirim ulang")
+        want, ada = p.get("surface_name"), [x["name"] for x in d["surfaces"]]
+        if want and want not in ada:
+            raise JobError(f"Surface {want} tidak ada di berkas. Yang ada: {', '.join(ada)}")
+        if not want and len(ada) > 1:                         # memilih sendiri yang pertama bisa berarti memakai tanah asli sebagai rencana
+            raise JobError(f"Berkas berisi {len(ada)} surface: {', '.join(ada)}. Tulis nama surface yang dipakai, atau ekspor satu surface saja")
+        s = next(x for x in d["surfaces"] if not want or x["name"] == want)
         xyz, tris, sname, epsg_decl = s["xyz"], s["tris"], s["name"], d["epsg"]
     elif f["format"] == "DXF":
         faces = civil3d.read_dxf(data)["faces"]
         if not len(faces):
             raise JobError("DXF tidak berisi 3DFACE")
         xyz, tris = civil3d.faces_to_tin(faces)
-        sname, epsg_decl = f["file_name"].rsplit(".", 1)[0], None
+        sname, epsg_decl, d = f["file_name"].rsplit(".", 1)[0], None, {"satuan": None, "vdatum": None, "crs": None}
     else:
         raise JobError("Impor Civil 3D menerima LandXML atau DXF (3DFACE)")
     tin = T.TIN(xyz, tris)
     tin.info = {"sumber": "Civil 3D", "titik_duplikat_xy": 0, "segitiga_dipangkas": 0}
     tin.n_breaklines = 0
-    checks = []
+    checks, tahu = [], "PERIKSA" if p.get("desain") else "TIDAK DINYATAKAN"      # untuk desain, yang tidak terbukti benar tidak boleh lolos sendiri
+    asli = epsg_decl
+    if epsg_decl and epsg_decl != job.epsg:                   # kode resmi SRGI2013 (mis. 9488) setara dengan kode UTM yang dipakai LGIP (32748)
+        epsg_decl = (job.q1("select epsg from ref_crs where epsg_resmi=%s", (epsg_decl,)) or {}).get("epsg") or epsg_decl
     if epsg_decl and epsg_decl != job.epsg:
         checks.append({"cek": "CRS", "hasil": "GAGAL", "rincian": f"LandXML menyatakan EPSG:{epsg_decl}, proyek EPSG:{job.epsg}"})
     else:
-        checks.append({"cek": "CRS", "hasil": "OK" if epsg_decl else "TIDAK DINYATAKAN", "rincian": f"EPSG proyek {job.epsg}"})
+        checks.append({"cek": "CRS", "hasil": "OK" if epsg_decl else tahu, "rincian": f"EPSG {asli}" if epsg_decl else f"berkas tidak menyebut sistem koordinat; dianggap EPSG {job.epsg}"})
+    if f["format"] == "DXF" or not d["satuan"]:
+        checks.append({"cek": "Satuan", "hasil": tahu, "rincian": "berkas tidak menyebut satuan; dianggap meter"})
+    vb = d["vdatum"] and (job.q1("select datum_kenal(%s) k", (d["vdatum"],)) or {}).get("k")
+    if p.get("desain") and p.get("datum") and vb != p["datum"]:
+        checks.append({"cek": "Datum tinggi", "hasil": "PERIKSA", "rincian": f"berkas menyebut {d['vdatum']}, isian {p['datum']}" if d["vdatum"] else "berkas tidak menyebut datum tinggi"})
     bnd = project_boundary_utm(job)
     if bnd is not None:
         from shapely import contains_xy
         inside = contains_xy(bnd.buffer(float(p.get("boundary_tolerance", 5))), xyz[:, 0], xyz[:, 1]).mean() * 100
         checks.append({"cek": "Di dalam batas proyek (+toleransi)", "hasil": "OK" if inside >= 99 else "PERIKSA", "rincian": f"{inside:.1f}% simpul"})
+    elif p.get("desain"):
+        checks.append({"cek": "Batas proyek", "hasil": "PERIKSA", "rincian": "proyek belum punya batas, jadi posisinya belum diperiksa"})
     base_id = p.get("base_surface_id")
     if base_id:
         _, tb = load_surface(job, base_id)
+        pu = tin.xyz[tin.tris].mean(axis=1)                    # pusat segitiga; simpul di tepi bisa jatuh tepat di garis batas
+        di = np.isfinite(tb.z_at(pu[:, 0], pu[:, 1])).mean() * 100
+        if p.get("desain") and di < 99:
+            checks.append({"cek": "Di dalam cakupan tanah asli", "hasil": "PERIKSA", "rincian": f"{di:.0f}% segitiga; sisanya tidak ikut dihitung"})
         dz = tin.xyz[:, 2] - tb.z_at(tin.xyz[:, 0], tin.xyz[:, 1])
         dz = dz[np.isfinite(dz)]
         if len(dz):
