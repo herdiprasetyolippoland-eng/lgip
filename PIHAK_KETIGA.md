@@ -11,7 +11,7 @@ Ini ringkasan teknis, bukan pendapat hukum. Naskah lisensi yang mengikat ada di 
 | Leaflet | 1.9.4 | BSD-2-Clause | `web/vendor/`, `field/www/vendor/` | Catatan hak cipta di berkas dipertahankan |
 | Leaflet.draw | 1.0.4 | MIT | `web/vendor/` | Sama |
 | MapLibre GL JS | 5.24.2 | BSD-3-Clause | `web/vendor/` | Sama |
-| three.js | r128 | MIT | `web/vendor/` | Sama |
+| three.js | r128 | MIT | `web/vendor/`, `field/www/vendor/` | Sama |
 | supabase-js | 2.121.0 | MIT | `field/www/vendor/` (dipakai Portal juga) | Sama |
 | Delaunator | 5.0.1 | ISC | `field/www/vendor/` | Sama |
 | Constrainautor | 4.1.0 | ISC | `field/www/vendor/` | Sama |

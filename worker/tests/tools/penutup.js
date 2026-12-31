@@ -1,0 +1,7 @@
+// uji penutup: permukaan yang rumusnya diketahui, dihitung mesin penampil (Portal dan HP) dan mesin lapangan HP; dipanggil test_penutup.py
+const VT = require('../../../web/vt_mesin.js'), HP = require('../../../field/www/tin.js'), D = JSON.parse(require('fs').readFileSync(0, 'utf8')), O = {};
+for (const [n, s] of Object.entries(D.S)) { const V = new Float64Array(s.V.length * 3); s.V.forEach((p, i) => { V[3 * i] = p[0] - D.E0; V[3 * i + 1] = p[1] - D.N0; V[3 * i + 2] = p[2]; }); const M = VT.mesin(V, Uint32Array.from(s.F.flat())), H = M.hidro(), g = M.selisih(null, {elev:s.h}); let gal = 0, tim = 0; for (const d of g.G) if (d === d) d > 0 ? tim += d * g.c * g.c : gal -= d * g.c * g.c;
+  const lr = [], ar = []; for (let i = 0; i < M.NF; i++) { lr.push(M.lereng(i)); ar.push(M.arah(i)); } const R = s.garis ? M.potongan(s.garis.map(p => [p[0], p[1]])) : null;
+  const T = HP.bangun({P:s.P, dict:s.dict || {}, batas:null}), u = HP.ukur ? HP.ukur(T, null) : null;
+  O[n] = {luas:M.luas, luas3:M.luas3, z:s.q.map(p => M.tinggi(p[0], p[1])), lereng:[Math.min(...lr), Math.max(...lr)], arah:[Math.min(...ar), Math.max(...ar)], gal, tim, kontur:M.kontur(.5, 5).map(k => ({z:k.z, p:Array.from(k.p)})), pot:R && s.jarak.map(d => M.zPada(R, d)), dta:H.D.map(d => ({t:d.t, luas:d.luas_das, vol:d.vol || 0, dalam:d.dalam || 0, muka:d.muka, x:d.x, y:d.y})), hp:{galat:T.galat || null, n:T.F.length / 3, luas:u?.a2, luas3:u?.a3, lereng:u?.lereng, z0:u?.z0, z1:u?.z1}}; }
+console.log(JSON.stringify(O));

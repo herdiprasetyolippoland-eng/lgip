@@ -3984,6 +3984,35 @@ CREATE FUNCTION public.ingat_versi_harian() RETURNS void
 
 
 --
+-- Name: ingatkan_selesai(timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.ingatkan_selesai(p_kini timestamp with time zone DEFAULT now()) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb := coalesce((select value from app_setting where key = 'pengingat_selesai'), '{}'); jk jsonb := coalesce((select value from app_setting where key = 'jam_kerja'), '{}'); r record; d date; w time; lalu date; al text; akhir timestamptz; kirim timestamptz; o uuid[]; n int := 0; kali int; ker text; isi text; begin
+  if not coalesce((v->>'aktif')::boolean, true) then return 0; end if;
+  -- pengingat yang jobnya sudah ditutup tidak perlu dibaca lagi
+  update notifications x set read_at = p_kini where x.kind = 'job_lupa' and x.read_at is null and not exists (select 1 from sesi_kerja s join assignments a on a.id = s.assignment_id where s.assignment_id = x.assignment_id and s.selesai is null and a.status not in ('approved', 'cancelled'));
+  for r in select s, s.id sid, s.tahap, s.mulai, a.id jid, a.job_code, a.due_date, coalesce(g.timezone, 'Asia/Jakarta') z from sesi_kerja s join assignments a on a.id = s.assignment_id left join projects p on p.id = a.project_id left join regions g on g.id = p.region_id
+    where s.selesai is null and a.status not in ('approved', 'cancelled') and not coalesce(a.on_hold, false) loop
+    d := (p_kini at time zone r.z)::date; w := (p_kini at time zone r.z)::time; if hari_libur(d) is not null or exists (select 1 from pengingat_selesai where sesi_id = r.sid and tanggal = d) then continue; end if;
+    if r.tahap = 'lapangan' then select max(sent_at) into kirim from data_handovers where assignment_id = r.jid and sent_at > r.mulai and status <> 'dikembalikan'; else select max(created_at) into kirim from processing_reports where assignment_id = r.jid and created_at > r.mulai; end if;
+    akhir := greatest(r.mulai, (select max(at) from aktivitas where assignment_id = r.jid and tahap = r.tahap), case when r.tahap = 'lapangan' then (select max(at) from field_checkins where assignment_id = r.jid) end, (select max(uploaded_at) from survey_files where assignment_id = r.jid and uploaded_at > r.mulai));
+    select max(g::date) into lalu from generate_series(d - 21, d - 1, interval '1 day') g where hari_libur(g::date) is null;
+    al := case when kirim < p_kini - make_interval(mins => coalesce((v->>'setelah_kirim_menit')::int, 60)) and akhir < kirim + interval '15 minutes' and not exists (select 1 from pengingat_selesai where sesi_id = r.sid and alasan = 'kirim') then 'kirim'
+      when r.due_date <= d and w >= coalesce(jk->>'selesai', '17:30')::time then 'tenggat' when w >= coalesce(jk->>'mulai', '08:30')::time and (akhir at time zone r.z)::date < lalu then 'diam' end; if al is null then continue; end if;
+    insert into pengingat_selesai (sesi_id, tanggal, alasan, pada) values (r.sid, d, al, p_kini) on conflict do nothing; if not found then continue; end if; n := n + 1;
+    o := array(select x from unnest(orang_sesi(r.s, d)) x where not exists (select 1 from leaves l where l.profile_id = x and d between l.start_date and l.end_date)); ker := case r.tahap when 'lapangan' then 'mengukur' when 'olah' then 'mengolah data' else 'mengerjakan' end;
+    isi := case al when 'kirim' then 'Data sudah dikirim pukul ' || to_char(kirim at time zone r.z, 'HH24.MI') when 'tenggat' then case when r.due_date = d then 'Tenggat job hari ini' else 'Tenggat job ' || to_char(r.due_date, 'DD/MM/YYYY') || ' sudah lewat' end else 'Tidak ada kegiatan sejak ' || to_char(akhir at time zone r.z, 'DD/MM/YYYY') end;
+    perform notify_users(o, 'job_lupa', 'Sudah selesai ' || ker || '? ' || r.job_code, isi || ', tetapi Job Selesai belum ditekan. Waktu kerja masih dihitung dan memengaruhi KPI tim.', r.jid);
+    select count(*) into kali from pengingat_selesai where sesi_id = r.sid; if kali = 2 then
+      perform notify_users(array(select id from profiles where role in ('team_leader', 'admin') and active), 'job_lupa', 'Job Selesai belum ditekan, 2 kali diingatkan ' || r.job_code, coalesce((select string_agg(full_name, ', ' order by full_name) from profiles where id = any(orang_sesi(r.s, d))), 'Tim') || '. ' || isi || '. Pastikan pekerjaannya memang masih berjalan.', r.jid); end if;
+  end loop; return n; end $$;
+
+
+--
 -- Name: ingatkan_versi(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -7851,7 +7880,7 @@ CREATE FUNCTION public.sa_buffer(p_project uuid, p_layer uuid, p_distance numeri
 declare e int := _utm(p_project); bnd geometry; buf geometry; hit geometry; r jsonb; n int;
 begin
   select st_makevalid(st_transform(boundary, e)) into bnd from projects where id = p_project;
-  select st_union(st_buffer(st_transform(f.geom, e), p_distance)), count(*) into buf, n
+  select st_union(st_buffer(st_transform(f.geom, e), p_distance::float8, 32)), count(*) into buf, n
     from spatial_features f where f.layer_id = p_layer
      and (bnd is null or st_dwithin(st_transform(f.geom, e), bnd, p_distance));
   if buf is null then raise exception 'Tidak ada fitur layer di sekitar proyek'; end if;
@@ -12915,6 +12944,33 @@ COMMENT ON COLUMN public.pdp_lewat.oleh IS 'Akun pelaku; merujuk ke profiles';
 --
 
 COMMENT ON COLUMN public.pdp_lewat.at IS 'Waktu kejadian';
+
+
+--
+-- Name: pengingat_selesai; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pengingat_selesai (
+    sesi_id uuid NOT NULL,
+    tanggal date NOT NULL,
+    alasan text NOT NULL,
+    pada timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT pengingat_selesai_alasan_check CHECK ((alasan = ANY (ARRAY['kirim'::text, 'tenggat'::text, 'diam'::text])))
+);
+
+
+--
+-- Name: TABLE pengingat_selesai; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.pengingat_selesai IS 'Pengingat Job Selesai yang sudah dikirim, supaya tidak berulang pada hari yang sama (v3.16.0)';
+
+
+--
+-- Name: COLUMN pengingat_selesai.alasan; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.pengingat_selesai.alasan IS 'kirim: data sudah dikirim; tenggat: tenggat tiba; diam: tidak ada kegiatan';
 
 
 --
@@ -18811,6 +18867,14 @@ ALTER TABLE ONLY public.pdp_lewat
 
 
 --
+-- Name: pengingat_selesai pengingat_selesai_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pengingat_selesai
+    ADD CONSTRAINT pengingat_selesai_pkey PRIMARY KEY (sesi_id, tanggal);
+
+
+--
 -- Name: personnel personnel_code_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -24278,6 +24342,14 @@ ALTER TABLE ONLY public.pdp_lewat
 
 
 --
+-- Name: pengingat_selesai pengingat_selesai_sesi_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pengingat_selesai
+    ADD CONSTRAINT pengingat_selesai_sesi_id_fkey FOREIGN KEY (sesi_id) REFERENCES public.sesi_kerja(id) ON DELETE CASCADE;
+
+
+--
 -- Name: personnel_hr personnel_hr_personnel_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -25547,6 +25619,13 @@ CREATE POLICY akun_aktif ON public.notifications AS RESTRICTIVE TO authenticated
 
 
 --
+-- Name: pengingat_selesai akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.pengingat_selesai AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: personnel akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -26780,6 +26859,12 @@ ALTER TABLE public.pdp_lewat ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY pdp_read ON public.pdp_lewat FOR SELECT TO authenticated USING (( SELECT public.is_section_head() AS is_section_head));
 
+
+--
+-- Name: pengingat_selesai; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.pengingat_selesai ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: wo_permintaan permintaan_read; Type: POLICY; Schema: public; Owner: -
@@ -29476,6 +29561,14 @@ GRANT ALL ON FUNCTION public.import_scope(p_blok jsonb, p_sow jsonb) TO service_
 
 REVOKE ALL ON FUNCTION public.ingat_versi_harian() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ingat_versi_harian() TO service_role;
+
+
+--
+-- Name: FUNCTION ingatkan_selesai(p_kini timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.ingatkan_selesai(p_kini timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ingatkan_selesai(p_kini timestamp with time zone) TO service_role;
 
 
 --
@@ -32620,6 +32713,13 @@ GRANT SELECT(terjadi_pada) ON TABLE public.olah_galat TO authenticated;
 
 GRANT ALL ON TABLE public.pdp_lewat TO service_role;
 GRANT SELECT ON TABLE public.pdp_lewat TO authenticated;
+
+
+--
+-- Name: TABLE pengingat_selesai; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.pengingat_selesai TO service_role;
 
 
 --

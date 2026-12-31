@@ -1,0 +1,33 @@
+"""Uji v3.16.0: pengingat Job Selesai yang belum ditekan; tiga tanda, sekali sehari, Section Head pada pengingat kedua, libur, cuti, job ditahan, pembersihan setelah selesai."""
+import os
+src = open(os.path.join(os.path.dirname(__file__), "test_v3150.py")).read().split('a, z = K[-7]')[0]; exec(compile(src, "v3150", "exec"))
+def ingat(t): sup(); return one("select ingatkan_selesai(%s)", (t.isoformat(),))
+def NT(j, u): sup(); return q("select title,body,read_at from notifications where assignment_id=%s and user_id=%s and kind='job_lupa' order by created_at,title", (j, U[u]))
+def P_(j): sup(); return [r["alasan"] for r in q("select alasan from pengingat_selesai p join sesi_kerja s on s.id=p.sesi_id where s.assignment_id=%s order by tanggal", (j,))]
+def bebas(j, **k): sup(); q("set local lgip.bypass_guard='on'"); [q(f"update assignments set {c}=%s where id=%s", (v, j)) for c, v in k.items()]; q("set local lgip.bypass_guard='off'")
+def lama(j): sup(); q("update survey_files set uploaded_at='2020-01-01' where assignment_id=%s", (j,)); q("update field_checkins set at='2020-01-01' where assignment_id=%s", (j,))
+h1, h2, h3, h4 = K[-6], K[-5], K[-4], K[-3]
+sup(); q("delete from sesi_kerja where selesai is null")
+print("== tenggat"); j = baru(); mulai("svk", j, jam(h1, 9)); lama(j); bebas(j, due_date=h1)
+check("Sebelum jam kerja habis tidak diingatkan", ingat(jam(h1, 16)) == 0 and not NT(j, "svk")); check("Tenggat tiba dan jam kerja habis: diingatkan", ingat(jam(h1, 17, 37)) == 1 and P_(j) == ["tenggat"])
+n = NT(j, "svk"); check("PIC dan asisten menerima, isinya menyebut KPI", len(n) == 1 and len(NT(j, "asa")) == 1 and "KPI" in n[0]["body"] and "Tenggat job hari ini" in n[0]["body"] and n[0]["title"].startswith("Sudah selesai mengukur?"), n)
+check("Tidak berulang pada hari yang sama", ingat(jam(h1, 17, 52)) == 0 and len(NT(j, "svk")) == 1); check("Section Head belum diberi tahu", not NT(j, "sh"))
+check("Hari kerja berikutnya diingatkan lagi, Section Head tahu", ingat(jam(h2, 17, 37)) == 1 and len(NT(j, "svk")) == 2 and len(NT(j, "sh")) == 1 and "2 kali" in NT(j, "sh")[0]["title"], NT(j, "sh"))
+ingat(jam(h3, 17, 37)); check("Section Head hanya satu kali", len(NT(j, "sh")) == 1)
+selesai("svk", j, jam(h3, 17, 40)); check("Setelah Job Selesai pengingatnya ditutup", ingat(jam(h4, 17, 37)) == 0 and all(x["read_at"] for x in NT(j, "svk") + NT(j, "sh")))
+print("== data sudah dikirim"); j = baru(); mulai("svk", j, jam(h1, 9)); lama(j); sup(); q("insert into data_handovers(assignment_id,project_id,from_user,status,sent_at) select %s,project_id,%s,'dikirim',%s from assignments where id=%s", (j, U["svk"], jam(h1, 11), j)); q("set local lgip.bypass_guard='on'"); q("update data_handovers set sent_at=%s where assignment_id=%s", (jam(h1, 11), j)); q("set local lgip.bypass_guard='off'")
+check("Belum satu jam: diam", ingat(jam(h1, 11, 40)) == 0); check("Lewat satu jam: diingatkan", ingat(jam(h1, 12, 10)) == 1 and "dikirim pukul 11.00" in NT(j, "svk")[0]["body"], NT(j, "svk")); check("Tanda ini sekali tiap sesi", ingat(jam(h2, 8, 40)) == 0 and P_(j) == ["kirim"])
+j = baru(); mulai("svk", j, jam(h1, 9)); lama(j); sup(); q("insert into data_handovers(assignment_id,project_id,from_user,status,sent_at) select %s,project_id,%s,'dikirim',%s from assignments where id=%s", (j, U["svk"], jam(h1, 11), j)); q("set local lgip.bypass_guard='on'"); q("update data_handovers set sent_at=%s where assignment_id=%s", (jam(h1, 11), j)); q("set local lgip.bypass_guard='off'"); cat("svk", assignment_id=j, jenis="status", at=jam(h1, 13).isoformat(), kegiatan="Lanjut sisi timur", progres=60); check("Masih ada kegiatan setelah mengirim: tidak diingatkan", ingat(jam(h1, 15)) == 0, P_(j))
+print("== tanpa kegiatan"); sup(); q("delete from sesi_kerja where selesai is null"); j = baru(); mulai("svk", j, jam(h1, 9)); lama(j); check("Hari kerja berikutnya belum", ingat(jam(h2, 9)) == 0); check("Satu hari kerja penuh tanpa kegiatan: diingatkan", ingat(jam(h3, 9)) == 1 and P_(j) == ["diam"] and "Tidak ada kegiatan sejak" in NT(j, "svk")[0]["body"])
+print("== yang dilewati"); sup(); q("delete from sesi_kerja where selesai is null"); j = baru(); mulai("svk", j, jam(h1, 9)); lama(j); bebas(j, due_date=h1, on_hold=True); check("Job ditahan", ingat(jam(h1, 18)) == 0); bebas(j, on_hold=False)
+L = one("select g::date from generate_series(%s::date,%s::date+14,interval '1 day') g where hari_libur(g::date) is not null order by 1 limit 1", (h1, h1)); check("Hari libur", ingat(jam(L, 18)) == 0)
+sup(); q("insert into leaves(profile_id,start_date,end_date,kind,created_by) values (%s,%s,%s,'sakit',%s)", (U["asa"], h1, h1, U["sh"])); check("Orang yang cuti tidak menerima", ingat(jam(h1, 18)) == 1 and len(NT(j, "svk")) == 1 and not NT(j, "asa"))
+sup(); q("update app_setting set value=value||'{\"aktif\":false}' where key='pengingat_selesai'"); check("Bisa dimatikan dari pengaturan", ingat(jam(h2, 18)) == 0)
+as_user(U["svk"]); check("Pengguna tidak bisa menjalankan atau membaca tabelnya", fails("select ingatkan_selesai()") != "" and fails("select * from pengingat_selesai") != "")
+print("== berkas bersama Portal dan HP"); AK = os.path.join(os.path.dirname(__file__), "..", ".."); sama = lambda n, f=None: open(os.path.join(AK, "web", n), "rb").read() == open(os.path.join(AK, "field", "www", f or n), "rb").read()
+for n in ("vt_mesin.js", "vt_gambar.js", "vt_layer.js", "notif.js", "vendor/three.min.js"): check("Isi %s sama di Portal dan HP" % n, sama(n))
+import subprocess
+JS = """const N=require(process.argv[1]),k=+new Date(2026,11,31,15,0),L=(h,kind,a,r)=>({id:h,kind,assignment_id:a,read_at:r,created_at:new Date(k-h*36e5).toISOString()});const D=[L(1,'data_ok','a'),L(2,'data_masuk','a'),L(3,'lokasi',null,1),L(4,'lokasi',null,1),L(5,'job_lupa','b'),L(20,'job_baru','c'),L(21,'job_baru',null),L(22,'job_baru',null),L(70,'versi',null,1),L(400,'job_selesai','d',1)];const S=f=>N.susun(D,f,k).map(w=>w.k+':'+w.n+':'+w.G.length).join();console.log(JSON.stringify([S('semua'),S('tindak'),S('alat'),['ukur_selesai','ukur_ulang','instruksi_hasil','integritas'].map(N.klas).join()]))"""
+r = json.loads(subprocess.run(["node", "-e", JS, os.path.abspath(os.path.join(AK, "web", "notif.js"))], capture_output=True, text=True).stdout)
+check("Dilipat menurut waktu; job yang sama disatukan, yang perlu tindakan tidak disembunyikan", r[0] == "ini:5:3,kmr:3:3,mgg:1:1,lama:1:1", r); check("Saringan perlu tindakan hanya yang belum dibaca", r[1] == "ini:2:2,kmr:3:3", r); check("Saringan klasifikasi", r[2] == "ini:2:1" and r[3] == "job,data,instruksi,sistem", r)
+sup(); c.rollback(); print("HASIL v3.16.0: %d/%d uji lulus" % (N[0], sum(N))); sys.exit(N[1] > 0)

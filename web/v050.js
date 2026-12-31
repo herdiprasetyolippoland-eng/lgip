@@ -149,7 +149,7 @@ PAGES.reference = async m => { await _ref50(m); m.querySelector('.sub').insertAd
 
 // ---------- notifikasi ----------
 const bell = async () => { const w = $('header .who') || $('header'); if (!$('#bell')) w.insertAdjacentHTML('afterend', '<button id="bell" class="bell" onclick="bellOpen()">Notifikasi</button>');
-  const {data} = await sb.from('notifications').select('*').order('created_at', {ascending:false}).limit(40); S.nt = data || []; const n = S.nt.filter(x => !x.read_at).length; $('#bell').innerHTML = `Notifikasi${n ? `<b>${n}</b>` : ''}`; };
+  const {data} = await sb.from('notifications').select('*').order('created_at', {ascending:false}).limit(150); S.nt = data || []; const n = S.nt.filter(x => !x.read_at).length; $('#bell').innerHTML = `Notifikasi${n ? `<b>${n}</b>` : ''}`; };
 window.bellOpen = async () => { await bell(); $('#modalBox').innerHTML = `<h1>Notifikasi</h1>${S.nt.map(n => `<div class="nt ${n.read_at ? '' : 'new'}" onclick="closeModal();${n.assignment_id ? `jobCardOpen('${n.assignment_id}')` : /^versi/.test(n.kind) ? `go('${isSH() ? 'sistem' : 'home'}')` : /^(usul_|izin_job)/.test(n.kind) ? `go('${isSH() ? 'approvals' : 'board'}')` : "go('workorders')"}"><b>${esc(n.title)}</b><div>${esc(n.body || '')}</div><div class="muted" style="font-size:12px">${fmtDT(n.created_at)}</div></div>`).join('') || '<div class="muted">Belum ada notifikasi.</div>'}<div style="text-align:right;margin-top:12px"><button onclick="closeModal()">Tutup</button></div>`; $('#modal').style.display = 'flex';
   if (S.nt.some(x => !x.read_at)) { await sb.from('notifications').update({read_at:new Date().toISOString()}).is('read_at', null); bell(); } };
 const _rt50 = setupRealtime;

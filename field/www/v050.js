@@ -93,7 +93,7 @@ for (const v of ['home', 'dphome']) { const f = VIEWS[v]; VIEWS[v] = async () =>
 // ---------- NOTIFIKASI ----------
 const LN = () => window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.LocalNotifications : null;
 const bell = async () => { const n = (await cacheGet('notif') || []).filter(x => !x.read_at).length; if (!$('#bell')) $('.who')?.insertAdjacentHTML('beforeend', '<button id="bell" class="bell" onclick="show(\'notif\')"></button>'); if ($('#bell')) $('#bell').innerHTML = `Notifikasi${n ? `<b>${n}</b>` : ''}`; };
-async function notifPull() { if (!navigator.onLine || !F.me) return bell(); const {data} = await sb.from('notifications').select('*').order('created_at', {ascending:false}).limit(40); if (!data) return bell();
+async function notifPull() { if (!navigator.onLine || !F.me) return bell(); const {data} = await sb.from('notifications').select('*').order('created_at', {ascending:false}).limit(150); if (!data) return bell();
   const seen = await cacheGet('notif_seen'), baru = data.filter(x => !x.read_at && (!seen || x.created_at > seen)); await cacheSet('notif', data); if (data[0]) await cacheSet('notif_seen', data[0].created_at); await bell();
   if (!baru.length) return; if (navigator.vibrate) navigator.vibrate(200); toast(baru.length > 1 ? `${baru.length} notifikasi baru` : `${baru[0].title} — ${baru[0].body || ''}`);
   const L = LN(); if (L) try { await L.schedule({notifications:baru.slice(0, 5).map(x => ({id:parseInt(x.id.slice(0, 7), 16), title:x.title, body:x.body || '', channelId:'job'}))}); } catch (e) { console.warn(e); } }
