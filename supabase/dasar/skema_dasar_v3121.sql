@@ -2609,23 +2609,17 @@ CREATE FUNCTION public.di_indonesia(p_lat double precision, p_lon double precisi
 CREATE FUNCTION public.dispatch_job() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'lgip_private'
-    AS $$
-declare v_repo text; v_tok text;
-begin
-  if to_regnamespace('net') is null then return new; end if;
-  select value into v_repo from lgip_private.settings where key = 'github_repo';
-  select value into v_tok  from lgip_private.settings where key = 'github_token';
-  if v_repo is null or v_tok is null then return new; end if;
-  perform net.http_post(
-    url := 'https://api.github.com/repos/' || v_repo || '/dispatches',
-    body := jsonb_build_object('event_type','lgip-job','client_payload', jsonb_build_object('job_id', new.id)),
-    headers := jsonb_build_object('Authorization','Bearer ' || v_tok, 'Accept','application/vnd.github+json',
-                                  'User-Agent','lgip-supabase', 'Content-Type','application/json'));
+    AS $_$
+declare v_repo text; v_tok text; begin
+  if new.status <> 'queued' or to_regnamespace('net') is null then return new; end if;
+  if tg_op = 'UPDATE' and old.status = 'queued' then return new; end if;
+  if to_regclass('vault.decrypted_secrets') is not null then execute 'select decrypted_secret from vault.decrypted_secrets where name = $1 limit 1' into v_tok using 'lgip_github_token'; end if;
+  if v_tok is null then select value into v_tok from lgip_private.settings where key = 'github_token'; end if; if v_tok is null then return new; end if;
+  select value into v_repo from lgip_private.settings where key = 'github_repo'; v_repo := coalesce(v_repo, 'herdiprasetyolippoland-eng/lgip');
+  perform net.http_post(url := 'https://api.github.com/repos/' || v_repo || '/actions/workflows/worker.yml/dispatches', body := jsonb_build_object('ref', 'main'),
+    headers := jsonb_build_object('Authorization', 'Bearer ' || trim(v_tok), 'Accept', 'application/vnd.github+json', 'User-Agent', 'lgip-supabase', 'Content-Type', 'application/json'));
   return new;
-exception when others then
-  raise warning 'Pemicu worker gagal: %', sqlerrm;
-  return new;
-end $$;
+exception when others then raise warning 'Pemicu worker gagal: %', sqlerrm; return new; end $_$;
 
 
 --
@@ -21542,7 +21536,7 @@ CREATE TRIGGER trg_crs_blok BEFORE INSERT OR UPDATE OF lat, lon, crs_manual, pro
 -- Name: processing_jobs trg_dispatch_job; Type: TRIGGER; Schema: public; Owner: -
 --
 
-CREATE TRIGGER trg_dispatch_job AFTER INSERT ON public.processing_jobs FOR EACH ROW EXECUTE FUNCTION public.dispatch_job();
+CREATE TRIGGER trg_dispatch_job AFTER INSERT OR UPDATE OF status ON public.processing_jobs FOR EACH ROW EXECUTE FUNCTION public.dispatch_job();
 
 
 --

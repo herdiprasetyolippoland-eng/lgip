@@ -20,6 +20,11 @@ Semua pustaka yang dipakai **berlisensi terbuka dan gratis**: Supabase (PostgreS
 
 **Tahap 1 Worker Python (v3.0.0).** `supabase/61_v300.sql` menambah data induk `ref_jenis_olah` (batas waktu jalan), `ref_param_olah` (60 parameter sah untuk sembilan jenis pekerjaan) dan `ref_galat` (kode, golongan, pesan, saran); tabel `olah_galat` (satu baris per kegagalan; kolom rincian hanya untuk Section Head); tujuh kolom baru di `processing_jobs` yang semuanya boleh kosong. `enqueue_job`, `claim_job`, dan `retry_job` tetap bernama dan bermasukan sama. `param_periksa()` memeriksa parameter; sakelar `app_setting.param_mode` bernilai `peringatan` (bawaan: pekerjaan tetap jalan, masalah dicatat) atau `tolak`. Worker 2.1.0 menggolongkan galat menjadi data (tidak diulang), sementara (diulang setelah 2 lalu 4 menit, paling banyak 3 percobaan), dan program (diparkir), lewat `olah_gagal()`; pekerjaan yang berjalan melewati batas waktunya ditangani `olah_lewat_waktu()`. Section Head meninjau pekerjaan yang diparkir dengan `olah_tinjau()`. Pemicu `olah_kabar` mengirim satu notifikasi saat pekerjaan selesai (ke peminta) atau gagal (ke peminta dan Section Head), juga untuk worker versi lama. Worker 2.1.0 tetap berjalan pada database yang belum memasang skrip ini. Portal: batas di formulir pekerjaan, golongan galat dan daftar *Perlu ditinjau* di Antrean Pemrosesan, rekap di Kesehatan sistem, tiga bagian baru di Data induk. Sembilan modul olah tidak diubah.
 
+**Worker lebih cepat dan pemicu langsung (v3.12.1).** Skrip `supabase/76_v3121.sql`, worker 2.6.1: kontur, titik janggal, dan fitur layer disimpan per 2.000 baris (`Job.banyak()`),
+bukan satu per satu; DSM tidak lagi menandai lereng curam sebagai tanda breakline kurang, dan potongan kontur derau yang lebih pendek dari 20 kali jarak titik tidak digambar;
+waktu selesai memakai `clock_timestamp()`. `dispatch_job()` menyalakan worker lewat `workflow_dispatch` dengan kunci berizin Actions saja dari Vault (`lgip_github_token`),
+juga untuk job yang diulang. Uji: `worker/tests/test_v3121.py`, `test_v3120.py`.
+
 **Layer acuan, foto udara, dan saringan lahan (v3.12.0, paket 2.7, 7.1, 5.3).** Skrip `supabase/75_v3120.sql`, worker 2.6.0 (`spasial.py`): layer acuan dari KMZ,
 LandXML (bidang, alignment, garis), GeoTIFF, dan ZIP gambar dengan berkas dunianya; `uav` membangun surface dari DSM dan menguji titik cek (RMSEz, LE90, CE90);
 `saring_lahan` menilai lahan dari kriteria berbobot dan mengeluarkan daerah larangan; gorong-gorong pada hidrologi, sama di browser dan worker; `blok_ringkas()` dan
@@ -311,16 +316,12 @@ Buka Portal → **Jadikan saya admin pertama** → Pengguna & Peran (atur peran 
 
 Uji coba: Actions → *LGIP Worker* → **Run workflow**. Log akan berisi "Pekerjaan antre: 0".
 
-**b. Pemicu seketika (disarankan).** Tanpa langkah ini, worker tetap berjalan tiap jam.
+**b. Pemicu seketika (disarankan).** Tanpa langkah ini, worker berjalan terjadwal; GitHub sering menundanya sampai satu jam.
 1. GitHub → foto profil → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
-   Atur *Repository access* hanya ke repo `lgip`, dengan *Permissions → Contents: Read and write*. Salin tokennya.
-2. Supabase SQL Editor, jalankan:
-   ```sql
-   insert into lgip_private.settings values
-     ('github_repo','namaakun/lgip'), ('github_token','github_pat_XXXX')
-   on conflict (key) do update set value = excluded.value;
-   ```
-   Skema `lgip_private` tidak terbuka lewat API aplikasi, jadi token hanya bisa dibaca oleh database.
+   *Repository access* hanya repo `lgip`; *Permissions → Repository → Actions: Read and write*, yang lain dibiarkan. Kunci ini hanya bisa menyalakan alur, tidak bisa mengubah isi repo.
+2. Supabase → **Integrations → Vault → Add new secret**: nama `lgip_github_token`, isi dengan token. Jangan menaruhnya di SQL Editor karena riwayat kueri disimpan.
+3. Bila nama repo berbeda: `insert into lgip_private.settings values ('github_repo','namaakun/lgip') on conflict (key) do update set value = excluded.value;`
+4. Uji: buat satu pekerjaan di Portal. Di GitHub → Actions → *LGIP Worker* harus muncul jalan baru bertanda *Manually run* dalam satu menit.
 
 **c. Grid geoid (opsional, untuk koreksi tinggi).** Portal → 04 Antrean Pemrosesan → **Unggah grid geoid** (GeoTIFF undulasi N, mis. INAGeoid2020 dari BIG).
 

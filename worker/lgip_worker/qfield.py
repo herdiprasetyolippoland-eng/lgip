@@ -330,10 +330,8 @@ def handle_qfield_import(job: Job):
                     values (%s,%s,%s,%s,'batas_ukur',%s,%s,%s,%s,%s,'raw')""",
                  (layer_id, job.project["id"], job.project["region_id"], f"QField — {f['file_name']}", fid, f"EPSG:{epsg}", len(feats),
                   ["uuid", "kode", "deskripsi", "surveyor", "waktu", "catatan"], job.row.get("requested_by")))
-        with job.conn.cursor() as c:
-            for kind, name, g, attrs in feats:
-                c.execute("insert into spatial_features (layer_id, name, category, attrs, geom) values (%s,%s,%s,%s, st_geomfromewkt(%s))",
-                          (layer_id, name, kind, json.dumps(attrs, default=str), f"SRID=4326;{g.wkt}"))
+        from .jobs import SIMPAN_FITUR
+        job.banyak(SIMPAN_FITUR, [{"l": layer_id, "n": name, "c": kind, "a": attrs, "g": f"SRID=4326;{g.wkt}"} for kind, name, g, attrs in feats])
     # foto titik
     photo_pts = []
     if pts is not None and "foto" in pts:

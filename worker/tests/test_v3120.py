@@ -29,6 +29,13 @@ with V.db() as conn, conn.cursor() as c:
     A, B = rng.uniform(-115, 125, 60), rng.uniform(-95, 100, 60); cek = "no,E,N,Z,dE,dN\n" + "\n".join(f"ICP{i},{L.E0+a:.3f},{L.N0+b:.3f},{float(L.z1(a,b)):.3f},{.03 if i % 2 else -.03},{.04 if i % 3 else -.04}" for i, (a, b) in enumerate(zip(A, B)))
     f = V.raw_file(c, "dsm.tif", "GEOTIFF", DS); r = V.enqueue(c, "uav", [f], {"name": "DSM uji", "titik_cek": cek, "gsd_cm": 2.5, "contour_minor": .5, "contour_major": 2.5}); check("DSM menjadi surface", r["status"] == "done", r["message"]); sid = r["result"]["surface_id"]
     s = q("select * from surfaces where id=%s", (sid,))[0]; u = q("select * from uji_surface where surface_id=%s", (sid,))[0]; h = r["result"]["uji"]
+    check("DSM: segitiga curam tidak dijadikan peringatan, potongan kontur derau tidak digambar", one("select count(*) n from terrain_anomalies where surface_id=%s and kind='steep_triangle'", (sid,)) == 0
+          and one("select coalesce(min(st_length(geom::geography)), 99) n from contours where surface_id=%s", (sid,)) >= 4.9)
+    w = q("select extract(epoch from finished_at - started_at) d from processing_jobs where result->>'surface_id'=%s", (str(sid),))[0]["d"]; check("Waktu selesai dicatat saat selesai, bukan saat transaksi dimulai", float(w) > 1, w)
+    n = [0]
+    class J:                                               # ribuan baris memakai satu perintah per paket
+        def exec(self, s_, a_): n[0] += 1; n.append(len(json.loads(a_[0])))
+    from lgip_worker.core import Job; check("Simpan banyak: 5.000 baris = 3 perjalanan ke database", Job.banyak(J(), "x", [{"a": i} for i in range(5000)]) == 5000 and n == [3, 2000, 2000, 1000], n)
     benar = np.array([float(L.z1(a, b)) for a, b in zip(A, B)])
     check("Surface berjenis DSM, luas mengikuti batas dikurangi lubang data", s["kind"] == "DSM" and P.area - 160 < float(s["area_2d_m2"]) < P.area - 60, s["area_2d_m2"])
     check("RMSEz dan bias titik cek mendekati derau yang dibuat (3 cm dan bias 2 cm)", .02 < float(u["rmse_m"]) < .05 and .005 < float(u["rata_m"]) < .035 and u["jumlah"] == 60, (u["rmse_m"], u["rata_m"], u["jumlah"]))

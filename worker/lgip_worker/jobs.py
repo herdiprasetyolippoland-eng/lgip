@@ -326,6 +326,10 @@ def _las_points(job: Job, data: bytes, f: dict):
 # ===========================================================================
 # LAYER IMPORT: SHP(zip)/GeoJSON/KML/GPKG/DXF → spatial_layers + spatial_features
 # ===========================================================================
+SIMPAN_FITUR = """insert into spatial_features (layer_id, name, category, attrs, geom)
+    select l, n, c, a, st_geomfromewkt(g) from jsonb_to_recordset(%s::jsonb) as t(l uuid, n text, c text, a jsonb, g text)"""
+
+
 def _create_layer(job: Job, *, name, category, feats, src_epsg, source_file, attr_fields=None, hitung=None):
     lid = str(uuid.uuid4())
     t = _tf(src_epsg, 4326) if src_epsg != 4326 else None
@@ -333,18 +337,18 @@ def _create_layer(job: Job, *, name, category, feats, src_epsg, source_file, att
                 values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
              (lid, job.project["id"], job.project["region_id"], name, category, source_file, f"EPSG:{src_epsg}", len(feats),
               attr_fields or [], job.row.get("requested_by")))
-    with job.conn.cursor() as c:
-        for ft in feats:
-            g = ft["geom"]
-            if t:
-                g = shp_transform(lambda x, y, z=None: (*t.transform(x, y), z) if z is not None else t.transform(x, y), g)
-            if not g.is_valid:
-                g = g.buffer(0) if g.geom_type in ("Polygon", "MultiPolygon") else g
-                if hitung is not None:
-                    hitung["tidak_sah"] = hitung.get("tidak_sah", 0) + 1
-                    hitung["diperbaiki" if g.is_valid and not g.is_empty else "tetap_tidak_sah"] = hitung.get("diperbaiki" if g.is_valid and not g.is_empty else "tetap_tidak_sah", 0) + 1
-            c.execute("insert into spatial_features (layer_id, name, category, attrs, geom) values (%s,%s,%s,%s, st_geomfromewkt(%s))",
-                      (lid, ft.get("name"), ft.get("category"), json.dumps(ft.get("attrs") or {}, default=str), f"SRID=4326;{g.wkt}"))
+    baris = []
+    for ft in feats:
+        g = ft["geom"]
+        if t:
+            g = shp_transform(lambda x, y, z=None: (*t.transform(x, y), z) if z is not None else t.transform(x, y), g)
+        if not g.is_valid:
+            g = g.buffer(0) if g.geom_type in ("Polygon", "MultiPolygon") else g
+            if hitung is not None:
+                hitung["tidak_sah"] = hitung.get("tidak_sah", 0) + 1
+                hitung["diperbaiki" if g.is_valid and not g.is_empty else "tetap_tidak_sah"] = hitung.get("diperbaiki" if g.is_valid and not g.is_empty else "tetap_tidak_sah", 0) + 1
+        baris.append({"l": lid, "n": ft.get("name"), "c": ft.get("category"), "a": ft.get("attrs") or {}, "g": f"SRID=4326;{g.wkt}"})
+    job.banyak(SIMPAN_FITUR, baris)
     return lid
 
 
@@ -530,7 +534,7 @@ def handle_transform(job: Job):
 # TERRAIN: surface TIN + seluruh produk Terrain Intelligence
 # ===========================================================================
 def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list, names=None, points_for_export=None,
-                    breaklines=None, boundary_txt="", method="", extra_stats=None, objects=None):
+                    breaklines=None, boundary_txt="", method="", extra_stats=None, objects=None, kontur_min=0.0):
     p = job.params
     sid = str(uuid.uuid4())
     sub = f"surfaces/{sid}"
@@ -553,9 +557,14 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
     st |= extra_stats or {}
     job.progress(55, "Kontur dari TIN")
     cons = T.contours(tin, minor, major)
+    if kontur_min > 0:                                        # bintik derau DSM: potongan kontur yang sangat pendek tidak digambar
+        semua = len(cons)
+        cons = [q for q in cons if float(np.hypot(*np.diff(q[2][:, :2], axis=0).T).sum()) >= kontur_min]
+        if semua > len(cons):
+            job.log(f"{semua - len(cons)} potongan kontur lebih pendek dari {kontur_min:g} m tidak digambar (derau DSM); surface tidak diubah")
     job.progress(60, "Anomali")
     anom, thr = T.anomalies(tin, names, k=float(p.get("anomaly_k", 4)), min_abs=float(p.get("anomaly_min_abs", 0.3)),
-                            steep_pct=float(p.get("steep_pct", 100)))
+                            steep_pct=float("inf") if kind == "DSM" else float(p.get("steep_pct", 100)))   # DSM rapat: lereng curam terukur, bukan tanda breakline kurang
     st["anomali"] = {"jumlah": len(anom), "ambang_spike_m": thr,
                      "spike": sum(a["kind"] == "spike_vertex" for a in anom), "segitiga_curam": sum(a["kind"] == "steep_triangle" for a in anom)}
     rings = tin.outline()
@@ -620,14 +629,14 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
               int(len(tin.tris)), int(getattr(tin, "n_breaklines", 0)), cell, st["z_min"], st["z_max"], st["z_rata"], st["z_std"],
               st["luas_2d_m2"], st["luas_3d_m2"], ext.wkt if ext else None, _wkt_utm(job, ext) if ext else None,
               json.dumps(st), json.dumps(products), json.dumps(p), job.row.get("requested_by")))
-    with job.conn.cursor() as c:
-        for z, m, ln in cons:
-            c.execute("insert into contours (surface_id, elevation, is_major, geom) values (%s,%s,%s, st_multi(st_transform(st_geomfromewkt(%s),4326)))",
-                      (sid, z, m, _wkt_utm(job, LineString(ln))))
-        for a in anom:
-            c.execute("""insert into terrain_anomalies (surface_id, kind, severity, point_no, z, value, message, geom)
-                         values (%s,%s,%s,%s,%s,%s,%s, st_transform(st_setsrid(st_makepoint(%s,%s), %s), 4326))""",
-                      (sid, a["kind"], a["severity"], a["point_no"], float(a["z"]), a["value"], a["message"], float(a["x"]), float(a["y"]), job.epsg))
+    job.banyak("""insert into contours (surface_id, elevation, is_major, geom)
+                  select s, z, m, st_multi(st_transform(st_geomfromewkt(g), 4326)) from jsonb_to_recordset(%s::jsonb) as t(s uuid, z double precision, m boolean, g text)""",
+               [{"s": sid, "z": float(z), "m": bool(m), "g": _wkt_utm(job, LineString(ln))} for z, m, ln in cons])
+    job.banyak("""insert into terrain_anomalies (surface_id, kind, severity, point_no, z, value, message, geom)
+                  select s, k, t::severity, p, z, v, m, st_transform(st_setsrid(st_makepoint(x, y), e), 4326)
+                  from jsonb_to_recordset(%s::jsonb) as t(s uuid, k text, t text, p text, z double precision, v double precision, m text, x double precision, y double precision, e int)""",
+               [{"s": sid, "k": a["kind"], "t": a["severity"], "p": None if a["point_no"] is None else str(a["point_no"]), "z": float(a["z"]),
+                 "v": None if a["value"] is None else float(a["value"]), "m": a["message"], "x": float(a["x"]), "y": float(a["y"]), "e": int(job.epsg)} for a in anom])
     return sid, st, len(cons), len(anom)
 
 
@@ -954,7 +963,8 @@ def handle_uav(job: Job):
     gsd = p.get("gsd_cm")
     ex = {"uav": {**ket, "gsd_cm": gsd, "orthofoto": p.get("orthofoto") or None, "uji": {k: v for k, v in (u or {}).items() if k != "titik"} or None}, "batas": bnd_txt}
     sid, st, ncons, nanom = _build_products(job, tin=tin, name=name, kind="DSM", sources=[fid], names=None, points_for_export=None, breaklines=None, boundary_txt=bnd_txt,
-                                            method="DSM foto udara, titik beraturan dari raster", extra_stats=ex)
+                                            method="DSM foto udara, titik beraturan dari raster", extra_stats=ex,
+                                            kontur_min=20 * s)
     if u and u["jumlah"]:
         iv = float(p.get("contour_minor", 0.5))
         le = u["le90_m"]

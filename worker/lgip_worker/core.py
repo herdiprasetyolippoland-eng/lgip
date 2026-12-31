@@ -19,7 +19,7 @@ import psycopg
 import requests
 from psycopg.rows import dict_row
 
-VERSION = "2.6.0"
+VERSION = "2.6.1"
 SIDIK = (os.environ.get("GITHUB_SHA") or os.environ.get("LGIP_SIDIK") or "")[:12]      # sidik versi kode, dicatat di metadata hasil
 # Log GitHub Actions pada repo publik bisa dibaca siapa saja: rincian (nama berkas, jumlah titik) hanya ditulis ke database.
 PUBLIC_LOG = os.environ.get("GITHUB_ACTIONS") == "true"
@@ -124,6 +124,13 @@ class Job:
     def q1(self, sql: str, args=None) -> dict | None:
         r = self.q(sql, args)
         return r[0] if r else None
+
+    def banyak(self, sql: str, baris: list, paket: int = 2000) -> int:
+        """Simpan banyak baris sekaligus. sql membaca baris dari jsonb_to_recordset(%s::jsonb), jadi satu perjalanan ke
+        database per paket, bukan satu per baris (ribuan garis kontur dulu perlu ribuan perjalanan)."""
+        for i in range(0, len(baris), paket):
+            self.exec(sql, (json.dumps(baris[i:i + paket], default=str),))
+        return len(baris)
 
     def exec(self, sql: str, args=None):
         with self.conn.cursor() as c:
@@ -247,7 +254,7 @@ def _catat_gagal(job: Job, conn: psycopg.Connection, e: BaseException, gol: str 
     if r is None:                                       # database lama (belum v3.0.0) atau sambungan putus: perilaku 2.0.0
         try:
             with conn.cursor() as c:
-                c.execute("update processing_jobs set status='failed', finished_at=now(), message=%s, log=%s where id=%s", (msg[:500], rinci, job.id))
+                c.execute("update processing_jobs set status='failed', finished_at=clock_timestamp(), message=%s, log=%s where id=%s", (msg[:500], rinci, job.id))
             conn.commit()
             tindakan = "gagal"
         except psycopg.Error:                           # tidak bisa mencatat sama sekali; olah_lewat_waktu yang akan menanganinya
@@ -292,7 +299,7 @@ def run_one(cfg: Config, handlers: dict, job_id: str | None = None) -> bool:
             # 2) hasil kembar: pekerjaan yang sama sudah pernah menghasilkan berkas (percobaan sebelumnya selesai menulis)
             lama = job.q("select id from survey_files where metadata->>'job_id' = %s order by uploaded_at", (str(job.id),))
             if lama and int(row.get("attempts") or 1) > 1:
-                job.exec("update processing_jobs set status='done', progress=100, finished_at=now(), output_file_ids=%s, message=%s where id=%s",
+                job.exec("update processing_jobs set status='done', progress=100, finished_at=clock_timestamp(), output_file_ids=%s, message=%s where id=%s",
                          ([r["id"] for r in lama], f"Selesai (memakai {len(lama)} hasil dari percobaan sebelumnya)", job.id))
                 conn.commit()
                 job.log("Selesai tanpa mengolah ulang: hasil percobaan sebelumnya dipakai")
@@ -302,7 +309,7 @@ def run_one(cfg: Config, handlers: dict, job_id: str | None = None) -> bool:
             if job.outputs:
                 job.exec("update survey_files set metadata = metadata || %s::jsonb where id = any(%s::uuid[])",
                          (json.dumps({"lama_detik": lama_detik} | ({"params_lengkap": cek["lengkap"]} if cek.get("lengkap") else {})), job.outputs))
-            job.exec("update processing_jobs set status='done', progress=100, finished_at=now(), result=%s, "
+            job.exec("update processing_jobs set status='done', progress=100, finished_at=clock_timestamp(), result=%s, "
                      "output_file_ids=%s, message=%s where id=%s",
                      (json.dumps(result, default=float), job.outputs, result.get("ringkasan", "Selesai"), job.id))
             conn.commit()
