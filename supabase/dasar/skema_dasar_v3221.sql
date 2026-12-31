@@ -5653,7 +5653,7 @@ declare jb assignments%rowtype; th ref_tahap_unit%rowtype; o toleransi_konstruks
   -- alat: bila beberapa dipakai, ketidakpastian terbesar yang dihitung; alat khusus elevasi (waterpass) menentukan elevasinya
   select max(k.u_h_mm), coalesce(max(k.u_v_mm) filter (where k.u_h_mm is null), max(k.u_v_mm)), max(coalesce(k.u_antar_mm, k.u_h_mm * 1.5)) filter (where k.u_h_mm is not null), string_agg(distinct k.nama, ', '), bool_or(k.kind is null) into uh, uv, ur, al, ka from (select distinct unnest(coalesce(nullif(f.equipment_ids, '{}'), array[f.equipment_id])) i from job_point_files(p) f where qa_ok(f.id)) z join equipment e on e.id = z.i left join ketelitian_alat k on k.kind = e.kind; if ka then uh := null; uv := null; ur := null; end if;
   select max(sd_h_cm) * 20, max(sd_v_cm) * 20 into kh, kv from titik_kontrol where id::text in (select jsonb_array_elements_text(coalesce(jb.kerja #> '{kontrol,ids}', '[]')));
-  if al is null then als := als || '"Alat ukur belum dipilih"'; end if; if o.status is distinct from 'disahkan' then als := als || '"Toleransi masih usulan, belum disahkan Engineering"'; end if; if kh is null or kv is null then als := als || '"Ketelitian titik kontrol belum tercatat"'; end if; if vs.status <> 'berlaku' then als := als || '"Versi desain sudah diganti"'; end if; if vs.pengesah is null then als := als || '"Titik rencana belum disahkan Engineering"'; end if;
+  if al is null then als := als || '"Alat ukur belum dipilih"'; end if; if o.status = 'usulan' or o.id is null then als := als || '"Toleransi masih usulan, belum disahkan Engineering"'; end if; if kh is null or kv is null then als := als || '"Ketelitian titik kontrol belum tercatat"'; end if; if vs.status <> 'berlaku' then als := als || '"Versi desain sudah diganti"'; end if; if vs.pengesah is null then als := als || '"Titik rencana belum disahkan Engineering"'; end if;
   uh := sqrt(uh ^ 2 + coalesce(kh, 0) ^ 2); uv := sqrt(uv ^ 2 + coalesce(kv, 0) ^ 2);
   with r as (select q.*, b.kode unit, titik_kunci(q.no) k from titik_desain q join unit_bangunan b on b.id = q.unit_id where q.version_id = v and q.tahap = th.kode),
     m as (select s.id, s.point_no no, titik_kunci(s.point_no) k, s.easting x, s.northing y, s.elevation z, count(*) over (partition by titik_kunci(s.point_no)) kali, row_number() over (partition by titik_kunci(s.point_no) order by s.id desc) i from survey_points s where s.file_id in (select f.id from job_point_files(p) f where qa_ok(f.id)) and s.easting is not null and s.northing is not null and coalesce(code_base(s.code), '') not in ('bm', 'bmc', 'tbm', 'cp', 'gcp')),
@@ -9851,6 +9851,18 @@ CREATE FUNCTION public.toleransi_simpan(p jsonb) RETURNS uuid
 
 
 --
+-- Name: toleransi_tetapkan(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.toleransi_tetapkan(p_tahap text DEFAULT NULL::text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare n int; begin
+  if not coalesce(is_section_head(), false) then raise exception 'Menetapkan toleransi adalah wewenang Section Head.'; end if;
+  update toleransi_konstruksi set status = 'ditetapkan', ditetapkan_nama = (select full_name from profiles where id = auth.uid()), ditetapkan_pada = now(), oleh = auth.uid() where status = 'usulan' and (p_tahap is null or tahap = p_tahap); get diagnostics n = row_count; return n; end $$;
+
+
+--
 -- Name: touch_updated_at(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -10041,7 +10053,7 @@ CREATE FUNCTION public.unit_hp(p uuid) RETURNS jsonb
   if not coalesce(can_see_assignment(p), false) then raise exception 'Job tidak ditemukan.'; end if; select * into a from assignments where id = p; select * into k from ref_tahap_unit where objek = a.objek; select (metadata->>'design_version')::uuid into v from survey_files where assignment_id = p and peran = 'rencana' and metadata ? 'design_version' order by uploaded_at desc limit 1; if k.kode is null or v is null then return null; end if;
   f := case when coalesce((select sifat from ref_job_opsi where grup = 'type' and kode = a.tipe), case when a.tipe = 'SO' then 'stakeout' else 'ukur' end) = 'stakeout' then 'pasang' else 'hasil' end; select * into o from toleransi_konstruksi where tahap = k.kode and fase = f and status <> 'diganti'; tp := least(o.posisi_mm, o.jarak_mm); tv := least(o.naik_mm, o.turun_mm); h := kesesuaian_hitung(p);
   return jsonb_build_object('tahap', k.nama, 'fase', f, 'diperiksa', k.diperiksa, 'desain', (select d.kode || ' versi ' || x.versi from design_version x join engineering_design d on d.id = x.design_id where x.id = v), 'lama', (select status <> 'berlaku' from design_version where id = v), 'titik', (select count(*) from titik_desain where version_id = v and tahap = k.kode), 'unit_n', (select count(distinct unit_id) from titik_desain where version_id = v and tahap = k.kode), 'contoh', (select no from titik_desain where version_id = v and tahap = k.kode order by id limit 1),
-    'posisi_mm', o.posisi_mm, 'naik_mm', o.naik_mm, 'turun_mm', o.turun_mm, 'jarak_mm', o.jarak_mm, 'usulan', o.status is distinct from 'disahkan',
+    'posisi_mm', o.posisi_mm, 'naik_mm', o.naik_mm, 'turun_mm', o.turun_mm, 'jarak_mm', o.jarak_mm, 'usulan', coalesce(o.status, 'usulan') = 'usulan',
     -- cukup: ketelitian alat paling besar 60% dari batasnya, supaya masih ada ruang untuk memutuskan
     'alat', (select jsonb_object_agg(kind, jsonb_build_object('nama', nama, 'posisi', case when tp is null then null else coalesce(u_h_mm <= .6 * o.posisi_mm, false) end, 'elevasi', case when tv is null then null else coalesce(u_v_mm <= .6 * tv, false) end)) from ketelitian_alat),
     'unit', (select coalesce(jsonb_agg(jsonb_build_object('unit', u->>'unit', 'hasil', u->>'hasil', 'ukur', u->'ukur', 'titik', u->'titik', 'pola', u #>> '{pola,ket}', 'geser', u #> '{pola,geser}', 'timur', u #> '{pola,timur}', 'utara', u #> '{pola,utara}', 'buruk', (select jsonb_agg(jsonb_build_object('no', b->>'no', 'de', b->'de', 'dn', b->'dn', 'dz', b->'dz', 'hasil', b->>'hasil', 'ket', b->>'ket')) from jsonb_array_elements(u->'baris') b where b->>'hasil' <> 'sesuai'))), '[]') from jsonb_array_elements(coalesce(h->'unit', '[]')) u)); end $$;
@@ -17331,13 +17343,16 @@ CREATE TABLE public.toleransi_konstruksi (
     oleh uuid,
     pada timestamp with time zone DEFAULT now() NOT NULL,
     diganti_pada timestamp with time zone,
+    ditetapkan_nama text,
+    ditetapkan_pada timestamp with time zone,
+    CONSTRAINT toleransi_ditetapkan CHECK (((status <> 'ditetapkan'::text) OR ((ditetapkan_nama IS NOT NULL) AND (ditetapkan_pada IS NOT NULL)))),
     CONSTRAINT toleransi_konstruksi_check CHECK (((naik_mm IS NULL) = (turun_mm IS NULL))),
     CONSTRAINT toleransi_konstruksi_check1 CHECK (((status <> 'disahkan'::text) OR ((pengesah IS NOT NULL) AND (no_dokumen IS NOT NULL) AND (tgl_dokumen IS NOT NULL)))),
     CONSTRAINT toleransi_konstruksi_fase_check CHECK ((fase = ANY (ARRAY['pasang'::text, 'hasil'::text]))),
     CONSTRAINT toleransi_konstruksi_jarak_mm_check CHECK ((jarak_mm > (0)::numeric)),
     CONSTRAINT toleransi_konstruksi_naik_mm_check CHECK ((naik_mm > (0)::numeric)),
     CONSTRAINT toleransi_konstruksi_posisi_mm_check CHECK ((posisi_mm > (0)::numeric)),
-    CONSTRAINT toleransi_konstruksi_status_check CHECK ((status = ANY (ARRAY['usulan'::text, 'disahkan'::text, 'diganti'::text]))),
+    CONSTRAINT toleransi_konstruksi_status_check CHECK ((status = ANY (ARRAY['usulan'::text, 'ditetapkan'::text, 'disahkan'::text, 'diganti'::text]))),
     CONSTRAINT toleransi_konstruksi_tegak_maks_mm_check CHECK ((tegak_maks_mm > (0)::numeric)),
     CONSTRAINT toleransi_konstruksi_tegak_permil_check CHECK ((tegak_permil > (0)::numeric)),
     CONSTRAINT toleransi_konstruksi_turun_mm_check CHECK ((turun_mm > (0)::numeric))
@@ -17349,6 +17364,13 @@ CREATE TABLE public.toleransi_konstruksi (
 --
 
 COMMENT ON TABLE public.toleransi_konstruksi IS 'Toleransi per tahap dan fase. Berstatus usulan sampai disahkan Engineering';
+
+
+--
+-- Name: COLUMN toleransi_konstruksi.ditetapkan_nama; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.toleransi_konstruksi.ditetapkan_nama IS 'Section Head yang menetapkan pemakaian sebelum pengesahan Engineering';
 
 
 --
@@ -34901,6 +34923,15 @@ GRANT ALL ON FUNCTION public.tol_job(p uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.toleransi_simpan(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.toleransi_simpan(p jsonb) TO service_role;
 GRANT ALL ON FUNCTION public.toleransi_simpan(p jsonb) TO authenticated;
+
+
+--
+-- Name: FUNCTION toleransi_tetapkan(p_tahap text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.toleransi_tetapkan(p_tahap text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.toleransi_tetapkan(p_tahap text) TO service_role;
+GRANT ALL ON FUNCTION public.toleransi_tetapkan(p_tahap text) TO authenticated;
 
 
 --
