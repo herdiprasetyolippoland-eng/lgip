@@ -526,6 +526,22 @@ CREATE FUNCTION public.atur_kunci_versi(p_aktif boolean) RETURNS jsonb
 
 
 --
+-- Name: atur_rilis(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.atur_rilis(p_aksi text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb; begin
+  if not is_section_head() then raise exception 'Versi aplikasi tim diatur Section Head.'; end if; select value into v from app_setting where key = 'versi_android' for update; if not v ? 'baru' then raise exception 'Tidak ada versi baru yang sedang ditawarkan.'; end if;
+  if p_aksi = 'wajibkan' then v := v || jsonb_build_object('wajib', now()); perform notify_users(array(select f.id from profiles f left join versi_pakai k on k.user_id = f.id where f.active and versi_angka(coalesce(k.versi, '0.0.0')) < versi_angka(v->>'baru')), 'versi', 'LGIP ' || (v->>'baru') || ' wajib dipasang sekarang', 'Aplikasi Android terkunci sampai diperbarui. Data yang belum terkirim tetap aman di HP.', null);
+  elsif p_aksi = 'tahan' then delete from notifications where kind = 'versi' and read_at is null; update app_setting set value = v->'versi', updated_at = now() where key = 'versi'; v := v - 'baru' - 'url_baru' - 'wajib';
+  else raise exception 'Pilih wajibkan atau tahan.'; end if;
+  update app_setting set value = v, updated_at = now() where key = 'versi_android'; return versi_android(); end $$;
+
+
+--
 -- Name: aturan_blok(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1819,7 +1835,7 @@ CREATE FUNCTION public.catat_versi(p_versi text, p_perangkat text DEFAULT NULL::
     AS $_$
 declare b text; l text; n int; t int; me profiles%rowtype; begin
   if my_role() is null or p_versi is null or p_versi !~ '^\d+\.\d+\.\d+$' then return; end if;
-  select versi into l from versi_pakai where user_id = auth.uid(); select value->>'versi' into b from app_setting where key = 'versi_android'; select * into me from profiles where id = auth.uid();
+  select versi into l from versi_pakai where user_id = auth.uid(); b := versi_target(); select * into me from profiles where id = auth.uid();
   insert into versi_pakai (user_id, versi, perangkat, at) values (auth.uid(), left(p_versi, 20), left(p_perangkat, 40), now()) on conflict (user_id) do update set versi = excluded.versi, perangkat = excluded.perangkat, at = now();
   if me.role::text in ('surveyor','asisten_surveyor','data_processor') and versi_angka(p_versi) >= versi_angka(b) and versi_angka(coalesce(l, '0.0.0')) < versi_angka(b) then
     select count(*), count(*) filter (where versi_angka(coalesce(v.versi, '0.0.0')) >= versi_angka(b)) into t, n from profiles p left join versi_pakai v on v.user_id = p.id where p.active and p.role in ('surveyor','asisten_surveyor','data_processor');
@@ -3633,6 +3649,16 @@ CREATE FUNCTION public.geo_poly(p jsonb, p_epsg integer) RETURNS public.geometry
 
 
 --
+-- Name: geos_baru(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.geos_baru() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$ select split_part(g, '.', 1)::int * 100 + split_part(g, '.', 2)::int >= 311 from substring(postgis_geos_version() from '^\d+\.\d+') g $$;
+
+
+--
 -- Name: guard_profile(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4051,10 +4077,7 @@ end $$;
 CREATE FUNCTION public.ingat_versi_harian() RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$ declare p text := (select value #>> '{}' from app_setting where key = 'versi'); u uuid[]; begin
-  u := array(select f.id from profiles f join versi_pakai v on v.user_id = f.id where f.active and versi_angka(v.versi) < versi_angka(p)); if cardinality(u) = 0 then return; end if;
-  delete from notifications where kind = 'versi' and read_at is null and user_id = any(u);
-  perform notify_users(u, 'versi', 'LGIP di HP Anda belum versi ' || p, 'Perbarui sebelum ke lapangan, selagi ada sinyal. Aplikasi terkunci sampai diperbarui.', null); end $$;
+    AS $$ begin if hari_libur((now() at time zone 'Asia/Jakarta')::date) is null then perform kabar_versi(versi_target()); end if; end $$;
 
 
 --
@@ -4286,7 +4309,7 @@ CREATE FUNCTION public.jaga_versi() RETURNS void
     if coalesce(current_setting('request.method', true), 'GET') in ('GET','HEAD','OPTIONS') then return; end if;
     h := nullif(current_setting('request.headers', true), '')::json; if h->>'origin' is distinct from 'https://localhost' then return; end if;
     if current_setting('request.path', true) ~ '/rpc/(catat_versi|versi_android)$' then return; end if;
-    select value into m from app_setting where key = 'versi_android'; if not coalesce((m->>'aktif')::boolean, false) then return; end if;
+    m := versi_android(); if not coalesce((m->>'aktif')::boolean, false) then return; end if;
     c := coalesce(h->>'x-client-info', ''); v := versi_angka(coalesce(substring(c from 'lgip-android/([0-9.]+)'), '0.0.0'));
     tolak := v < versi_angka(m->>'versi') and not (v > 0 and c like '%;antre%');
   exception when others then return; end;
@@ -5124,10 +5147,11 @@ CREATE FUNCTION public.kabar_bulanan() RETURNS void
 CREATE FUNCTION public.kabar_versi(p text) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$ declare u uuid[]; begin
-  u := array(select f.id from profiles f left join versi_pakai v on v.user_id = f.id where f.active and f.role in ('surveyor','asisten_surveyor','data_processor','team_leader','admin') and versi_angka(coalesce(v.versi, '0.0.0')) < versi_angka(p));
+    AS $$ declare u uuid[]; v jsonb := versi_android(); begin
+  u := array(select f.id from profiles f left join versi_pakai k on k.user_id = f.id where f.active and f.role in ('surveyor','asisten_surveyor','data_processor','team_leader','admin') and versi_angka(coalesce(k.versi, '0.0.0')) < versi_angka(p));
   delete from notifications where kind = 'versi' and read_at is null and user_id = any(u);
-  perform notify_users(u, 'versi', 'Perbarui LGIP ke versi ' || p, 'Aplikasi Android terkunci sampai diperbarui. Ketuk untuk mengunduh. Data yang belum terkirim tetap aman di HP.', null); return coalesce(array_length(u, 1), 0); end $$;
+  perform notify_users(u, 'versi', 'Perbarui LGIP ke versi ' || p, case when v->>'baru' = p then 'Perbarui selagi ada sinyal. Mulai ' || to_char((v->>'wajib')::timestamptz at time zone 'Asia/Jakarta', 'DD/MM/YYYY') || ' aplikasi lama terkunci. Data yang belum terkirim tetap aman di HP.'
+    else 'Aplikasi Android terkunci sampai diperbarui. Ketuk untuk mengunduh. Data yang belum terkirim tetap aman di HP.' end, null); return coalesce(array_length(u, 1), 0); end $$;
 
 
 --
@@ -5865,7 +5889,7 @@ CREATE FUNCTION public.luas_titik(p_g public.geometry, p_project uuid) RETURNS n
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ declare h geometry; b geometry; begin
-  if p_g is null or st_npoints(p_g) < 3 then return 0; end if; h := st_convexhull(p_g); if st_dimension(h) < 2 then return 0; end if; if st_npoints(p_g) >= 12 then h := coalesce(st_concavehull(p_g, .2), h); end if;
+  if p_g is null or st_npoints(p_g) < 3 then return 0; end if; h := st_convexhull(p_g); if st_dimension(h) < 2 then return 0; end if; if st_npoints(p_g) >= 12 and geos_baru() then h := coalesce(st_concavehull(p_g, .2), h); end if;
   select st_setsrid(st_transform(boundary, utm_epsg), 0) into b from projects where id = p_project and boundary is not null; if b is not null and st_intersects(h, b) then h := st_intersection(h, b); end if; return round(st_area(h)::numeric, 1); end $$;
 
 
@@ -7607,6 +7631,24 @@ end $$;
 
 
 --
+-- Name: rilis_apk(text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.rilis_apk(p_versi text, p_url text, p_langsung boolean DEFAULT false) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v jsonb := versi_android(); w timestamptz; d date := (now() at time zone 'Asia/Jakarta')::date; begin
+  if p_versi !~ '^\d+\.\d+\.\d+$' or p_url !~ '^https://github\.com/[^ ]+\.apk$' then raise exception 'Nomor versi atau tautan APK tidak sah.'; end if;
+  if versi_angka(p_versi) <= versi_angka(coalesce(v->>'baru', v->>'versi')) then return v || jsonb_build_object('hasil', 'dilewati'); end if;
+  -- aplikasi sebelum 3.18 belum mengenal masa tunggu, jadi peralihan pertama langsung diwajibkan
+  if p_langsung or versi_angka(v->>'versi') < versi_angka('3.18.0') then v := (v - 'baru' - 'url_baru' - 'wajib') || jsonb_build_object('versi', p_versi, 'url', p_url);
+  else d := d + 1; while hari_libur(d) is not null loop d := d + 1; end loop; w := d::timestamp at time zone 'Asia/Jakarta'; v := v || jsonb_build_object('baru', p_versi, 'url_baru', p_url, 'wajib', w); end if;
+  update app_setting set value = v, updated_at = now() where key = 'versi_android';
+  insert into app_setting (key, value) values ('versi', to_jsonb(p_versi)) on conflict (key) do update set value = excluded.value, updated_at = now(); return v || jsonb_build_object('hasil', 'diumumkan'); end $_$;
+
+
+--
 -- Name: riwayat_tahap(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -8520,7 +8562,7 @@ CREATE FUNCTION public.status_versi() RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ declare b text; begin
-  if not is_section_head() then raise exception 'Hanya Section Head yang bisa melihat versi aplikasi tim.'; end if; select value->>'versi' into b from app_setting where key = 'versi_android';
+  if not is_section_head() then raise exception 'Hanya Section Head yang bisa melihat versi aplikasi tim.'; end if; b := versi_target();
   return (select jsonb_build_object('versi', b, 'total', count(*), 'sudah', count(*) filter (where x.st = 'sudah'), 'lama', count(*) filter (where x.st = 'lama'), 'belum', count(*) filter (where x.st = 'belum'),
       'orang', coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nama', x.full_name, 'peran', x.role, 'tim', x.tim, 'versi', x.versi, 'perangkat', x.perangkat, 'at', x.at, 'masuk', x.masuk, 'st', x.st) order by array_position(array['belum','lama','sudah'], x.st), x.tim, x.full_name), '[]'))
     from (select p.id, p.full_name, p.role::text as role, r.code as tim, v.versi, v.perangkat, v.at, (select to_jsonb(u)->>'last_sign_in_at' from auth.users u where u.id = p.id) as masuk, case when v.versi is null then 'belum' when versi_angka(v.versi) >= versi_angka(b) then 'sudah' else 'lama' end as st
@@ -9537,7 +9579,8 @@ begin
 CREATE FUNCTION public.versi_android() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$ select value from app_setting where key = 'versi_android' $$;
+    AS $$
+  select case when value ? 'baru' and now() >= (value->>'wajib')::timestamptz then (value - 'baru' - 'url_baru' - 'wajib') || jsonb_build_object('versi', value->>'baru', 'url', value->>'url_baru') else value end from app_setting where key = 'versi_android' $$;
 
 
 --
@@ -9559,6 +9602,16 @@ CREATE FUNCTION public.versi_berubah() RETURNS trigger
     SET search_path TO 'public'
     AS $$ begin
   if new.key = 'versi' and versi_angka(new.value #>> '{}') > versi_angka(old.value #>> '{}') then perform kabar_versi(new.value #>> '{}'); end if; return new; end $$;
+
+
+--
+-- Name: versi_target(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.versi_target() RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ select coalesce(v->>'baru', v->>'versi') from (select versi_android() v) x $$;
 
 
 --
@@ -28291,6 +28344,15 @@ GRANT ALL ON FUNCTION public.atur_kunci_versi(p_aktif boolean) TO service_role;
 
 
 --
+-- Name: FUNCTION atur_rilis(p_aksi text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.atur_rilis(p_aksi text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.atur_rilis(p_aksi text) TO service_role;
+GRANT ALL ON FUNCTION public.atur_rilis(p_aksi text) TO authenticated;
+
+
+--
 -- Name: FUNCTION aturan_blok(p_blok uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -29468,6 +29530,14 @@ GRANT ALL ON FUNCTION public.generate_alerts_ext_v091() TO service_role;
 
 REVOKE ALL ON FUNCTION public.geo_poly(p jsonb, p_epsg integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.geo_poly(p jsonb, p_epsg integer) TO service_role;
+
+
+--
+-- Name: FUNCTION geos_baru(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.geos_baru() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.geos_baru() TO service_role;
 
 
 --
@@ -31367,6 +31437,14 @@ GRANT ALL ON FUNCTION public.retry_job(p_job uuid) TO authenticated;
 
 
 --
+-- Name: FUNCTION rilis_apk(p_versi text, p_url text, p_langsung boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.rilis_apk(p_versi text, p_url text, p_langsung boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.rilis_apk(p_versi text, p_url text, p_langsung boolean) TO service_role;
+
+
+--
 -- Name: FUNCTION riwayat_tahap(p_job uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -32184,6 +32262,14 @@ GRANT ALL ON FUNCTION public.versi_angka(p text) TO service_role;
 
 REVOKE ALL ON FUNCTION public.versi_berubah() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.versi_berubah() TO service_role;
+
+
+--
+-- Name: FUNCTION versi_target(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.versi_target() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.versi_target() TO service_role;
 
 
 --

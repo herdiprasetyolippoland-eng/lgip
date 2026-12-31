@@ -9,5 +9,5 @@ window.ulang341 = async id => {
     async d => { await run(sb.rpc('enqueue_job', {p_project:s.project_id, p_kind:'terrain', p_inputs:s.source_file_ids || [], p_params:{...(s.params || {}), name:d.name, tanpa_janggal_dari:s.id}})); toast('Surface baru masuk antrean pemrosesan'); go('jobs'); }, 'Bangun ulang');
 };
 { const f = PAGES.terrain; if (f) PAGES.terrain = async m => { await f(m); try { const el = m.querySelector('#tanom'), pilih = m.querySelectorAll('.toolbar select')[1]; if (!el || !pilih?.value || !is('data_processor', 'team_leader', 'admin') || m.querySelector('.tj341')) return;
-    if (!/Spike simpul/.test(el.textContent)) return;
+    if (!/Spike simpul/.test(el.textContent) && !(window.terjemah && el.textContent.includes(window.terjemah('Spike simpul')))) return;
     el.insertAdjacentHTML('beforebegin', `<div class="toolbar tj341"><button class="ghost" onclick="ulang341('${esc(pilih.value)}')">Bangun ulang tanpa titik janggal</button></div>`); } catch (e) { console.warn(e); } }; }

@@ -64,7 +64,7 @@
   const SAPA25 = {sh: 'Section Head', dp: 'Data Processing', pic: 'PIC Surveyor', ast: 'Asisten Surveyor'};
   const beranda25 = () => {
     const m = document.querySelector('main'); if (!m || !S.me) return;
-    const h = [...m.querySelectorAll('h1')].find(x => /^Selamat datang/.test(x.textContent));
+    const h = [...m.querySelectorAll('h1')].find(x => berjudul(x, 'Selamat datang'));
     if (!h) { document.getElementById('hero25')?.remove(); document.getElementById('pt25')?.remove(); return; }
     if (document.getElementById('hero25')) return;
     document.body.dataset.kr = kr25();

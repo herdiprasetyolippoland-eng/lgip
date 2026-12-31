@@ -4,6 +4,8 @@
 // Tidak diterjemahkan: nama orang, kode job, nama berkas, isi laporan dan chat.
 // =====================================================================
 const BHS = (() => { try { return localStorage.getItem('lgip.bahasa') === 'en' ? 'en' : 'id'; } catch (e) { return 'id'; } })();
+// mengenali judul di layar, baik masih berbahasa Indonesia maupun sudah diterjemahkan (v3.18.0)
+const berjudul = (e, s) => { const t = String(e?.textContent || '').trim(); return t.startsWith(s) || !!window.terjemah && t.startsWith(window.terjemah(s)); };
 window.gantiBahasa = b => { try { localStorage.setItem('lgip.bahasa', b); } catch (e) {} location.reload(); };
 const pilihBahasa = (gaya = '') => `<div class="bhs" role="group" aria-label="Bahasa / Language" translate="no" style="${gaya}">${[['id','Bahasa Indonesia'],['en','English']].map(([k, l]) => `<button type="button" class="${BHS === k ? 'on' : ''}" aria-pressed="${BHS === k}" onclick="event.stopPropagation();gantiBahasa('${k}')">${l}</button>`).join('')}</div>`;
 document.head.insertAdjacentHTML('beforeend', `<style>.bhs{display:grid!important;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line,#C9D0D9);border-radius:8px;overflow:hidden;margin:8px 0;padding:0!important} #um .bhs button,.bhs button{display:block;width:auto;text-align:center;background:transparent;color:inherit;border:0;border-radius:0;padding:9px 6px;font-size:13.5px;font-weight:500;min-height:40px;margin:0} #um .bhs button.on,.bhs button.on{background:var(--btn,var(--cta,#12294A));color:var(--btn-ink,var(--ci,#fff));font-weight:600}</style>`);
