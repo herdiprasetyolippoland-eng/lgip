@@ -2719,10 +2719,8 @@ CREATE FUNCTION public.dp_blocks() RETURNS SETOF uuid
 CREATE FUNCTION public.dp_harian_murni() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$ begin
-  new.points_processed := 0; new.files_processed := 0;
-  if new.work_hours is null then new.work_hours := coalesce((select (value->>'jam')::numeric from app_setting where key = 'jam_kerja'), 8); end if;
-  return new; end $$;
+    AS $$ declare h numeric; begin
+  new.points_processed := 0; new.files_processed := 0; h := jam_orang(new.user_id, new.report_date); new.work_hours := coalesce(nullif(h, 0), new.work_hours, (select (value->>'jam')::numeric from app_setting where key = 'jam_kerja'), 8); return new; end $$;
 
 
 --
@@ -3252,11 +3250,12 @@ begin
        and extract(isodow from d) < 7 and hari_libur(d::date) is null
        and coalesce(a.category, 'lapangan') = 'lapangan'          -- job studio dipantau lewat laporan harian Data Processing (A16)
        and not on_leave(a.assigned_to, d::date)                   -- PIC sedang cuti/izin: tidak dianggap lalai
-       and not exists (select 1 from field_reports fr where fr.assignment_id = a.id and fr.report_date = d::date) loop
+       and not exists (select 1 from field_reports fr where fr.assignment_id = a.id and fr.report_date = d::date)
+       and not exists (select 1 from sesi_kerja s where s.assignment_id = a.id and s.tahap = 'lapangan' and (s.mulai at time zone 'Asia/Jakarta')::date <= d::date and coalesce((s.selesai at time zone 'Asia/Jakarta')::date, d::date) >= d::date) loop
     perform upsert_alert('A02_NO_DAILY_REPORT', 'A02:'||r.id||':'||r.dd, 'assignment', r.id, r.project_id, r.region_id, r.assigned_to,
       format('[%s] Laporan harian %s belum masuk', r.pcode, to_char(r.dd,'DD/MM')),
       format('%s — %s', r.full_name, r.title),
-      'Ingatkan PIC mengirim laporan lewat Field App; bila tidak ada kegiatan, catat alasan.');
+      'Ingatkan PIC menekan Job Mulai bila sudah bekerja. Sesudah itu laporan harian tersusun sendiri.');
   end loop;
 
   -- A03 check-in tanpa check-out
@@ -3288,7 +3287,7 @@ begin
   for r in select fr.id, fr.report_date, a.project_id, p.region_id, p.code pcode, pf.full_name
              from field_reports fr join assignments a on a.id = fr.assignment_id
              join projects p on p.id = a.project_id join profiles pf on pf.id = fr.user_id
-            where fr.status = 'submitted' and fr.created_at < mundur_kerja(days => coalesce((prm->>'days')::int, 2)) loop
+            where fr.status = 'submitted' and not fr.otomatis and fr.created_at < mundur_kerja(days => coalesce((prm->>'days')::int, 2)) loop
     perform upsert_alert('A05_REVIEW_PENDING', 'A05:R:'||r.id, 'field_report', r.id, r.project_id, r.region_id, null,
       format('[%s] Laporan %s (%s) belum direview', r.pcode, r.full_name, to_char(r.report_date,'DD/MM')),
       null, 'Section Head melakukan review di Portal › Review & Approval.');
@@ -3351,6 +3350,7 @@ begin
             or exists (select 1 from field_reports fr
                         where fr.assignment_id = alerts.entity_id
                           and fr.report_date = split_part(alerts.dedup_key, ':', 3)::date)
+            or exists (select 1 from sesi_kerja s where s.assignment_id = alerts.entity_id and s.tahap = 'lapangan' and (s.mulai at time zone 'Asia/Jakarta')::date <= split_part(alerts.dedup_key, ':', 3)::date)
             or exists (select 1 from assignments a where a.id = alerts.entity_id and a.status in ('approved','cancelled')))
     returning id)
   insert into alert_actions (alert_id, actor, action, note)
@@ -3466,7 +3466,8 @@ begin
               and extract(isodow from region_today(pf.region_id) - 1) < 6 and hari_libur(region_today(pf.region_id) - 1) is null
               and not on_leave(pf.id, region_today(pf.region_id) - 1)
               and (pf.created_at at time zone 'Asia/Jakarta')::date < region_today(pf.region_id) - 1
-              and not exists (select 1 from dp_daily_reports d where d.user_id = pf.id and d.report_date = region_today(pf.region_id) - 1) loop
+              and not exists (select 1 from dp_daily_reports d where d.user_id = pf.id and d.report_date = region_today(pf.region_id) - 1)
+              and not exists (select 1 from sesi_kerja s where (s.mulai at time zone 'Asia/Jakarta')::date <= region_today(pf.region_id) - 1 and coalesce((s.selesai at time zone 'Asia/Jakarta')::date, region_today(pf.region_id)) >= region_today(pf.region_id) - 1 and pf.id = any(orang_sesi(s, region_today(pf.region_id) - 1))) loop
     perform upsert_alert('A16_DP_DAILY_MISSING', 'A16:' || r.id || ':' || r.kemarin, 'profile', r.id, null, r.region_id, r.id,
       format('%s belum membuat laporan harian %s', r.full_name, to_char(r.kemarin, 'DD/MM')), null,
       'Isi laporan harian di Field App / Portal (kepatuhan laporan).');
@@ -3811,6 +3812,22 @@ CREATE FUNCTION public.hari_libur(d date) RETURNS text
     SET search_path TO 'public'
     AS $$
   select coalesce((select nama from ref_libur where tanggal = d and aktif), case extract(isodow from d) when 6 then 'Sabtu' when 7 then 'Minggu' end) $$;
+
+
+--
+-- Name: harian_otomatis(date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.harian_otomatis(p_tgl date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ begin
+  if my_role() is null then raise exception 'Akun belum aktif.'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(q) order by q.nama, q.kode), '[]') from (
+    select p.id as user_id, p.full_name as nama, p.role::text as peran, a.id as job, a.job_code as kode, a.title as judul, f.jam_kerja as jam, f.bukti, 'tersusun' as keadaan from field_reports f join profiles p on p.id = f.user_id join assignments a on a.id = f.assignment_id where f.report_date = p_tgl and f.otomatis and can_see_assignment(a.id)
+    union all select p.id, p.full_name, p.role::text, a.id, a.job_code, a.title, f.work_hours, f.bukti, 'tersusun' from dp_daily_reports f join profiles p on p.id = f.user_id join assignments a on a.id = any(f.assignment_ids) where f.report_date = p_tgl and f.otomatis and can_see_assignment(a.id)
+    union all select p.id, p.full_name, p.role::text, a.id, a.job_code, a.title, null, null, 'berjalan' from sesi_kerja s join assignments a on a.id = s.assignment_id and a.status not in ('approved', 'cancelled') cross join lateral unnest(orang_sesi(s, p_tgl)) o(u) join profiles p on p.id = o.u and p.role in ('surveyor', 'asisten_surveyor', 'data_processor')
+      where s.selesai is null and (s.mulai at time zone 'Asia/Jakarta')::date <= p_tgl and p_tgl <= wib_today() and can_see_assignment(a.id)) q); end $$;
 
 
 --
@@ -4174,6 +4191,27 @@ CREATE FUNCTION public.jaga_versi() RETURNS void
 
 
 --
+-- Name: jam_orang(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.jam_orang(p_user uuid, d date) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jam_rentang(coalesce(range_agg(r), '{}')) from sesi_kerja s cross join lateral unnest(rentang_kerja(s.mulai, coalesce(s.selesai, now()), d, coalesce((select timezone from regions where id = user_region(p_user)), 'Asia/Jakarta'))) r where s.mulai < (d + 2)::timestamptz and coalesce(s.selesai, now()) > (d - 1)::timestamptz and p_user = any(orang_sesi(s, d)) $$;
+
+
+--
+-- Name: jam_rentang(tstzmultirange); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.jam_rentang(m tstzmultirange) RETURNS numeric
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$ select coalesce(round(sum(extract(epoch from upper(r) - lower(r)) / 3600.0)::numeric, 2), 0) from unnest(m) r $$;
+
+
+--
 -- Name: jam_tanpa_libur(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -4336,6 +4374,17 @@ CREATE FUNCTION public.job_data_kerja(p_job uuid) RETURNS text[]
     case when exists (select 1 from equipment_usage where assignment_id = p_job) then 'pemakaian alat' end,
     case when exists (select 1 from field_checkins where assignment_id = p_job) then 'lokasi terkirim' end], null);
 $$;
+
+
+--
+-- Name: job_ditahan(uuid, date, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.job_ditahan(p uuid, d date, z text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$   -- ditahan sepanjang jam kerja hari itu
+  select exists (select 1 from (select ke_tahap, at a, lead(at) over (order by id) b from job_peristiwa where assignment_id = p) x where ke_tahap = 'tahan' and a <= (d + time '09:00') at time zone z and coalesce(b, now()) >= (d + time '17:00') at time zone z) $$;
 
 
 --
@@ -5040,6 +5089,9 @@ declare u uuid := coalesce(p_user, auth.uid()); z text; begin
 if my_role() is null or u <> auth.uid() and not is_section_head() then raise exception 'Laporan ini milik anggota lain.'; end if; z := coalesce((select timezone from regions where id = user_region(u)), 'Asia/Jakarta');
 return (select coalesce(jsonb_agg(to_jsonb(q) order by q.at), '[]') from (
 select x.at, x.jenis, x.kegiatan as isi, x.assignment_id as job, a.job_code as kode, a.title as judul, x.tahap, x.progres, x.titik, x.luas, x.berkas, x.jam, x.kendala, false as sistem from aktivitas x left join assignments a on a.id = x.assignment_id where x.user_id = u and x.tanggal = p_tgl
+union all select (p_tgl + time '17:30') at time zone z, 'otomatis', f.activities, f.assignment_id, a.job_code, a.title, 'lapangan', null, f.points_collected, f.area_ha, null, f.jam_kerja, null, true from field_reports f join assignments a on a.id = f.assignment_id where f.user_id = u and f.report_date = p_tgl and f.otomatis and not exists (select 1 from aktivitas x where x.user_id = u and x.tanggal = p_tgl and x.assignment_id = f.assignment_id)
+union all select (p_tgl + time '17:30') at time zone z, 'otomatis', f.activities, null, null, null, 'olah', null, null, null, null, f.work_hours, null, true from dp_daily_reports f where f.user_id = u and f.report_date = p_tgl and f.otomatis and not exists (select 1 from aktivitas x where x.user_id = u and x.tanggal = p_tgl)
+union all select (p_tgl + time '08:30') at time zone z, 'otomatis', 'Job berjalan. Laporan hari ini tersusun sendiri saat Job Selesai.', a.id, a.job_code, a.title, s.tahap, null, null, null, null, null, null, true from sesi_kerja s join assignments a on a.id = s.assignment_id and a.status not in ('approved', 'cancelled') where s.selesai is null and (s.mulai at time zone z)::date < p_tgl and p_tgl <= (now() at time zone z)::date and hari_libur(p_tgl) is null and u = any(orang_sesi(s, p_tgl))
 union all select c.at, 'lokasi', 'Mengirim lokasi kerja', c.assignment_id, a.job_code, a.title, 'lapangan', null, null, null, null, null, null, true from field_checkins c left join assignments a on a.id = c.assignment_id where c.user_id = u and c.assignment_id is not null and (c.at at time zone z)::date = p_tgl
 union all select h.sent_at, 'kirim', 'Mengirim data ke Data Processing', h.assignment_id, a.job_code, a.title, 'lapangan', null, h.points_count, null, (select count(*)::int from survey_files f where f.handover_id = h.id), null, null, true from data_handovers h join assignments a on a.id = h.assignment_id where h.from_user = u and (h.sent_at at time zone z)::date = p_tgl
 union all select h.received_at, 'terima', 'Menerima data dari PIC Surveyor', h.assignment_id, a.job_code, a.title, 'olah', null, h.points_count, null, (select count(*)::int from survey_files f where f.handover_id = h.id), null, null, true from data_handovers h join assignments a on a.id = h.assignment_id where h.received_by = u and (h.received_at at time zone z)::date = p_tgl
@@ -5499,6 +5551,34 @@ CREATE FUNCTION public.laporan_kurang() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ begin new.kurang := nullif(hasil_kurang(new.assignment_id), '{}'); if new.kurang is null then new.alasan_kurang := null; else new.issues := concat_ws(E'\n', nullif(trim(new.issues), ''), 'Belum ada: ' || array_to_string(new.kurang, ', ') || coalesce('. Alasan: ' || nullif(trim(new.alasan_kurang), ''), '')); end if; return new; end $$;
+
+
+--
+-- Name: laporan_otomatis(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.laporan_otomatis(p_sesi uuid) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare s sesi_kerja%rowtype; a assignments%rowtype; u record; d date; d0 date; d1 date; z text; m tstzmultirange; h numeric; bk text; tx text; n int := 0; k int; tot int; ada uuid; nm text; begin
+  select * into s from sesi_kerja where id = p_sesi; if not found or s.selesai is null then return 0; end if; select * into a from assignments where id = s.assignment_id;
+  select coalesce(r.timezone, 'Asia/Jakarta') into z from projects p left join regions r on r.id = p.region_id where p.id = a.project_id; z := coalesce(z, 'Asia/Jakarta'); d0 := greatest((s.mulai at time zone z)::date, (s.selesai at time zone z)::date - 92); d1 := (s.selesai at time zone z)::date;
+  nm := case s.tahap when 'lapangan' then 'Pengukuran' when 'olah' then 'Olah data' else 'Pekerjaan studio' end; tot := d1 - d0 + 1;
+  for d in select g::date from generate_series(d0, d1, interval '1 day') g loop m := rentang_kerja(s.mulai, s.selesai, d, z); h := jam_rentang(m); k := d - d0 + 1;
+    for u in select p.id, p.role::text rl from profiles p where p.id = any(orang_sesi(s, d)) and p.role in ('surveyor', 'asisten_surveyor', 'data_processor') loop
+      bk := concat_ws(', ', case when exists (select 1 from aktivitas x where x.user_id = u.id and x.tanggal = d and x.assignment_id = a.id) or d in (d0, d1) and u.id = s.oleh then 'kegiatan' end, case when exists (select 1 from field_checkins x where x.user_id = u.id and x.assignment_id = a.id and (x.at at time zone z)::date = d) then 'lokasi' end,
+        case when exists (select 1 from survey_files f where f.assignment_id = a.id and f.uploaded_by = u.id and (f.stage = 'raw' and f.survey_date = d or (f.uploaded_at at time zone z)::date = d)) then 'data' end);
+      if bk = '' and (hari_libur(d) is not null or exists (select 1 from leaves l where l.profile_id = u.id and d between l.start_date and l.end_date) or job_ditahan(a.id, d, z) or h = 0 and d1 > d0) then continue; end if;
+      tx := format('Otomatis: %s %s. Hari ke-%s dari %s, Job Mulai %s sampai Job Selesai %s.', nm, a.title, k, tot, to_char(s.mulai at time zone z, 'DD/MM HH24.MI'), to_char(s.selesai at time zone z, 'DD/MM HH24.MI')); bk := nullif(bk, '');
+      if u.rl in ('surveyor', 'asisten_surveyor') then
+        select id into ada from field_reports where assignment_id = a.id and user_id = u.id and report_date = d order by created_at limit 1;
+        if ada is not null then update field_reports set jam_kerja = greatest(coalesce(jam_kerja, 0), h), bukti = coalesce(bk, bukti) where id = ada and (jam_kerja is distinct from greatest(coalesce(jam_kerja, 0), h) or bukti is distinct from coalesce(bk, bukti));
+        else insert into field_reports (client_id, assignment_id, user_id, report_date, activities, progress_pct, otomatis, jam_kerja, bukti) values (md5('harian' || u.id || d || a.id)::uuid, a.id, u.id, d, tx, null, true, h, bk) on conflict (client_id) do nothing; n := n + 1; end if;
+      else
+        select id into ada from dp_daily_reports where user_id = u.id and report_date = d order by created_at limit 1;
+        if ada is not null then update dp_daily_reports set assignment_ids = array(select distinct x from unnest(assignment_ids || a.id) x), activities = case when a.id = any(assignment_ids) then activities else activities || E'\n' || tx end, bukti = coalesce(bk, bukti), work_hours = null where id = ada;
+        else insert into dp_daily_reports (client_id, user_id, report_date, activities, assignment_ids, otomatis, bukti) values (md5('harian' || u.id || d)::uuid, u.id, d, tx, array[a.id], true, bk) on conflict (client_id) do nothing; n := n + 1; end if; end if; end loop; end loop; return n; end $$;
 
 
 --
@@ -6178,6 +6258,54 @@ CREATE FUNCTION public.opsi_prioritas_ikut() RETURNS trigger
   perform set_config('lgip.hitung_ulang', 'on', true);
   update assignments set prio = new.prioritas where klas = new.kode and status in ('planned', 'in_progress', 'returned', 'submitted') and prio is distinct from new.prioritas;
   perform set_config('lgip.hitung_ulang', '', true); return new; end $$;
+
+
+--
+-- Name: sesi_kerja; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.sesi_kerja (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    assignment_id uuid NOT NULL,
+    tahap text NOT NULL,
+    mulai timestamp with time zone NOT NULL,
+    selesai timestamp with time zone,
+    oleh uuid,
+    CONSTRAINT sesi_kerja_tahap_check CHECK ((tahap = ANY (ARRAY['lapangan'::text, 'olah'::text, 'studio'::text])))
+);
+
+
+--
+-- Name: TABLE sesi_kerja; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.sesi_kerja IS 'Rentang Job Mulai sampai Job Selesai tiap tahap; dasar laporan harian otomatis dan jam kerja (v3.15.0)';
+
+
+--
+-- Name: COLUMN sesi_kerja.selesai; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sesi_kerja.selesai IS 'Kosong selama pekerjaan masih berjalan';
+
+
+--
+-- Name: COLUMN sesi_kerja.oleh; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.sesi_kerja.oleh IS 'Yang menekan Job Mulai';
+
+
+--
+-- Name: orang_sesi(public.sesi_kerja, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.orang_sesi(s public.sesi_kerja, d date) RETURNS uuid[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare a assignments%rowtype; r assignment_rotations%rowtype; o uuid[]; begin
+  if s.tahap = 'olah' then return array_remove(array[s.oleh], null); end if; select * into a from assignments where id = s.assignment_id; o := array_remove(a.team_member_ids || a.assigned_to, null);
+  select * into r from assignment_rotations where assignment_id = s.assignment_id and (rotated_at at time zone 'Asia/Jakarta')::date > d order by rotated_at limit 1; if r.id is not null then o := array_remove(r.old_team || r.old_pic, null); end if; return array(select distinct x from unnest(o) x); end $$;
 
 
 --
@@ -7155,6 +7283,18 @@ from assignments a join projects p on p.id = a.project_id left join regions rg o
 left join lateral (select count(*) filter (where k = 'raw') raw, count(*) filter (where k = 'berita_acara') ba, count(*) filter (where k = 'dokumentasi') dok, count(*) filter (where k = 'gambar') gambar, count(*) filter (where k in ('data','laporan')) as data, array_agg(distinct coalesce(jn, 'Lainnya')) filter (where k = 'gambar') jenis
 from (select kategori_berkas(f.stage::text, f.peran, f.format, f.file_name, f.metadata) k, f.metadata->>'jenis' jn from survey_files f left join data_handovers h on h.id = f.handover_id where f.assignment_id = a.id and h.status is distinct from 'dikembalikan' and f.metadata->>'product' is distinct from 'qfield_package') x) b on true
 where a.job_approval = 'approved' and a.status <> 'cancelled' and (a.status <> 'approved' or a.updated_at > now() - interval '60 days') and a.id in (select visible_jobs())) q); end $$;
+
+
+--
+-- Name: rentang_kerja(timestamp with time zone, timestamp with time zone, date, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.rentang_kerja(a timestamp with time zone, b timestamp with time zone, d date, z text) RETURNS tstzmultirange
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with j as (select coalesce((select value from app_setting where key = 'jam_kerja'), '{}') v), w as (select tstzmultirange(tstzrange((d + coalesce(v->>'mulai', '08:30')::time) at time zone z, (d + coalesce(v->>'istirahat_mulai', '12:00')::time) at time zone z), tstzrange((d + coalesce(v->>'istirahat_selesai', '13:00')::time) at time zone z, (d + coalesce(v->>'selesai', '17:30')::time) at time zone z)) m from j)
+  select case when b > a then w.m * tstzmultirange(tstzrange(a, b)) else '{}'::tstzmultirange end from w $$;
 
 
 --
@@ -8451,7 +8591,7 @@ declare v_role text; v_id uuid; k text; r record; z text := coalesce((select tim
     if not coalesce(r.ada, false) then return null; end if; k := md5('harian' || p_user || p_tgl);
     insert into dp_daily_reports as f (client_id, user_id, report_date, activities, assignment_ids, handover_ids, files_processed, points_processed, products, obstacles, work_hours)
       values (k::uuid, p_user, p_tgl, r.isi, r.jobs, array(select id from data_handovers where received_by = p_user and (received_at at time zone z)::date = p_tgl), r.berkas, r.titik, r.produk, r.kendala, r.jam)
-      on conflict (client_id) do update set activities = excluded.activities, assignment_ids = excluded.assignment_ids, handover_ids = excluded.handover_ids, files_processed = excluded.files_processed, points_processed = excluded.points_processed, products = excluded.products, obstacles = excluded.obstacles, work_hours = excluded.work_hours, status = 'submitted', reviewed_by = null, reviewed_at = null;
+      on conflict (client_id) do update set activities = excluded.activities || coalesce(E'\n' || (select string_agg(l, E'\n') from regexp_split_to_table(f.activities, E'\n') l where l like 'Otomatis: %'), ''), assignment_ids = array(select distinct x from unnest(f.assignment_ids || excluded.assignment_ids) x), handover_ids = excluded.handover_ids, files_processed = excluded.files_processed, points_processed = excluded.points_processed, products = excluded.products, obstacles = excluded.obstacles, work_hours = excluded.work_hours, status = 'submitted', reviewed_by = null, reviewed_at = null;
   end if; return null; end $$;
 
 
@@ -9068,6 +9208,20 @@ begin
     end loop;
   exception when others then raise warning 'trg_peristiwa_banyak pada % dilewati: %', tg_table_name, sqlerrm; end;
   if tg_op = 'DELETE' then return old; end if; return new; end $$;
+
+
+--
+-- Name: trg_sesi(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.trg_sesi() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ declare t text; m timestamptz; e timestamptz; i uuid; begin
+  foreach t in array array['lapangan', 'olah', 'studio'] loop m := (new.kerja #>> array[t, 'mulai'])::timestamptz; e := (new.kerja #>> array[t, 'selesai'])::timestamptz; if m is null or new.kerja->t is not distinct from old.kerja->t then continue; end if;
+    insert into sesi_kerja (assignment_id, tahap, mulai, oleh) values (new.id, t, m, coalesce((new.kerja #>> array[t, 'oleh_id'])::uuid, case when t = 'olah' then auth.uid() else new.assigned_to end)) on conflict (assignment_id, tahap, mulai) do nothing;
+    if e is not null then update sesi_kerja set selesai = greatest(e, m), oleh = coalesce(oleh, (new.kerja #>> array[t, 'oleh_id'])::uuid) where assignment_id = new.id and tahap = t and mulai = m and selesai is distinct from greatest(e, m) returning id into i; if i is not null then perform laporan_otomatis(i); end if; i := null; end if; end loop; return null;
+exception when others then raise warning 'Laporan otomatis job % tidak tersusun: %', new.job_code, sqlerrm; return null; end $$;
 
 
 --
@@ -11099,6 +11253,8 @@ CREATE TABLE public.dp_daily_reports (
     review_note text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     work_order_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    otomatis boolean DEFAULT false NOT NULL,
+    bukti text,
     CONSTRAINT dp_daily_reports_files_processed_check CHECK ((files_processed >= 0)),
     CONSTRAINT dp_daily_reports_points_processed_check CHECK ((points_processed >= 0)),
     CONSTRAINT dp_daily_reports_work_hours_check CHECK (((work_hours IS NULL) OR ((work_hours >= (0)::numeric) AND (work_hours <= (24)::numeric))))
@@ -11145,6 +11301,20 @@ COMMENT ON COLUMN public.dp_daily_reports.reviewed_by IS 'merujuk ke profiles';
 --
 
 COMMENT ON COLUMN public.dp_daily_reports.created_at IS 'Waktu baris dibuat';
+
+
+--
+-- Name: COLUMN dp_daily_reports.otomatis; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.dp_daily_reports.otomatis IS 'Tersusun sendiri dari Job Mulai sampai Job Selesai';
+
+
+--
+-- Name: COLUMN dp_daily_reports.bukti; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.dp_daily_reports.bukti IS 'Jejak pada hari itu; kosong bila hanya dari rentang waktu';
 
 
 --
@@ -11736,6 +11906,9 @@ CREATE TABLE public.field_reports (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     equipment_issues text[] DEFAULT '{}'::text[] NOT NULL,
     equipment_other text,
+    otomatis boolean DEFAULT false NOT NULL,
+    jam_kerja numeric,
+    bukti text,
     CONSTRAINT field_reports_area_ha_check CHECK ((area_ha >= (0)::numeric)),
     CONSTRAINT field_reports_obstacle_category_check CHECK ((obstacle_category = ANY (ARRAY['cuaca'::text, 'akses'::text, 'alat'::text, 'sinyal_gnss'::text, 'warga_lahan'::text, 'keamanan'::text, 'lainnya'::text]))),
     CONSTRAINT field_reports_points_collected_check CHECK ((points_collected >= 0)),
@@ -11811,6 +11984,27 @@ COMMENT ON COLUMN public.field_reports.reviewed_by IS 'merujuk ke profiles';
 --
 
 COMMENT ON COLUMN public.field_reports.created_at IS 'Waktu baris dibuat';
+
+
+--
+-- Name: COLUMN field_reports.otomatis; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.field_reports.otomatis IS 'Tersusun sendiri dari Job Mulai sampai Job Selesai';
+
+
+--
+-- Name: COLUMN field_reports.jam_kerja; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.field_reports.jam_kerja IS 'Jam kerja baku hari itu di dalam rentang job';
+
+
+--
+-- Name: COLUMN field_reports.bukti; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.field_reports.bukti IS 'Jejak pada hari itu: kegiatan, lokasi, atau data; kosong bila hanya dari rentang waktu';
 
 
 --
@@ -17559,7 +17753,7 @@ CREATE VIEW public.v_quality_files WITH (security_invoker='true') AS
 -- Name: v_review_queue; Type: VIEW; Schema: public; Owner: -
 --
 
-CREATE VIEW public.v_review_queue WITH (security_invoker='true') AS
+CREATE VIEW public.v_review_queue WITH (security_invoker='on') AS
  SELECT 'field_report'::text AS entity_type,
     fr.id AS entity_id,
     p.code AS project_code,
@@ -17571,7 +17765,7 @@ CREATE VIEW public.v_review_queue WITH (security_invoker='true') AS
      JOIN public.assignments a ON ((a.id = fr.assignment_id)))
      JOIN public.projects p ON ((p.id = a.project_id)))
      JOIN public.profiles pf ON ((pf.id = fr.user_id)))
-  WHERE (fr.status = 'submitted'::public.review_status)
+  WHERE ((fr.status = 'submitted'::public.review_status) AND (NOT fr.otomatis))
 UNION ALL
  SELECT 'assignment'::text AS entity_type,
     a.id AS entity_id,
@@ -17617,7 +17811,7 @@ UNION ALL
     'team_leader'::public.app_role AS approver
    FROM (public.dp_daily_reports d
      JOIN public.profiles pf ON ((pf.id = d.user_id)))
-  WHERE (d.status = 'submitted'::public.review_status)
+  WHERE ((d.status = 'submitted'::public.review_status) AND (NOT d.otomatis))
 UNION ALL
  SELECT 'change_request'::text AS entity_type,
     c.id AS entity_id,
@@ -19046,6 +19240,22 @@ ALTER TABLE ONLY public.regions
 
 ALTER TABLE ONLY public.retensi_jalan
     ADD CONSTRAINT retensi_jalan_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: sesi_kerja sesi_kerja_assignment_id_tahap_mulai_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sesi_kerja
+    ADD CONSTRAINT sesi_kerja_assignment_id_tahap_mulai_key UNIQUE (assignment_id, tahap, mulai);
+
+
+--
+-- Name: sesi_kerja sesi_kerja_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sesi_kerja
+    ADD CONSTRAINT sesi_kerja_pkey PRIMARY KEY (id);
 
 
 --
@@ -21203,6 +21413,20 @@ CREATE INDEX rotations_as_idx ON public.assignment_rotations USING btree (assign
 
 
 --
+-- Name: sesi_kerja_m; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sesi_kerja_m ON public.sesi_kerja USING btree (mulai);
+
+
+--
+-- Name: sesi_kerja_o; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sesi_kerja_o ON public.sesi_kerja USING btree (oleh);
+
+
+--
 -- Name: surface_comparisons_assignment_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -22959,6 +23183,13 @@ CREATE TRIGGER trg_zzzzzz_dataset AFTER INSERT ON public.qaqc_runs FOR EACH ROW 
 
 
 --
+-- Name: assignments trg_zzzzzz_sesi; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_zzzzzz_sesi AFTER UPDATE OF kerja ON public.assignments FOR EACH ROW WHEN ((old.kerja IS DISTINCT FROM new.kerja)) EXECUTE FUNCTION public.trg_sesi();
+
+
+--
 -- Name: aktivitas aktivitas_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -24583,6 +24814,22 @@ ALTER TABLE ONLY public.retensi_jalan
 
 
 --
+-- Name: sesi_kerja sesi_kerja_assignment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sesi_kerja
+    ADD CONSTRAINT sesi_kerja_assignment_id_fkey FOREIGN KEY (assignment_id) REFERENCES public.assignments(id) ON DELETE CASCADE;
+
+
+--
+-- Name: sesi_kerja sesi_kerja_oleh_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.sesi_kerja
+    ADD CONSTRAINT sesi_kerja_oleh_fkey FOREIGN KEY (oleh) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+
+--
 -- Name: software_licenses software_licenses_holder_personnel_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -25468,6 +25715,13 @@ CREATE POLICY akun_aktif ON public.regions AS RESTRICTIVE TO authenticated USING
 
 
 --
+-- Name: sesi_kerja akun_aktif; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY akun_aktif ON public.sesi_kerja AS RESTRICTIVE USING ((( SELECT public.my_role() AS my_role) IS NOT NULL)) WITH CHECK ((( SELECT public.my_role() AS my_role) IS NOT NULL));
+
+
+--
 -- Name: software_licenses akun_aktif; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -25804,6 +26058,13 @@ CREATE POLICY baca ON public.produk_versi FOR SELECT USING (((project_id IN ( SE
 --
 
 CREATE POLICY baca ON public.ref_produk FOR SELECT USING (true);
+
+
+--
+-- Name: sesi_kerja baca; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY baca ON public.sesi_kerja FOR SELECT USING ((assignment_id IN ( SELECT public.visible_jobs() AS visible_jobs)));
 
 
 --
@@ -27368,6 +27629,12 @@ CREATE POLICY runs_read ON public.processing_runs FOR SELECT USING (((project_id
 
 CREATE POLICY runs_write ON public.processing_runs TO authenticated USING ((public.can_process() AND (project_id IN ( SELECT public.visible_projects() AS visible_projects)))) WITH CHECK ((public.can_process() AND (project_id IN ( SELECT public.visible_projects() AS visible_projects))));
 
+
+--
+-- Name: sesi_kerja; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.sesi_kerja ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: skema_migrasi; Type: ROW SECURITY; Schema: public; Owner: -
@@ -29119,6 +29386,15 @@ GRANT ALL ON FUNCTION public.hari_libur(d date) TO service_role;
 
 
 --
+-- Name: FUNCTION harian_otomatis(p_tgl date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.harian_otomatis(p_tgl date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.harian_otomatis(p_tgl date) TO service_role;
+GRANT ALL ON FUNCTION public.harian_otomatis(p_tgl date) TO authenticated;
+
+
+--
 -- Name: FUNCTION has_role(VARIADIC roles public.app_role[]); Type: ACL; Schema: public; Owner: -
 --
 
@@ -29344,6 +29620,22 @@ GRANT ALL ON FUNCTION public.jaga_versi() TO anon;
 
 
 --
+-- Name: FUNCTION jam_orang(p_user uuid, d date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.jam_orang(p_user uuid, d date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.jam_orang(p_user uuid, d date) TO service_role;
+
+
+--
+-- Name: FUNCTION jam_rentang(m tstzmultirange); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.jam_rentang(m tstzmultirange) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.jam_rentang(m tstzmultirange) TO service_role;
+
+
+--
 -- Name: FUNCTION jam_tanpa_libur(a timestamp with time zone, b timestamp with time zone); Type: ACL; Schema: public; Owner: -
 --
 
@@ -29410,6 +29702,14 @@ GRANT ALL ON FUNCTION public.job_category_check() TO service_role;
 
 REVOKE ALL ON FUNCTION public.job_data_kerja(p_job uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.job_data_kerja(p_job uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION job_ditahan(p uuid, d date, z text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.job_ditahan(p uuid, d date, z text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.job_ditahan(p uuid, d date, z text) TO service_role;
 
 
 --
@@ -29989,6 +30289,14 @@ GRANT ALL ON FUNCTION public.laporan_kurang() TO service_role;
 
 
 --
+-- Name: FUNCTION laporan_otomatis(p_sesi uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.laporan_otomatis(p_sesi uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.laporan_otomatis(p_sesi uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION laporan_syarat(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -30322,6 +30630,22 @@ GRANT ALL ON FUNCTION public.opsi_nama(g text, k text) TO service_role;
 
 REVOKE ALL ON FUNCTION public.opsi_prioritas_ikut() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.opsi_prioritas_ikut() TO service_role;
+
+
+--
+-- Name: TABLE sesi_kerja; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.sesi_kerja TO service_role;
+GRANT SELECT ON TABLE public.sesi_kerja TO authenticated;
+
+
+--
+-- Name: FUNCTION orang_sesi(s public.sesi_kerja, d date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.orang_sesi(s public.sesi_kerja, d date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.orang_sesi(s public.sesi_kerja, d date) TO service_role;
 
 
 --
@@ -30742,6 +31066,14 @@ GRANT ALL ON FUNCTION public.region_today(r smallint) TO authenticated;
 REVOKE ALL ON FUNCTION public.rekap_data() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.rekap_data() TO authenticated;
 GRANT ALL ON FUNCTION public.rekap_data() TO service_role;
+
+
+--
+-- Name: FUNCTION rentang_kerja(a timestamp with time zone, b timestamp with time zone, d date, z text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.rentang_kerja(a timestamp with time zone, b timestamp with time zone, d date, z text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.rentang_kerja(a timestamp with time zone, b timestamp with time zone, d date, z text) TO service_role;
 
 
 --
@@ -31498,6 +31830,14 @@ GRANT ALL ON FUNCTION public.trg_peristiwa() TO service_role;
 
 REVOKE ALL ON FUNCTION public.trg_peristiwa_banyak() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.trg_peristiwa_banyak() TO service_role;
+
+
+--
+-- Name: FUNCTION trg_sesi(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.trg_sesi() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.trg_sesi() TO service_role;
 
 
 --
