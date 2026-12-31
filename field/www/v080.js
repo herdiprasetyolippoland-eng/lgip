@@ -59,7 +59,7 @@ const kelompok8 = f => ['gambar','berita_acara'].includes(f.peran) ? f.peran : /
 { const f = refreshData; refreshData = window.refreshData = async function () { if (navigator.onLine && F.me) sb.from('ref_job_bagian').select('*').then(({data}) => data && cacheSet('jbag', data)); return f(); }; }
 
 // ---------- kirim data: draf per job, boleh bertahap ----------
-const KD82 = {raw:'0.0_', gambar:'0.1_', berita_acara:'0.2_', foto:'0.3_'};   // nama akhir dibuat database, lihat supabase/24_v082.sql
+const KD82 = {raw:'01_', gambar:'03.1_', berita_acara:'04.1_', foto:'05_'};   // sama dengan nomor folder Repository; nama akhir dibuat database, lihat supabase/92_v3250.sql
 const D8 = {}; const kosong8 = () => ({raw:[], rencana:[], gambar:[], berita_acara:[], foto:[], ba:'', pihak:'', tgl:today(), n:'', note:'', qf:false});
 const isi8 = d => ['raw','rencana','gambar','berita_acara','foto'].some(k => d[k].length), simpan8 = () => cacheSet('draf:' + D8.a.id, D8.d).catch(e => console.warn(e)), ukr8 = b => b > 1048576 ? nf(b / 1048576, 1) + ' MB' : nf(Math.max(b / 1024, 1)) + ' KB';
 const baca8 = async f => { if (!/\.(csv|txt|pnt)$/i.test(f.name) || f.size > 8e6) return ''; try { const p = rdPts(await f.text(), 'PNEZD'), o = ordOf(p); return o ? `${nf(p.length)} titik terbaca, urutan ${o.split('').join(',')}` : 'Urutan kolom belum dikenali. Pakai P,N,E,Z,D atau P,E,N,Z,D dalam UTM.'; } catch (e) { return ''; } };

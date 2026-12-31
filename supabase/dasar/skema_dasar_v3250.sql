@@ -3526,13 +3526,13 @@ declare v_code text; v_n int; v_base text; v_ext text; k text := new.metadata->>
   if new.assignment_id is null and new.parent_file_id is not null then new.assignment_id := (select assignment_id from survey_files where id = new.parent_file_id); end if;
   select job_code into v_code from assignments where id = new.assignment_id; if v_code is null then return new; end if;
   v_ext := coalesce(lower(substring(new.file_name from '\.[A-Za-z0-9]{1,8}$')), ''); perform pg_advisory_xact_lock(hashtext(v_code));
-  if new.stage = 'raw' and pr is null then k := case bagian_berkas(new.peran, new.format, new.file_name) when 'gambar' then '0.1' when 'berita_acara' then '0.2' when 'foto' then '0.3' else '0.0' end;
-  else k := case k when 'raw' then '0.0' when 'berita_acara' then '0.2' when 'dokumentasi' then '0.3' when 'data' then '1.0' when 'gambar' then '1.1' when 'laporan' then '1.2' else left(folder_berkas(new.stage::text, new.peran, new.format, new.file_name, pr), 3) end; end if;
-  if k like '0.%' then   -- kriteria lapangan: nomor urut -02, -03
+  if new.metadata ? 'input' and new.std_name like '00.%' then return new; end if;   -- data kerja: namanya dari nama_input
+  k := kode_folder(new.stage::text, new.peran, new.format, new.file_name, new.metadata);
+  if k in ('00.3', '01', '03.1', '04.1', '05') then   -- kriteria lapangan: nomor urut -02, -03
     v_base := k || '_' || case when new.peran like 'rencana%' then v_code || '_RENCANA' else kode_tanda(v_code, 'RAW') end; if nomor_nama(v_base, new.std_name) > 0 then return new; end if;
     new.std_name := rangkai_nama(v_base, nomor_akhir(new.assignment_id, v_base, new.id) + 1, new.file_name); return new; end if;
   -- hasil studio: versi _v01, _v02; gambar memuat jenisnya, produk server memuat nama produknya
-  v_base := concat_ws('_', k, kode_tanda(v_code, 'PROCC'), nullif(case when k = '1.1' then coalesce(nullif(kode_gambar(new.metadata->>'jenis'), ''), upper(regexp_replace(pr, '[^A-Za-z0-9]', '', 'g'))) when pr is not null and pr <> 'laporan' then upper(regexp_replace(pr, '[^A-Za-z0-9]', '', 'g')) end, ''));
+  v_base := concat_ws('_', k, kode_tanda(v_code, 'PROCC'), nullif(case when k = '03.2' then coalesce(nullif(kode_gambar(new.metadata->>'jenis'), ''), upper(regexp_replace(pr, '[^A-Za-z0-9]', '', 'g'))) when pr is not null and pr <> 'laporan' then upper(regexp_replace(pr, '[^A-Za-z0-9]', '', 'g')) end, ''));
   if new.std_name is not null and left(new.std_name, length(v_base) + 2) = v_base || '_v' then return new; end if;
   select coalesce(max(substring(substr(std_name, length(v_base) + 1) from '^_v(\d+)')::int), 0) + 1 into v_n from survey_files where assignment_id = new.assignment_id and id <> new.id and left(std_name, length(v_base) + 2) = v_base || '_v';
   new.std_name := v_base || '_v' || lpad(v_n::text, 2, '0') || v_ext; return new; end $_$;
@@ -3590,8 +3590,8 @@ CREATE FUNCTION public.folder_berkas(p_stage text, p_peran text, p_format text, 
 CREATE FUNCTION public.folder_repo(p_kode text) RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'public'
-    AS $$   -- kode pada nama berkas (0.0 sampai 1.3) menentukan foldernya
-  select case p_kode when 'I' then '00 Data kerja' when '0.0' then '01 RAW' when '1.0' then '02 Hasil olah' when '1.3' then '02 Hasil olah' when '0.1' then '03 Drawing/Lapangan' when '1.1' then '03 Drawing/Hasil' when '0.2' then '04 Berita acara dan laporan/Berita acara' when '1.2' then '04 Berita acara dan laporan/Laporan' when '0.3' then '05 Dokumentasi' else '02 Hasil olah' end $$;
+    AS $$   -- angka di awal nama berkas adalah nomor foldernya
+  select case left(p_kode, 2) when '00' then '00 Data kerja' when '01' then '01 RAW' when '03' then '03 Drawing/' || case p_kode when '03.1' then '03.1 Lapangan' else '03.2 Hasil' end when '04' then '04 Berita acara dan laporan/' || case p_kode when '04.1' then '04.1 Berita acara' else '04.2 Laporan' end when '05' then '05 Dokumentasi' else '02 Hasil olah' end $$;
 
 
 --
@@ -3615,7 +3615,7 @@ CREATE FUNCTION public.foto_kiriman_nama() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ declare b text; n int; i int; o text[] := '{}'; k int; begin
-  select '0.3_' || kode_tanda(job_code, 'RAW') into b from assignments where id = new.assignment_id; if b is null then return new; end if; perform pg_advisory_xact_lock(hashtext(replace(substr(b, 5), '-RAW-', '-'))); n := nomor_akhir(new.assignment_id, b, new.id);
+  select '05_' || kode_tanda(job_code, 'RAW') into b from assignments where id = new.assignment_id; if b is null then return new; end if; perform pg_advisory_xact_lock(hashtext(replace(substr(b, 4), '-RAW-', '-'))); n := nomor_akhir(new.assignment_id, b, new.id);
   if tg_op = 'UPDATE' then n := greatest(n, coalesce((select max(nomor_nama(b, x)) from unnest(old.photo_names) x), 0)); end if;
   for i in 1..coalesce(cardinality(new.photo_paths), 0) loop k := case when tg_op = 'UPDATE' then array_position(old.photo_paths, new.photo_paths[i]) end;
     if k is not null and old.photo_names[k] is not null then o := o || old.photo_names[k]; else n := n + 1; o := o || rangkai_nama(b, n, new.photo_paths[i]); end if; end loop; new.photo_names := o; return new; end $$;
@@ -3629,7 +3629,7 @@ CREATE FUNCTION public.foto_laporan_nama() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ declare b text; j uuid; begin
-  select '0.3_' || kode_tanda(a.job_code, 'RAW'), a.id into b, j from field_reports r join assignments a on a.id = r.assignment_id where r.id = new.report_id; if b is null then return new; end if; perform pg_advisory_xact_lock(hashtext(replace(substr(b, 5), '-RAW-', '-'))); new.std_name := rangkai_nama(b, nomor_akhir(j, b, new.id) + 1, new.storage_path); return new; end $$;
+  select '05_' || kode_tanda(a.job_code, 'RAW'), a.id into b, j from field_reports r join assignments a on a.id = r.assignment_id where r.id = new.report_id; if b is null then return new; end if; perform pg_advisory_xact_lock(hashtext(replace(substr(b, 4), '-RAW-', '-'))); new.std_name := rangkai_nama(b, nomor_akhir(j, b, new.id) + 1, new.storage_path); return new; end $$;
 
 
 --
@@ -5898,6 +5898,19 @@ end $_$;
 
 
 --
+-- Name: kode_folder(text, text, text, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.kode_folder(p_stage text, p_peran text, p_format text, p_name text, p_meta jsonb) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$   -- satu-satunya aturan: nomor folder Repository dan angka di awal nama berkas berasal dari sini
+  select case when p_stage = 'raw' and not (p_meta ? 'product') then case bagian_berkas(p_peran, p_format, p_name) when 'rencana' then '00.3' when 'gambar' then '03.1' when 'berita_acara' then '04.1' when 'foto' then '05' else '01' end
+    when kode_kategori(p_meta->>'kategori') is not null then kode_kategori(p_meta->>'kategori') when p_meta->>'product' = 'laporan' or p_format in ('PDF', 'DOC', 'DOCX') then '04.2' when p_format in ('DWG', 'DXF', 'SHP') then '03.2'
+    when is_doc_file(p_name) and not (p_meta ? 'product') then '05' else '02' end $$;
+
+
+--
 -- Name: kode_gambar(text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -5914,7 +5927,7 @@ CREATE FUNCTION public.kode_gambar(p text) RETURNS text
 CREATE FUNCTION public.kode_kategori(p text) RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'public'
-    AS $$ select case p when 'raw' then '0.0' when 'berita_acara' then '0.2' when 'dokumentasi' then '0.3' when 'data' then '1.0' when 'gambar' then '1.1' when 'laporan' then '1.2' end $$;
+    AS $$ select case p when 'raw' then '01' when 'data' then '02' when 'gambar' then '03.2' when 'berita_acara' then '04.1' when 'laporan' then '04.2' when 'dokumentasi' then '05' end $$;
 
 
 --
@@ -6613,7 +6626,7 @@ CREATE FUNCTION public.nama_input(i public.job_input, p_kode text) RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'public'
     AS $_$
-  select 'I.' || array_position(array['batas','gambar','titik','existing'], i.jenis) || '_' || coalesce(p_kode, 'JOB') || case when i.urut > 1 then '-' || lpad(i.urut::text, 2, '0') else '' end || '_v' || lpad(i.versi::text, 2, '0') || coalesce(lower(substring(i.nama_asli from '\.[A-Za-z0-9]{1,8}$')), '') $_$;
+  select '00.' || array_position(array['batas','gambar','titik','existing'], i.jenis) || '_' || coalesce(p_kode, 'JOB') || case when i.urut > 1 then '-' || lpad(i.urut::text, 2, '0') else '' end || '_v' || lpad(i.versi::text, 2, '0') || coalesce(lower(substring(i.nama_asli from '\.[A-Za-z0-9]{1,8}$')), '') $_$;
 
 
 --
@@ -8092,12 +8105,12 @@ CREATE FUNCTION public.repository_inti(p uuid) RETURNS TABLE(folder text, kode t
     SET search_path TO 'public'
     AS $$
   select folder_repo(q.kode), q.* from (
-    select coalesce(kode_kategori(b.kategori), '1.2') kode, b.nama, b.nama_asli, b.bucket, b.path, b.ukuran, b.format, d.at, (select full_name from profiles where id = d.oleh), b.nama_asli from data_lama_berkas b join data_lama d on d.id = b.data_id where d.id = p
-    union all select coalesce(kode_kategori(f.metadata->>'kategori'), case when f.stage <> 'raw' and f.metadata ? 'product' and is_doc_file(f.file_name) then '1.3' else left(folder_berkas(f.stage::text, f.peran, f.format, f.file_name, f.metadata->>'product'), 3) end), coalesce(f.std_name, f.file_name), f.file_name, f.bucket, f.storage_path, f.size_bytes, f.format, f.uploaded_at, (select full_name from profiles where id = f.uploaded_by), f.metadata->>'jenis'
+    select coalesce(kode_kategori(b.kategori), '04.2') kode, b.nama, b.nama_asli, b.bucket, b.path, b.ukuran, b.format, d.at, (select full_name from profiles where id = d.oleh), b.nama_asli from data_lama_berkas b join data_lama d on d.id = b.data_id where d.id = p
+    union all select kode_folder(f.stage::text, f.peran, f.format, f.file_name, f.metadata), coalesce(f.std_name, f.file_name), f.file_name, f.bucket, f.storage_path, f.size_bytes, f.format, f.uploaded_at, (select full_name from profiles where id = f.uploaded_by), f.metadata->>'jenis'
       from survey_files f left join data_handovers h on h.id = f.handover_id where f.assignment_id = p and h.status is distinct from 'dikembalikan' and f.metadata->>'product' is distinct from 'qfield_package' and not (f.metadata ? 'input')
-    union all select 'I', nama_input(i, (select job_code from assignments where id = p)), i.nama_asli, i.bucket, i.path, i.ukuran, i.format, i.at, (select full_name from profiles where id = i.oleh), case when i.aktif then null else 'versi lama' end from job_input i where i.assignment_id = p
-    union all select '0.3', h.photo_names[i], h.photo_names[i], 'field-photos', h.photo_paths[i], null, 'JPG', h.sent_at, 'Kiriman data', null from data_handovers h, generate_subscripts(h.photo_paths, 1) i where h.assignment_id = p and h.status <> 'dikembalikan'
-    union all select '0.3', z.std_name, z.std_name, 'field-photos', z.storage_path, null, 'JPG', r.created_at, 'Laporan harian', null from field_photos z join field_reports r on r.id = z.report_id where r.assignment_id = p) q $$;
+    union all select '00.' || array_position(array['batas','gambar','titik','existing'], i.jenis), nama_input(i, (select job_code from assignments where id = p)), i.nama_asli, i.bucket, i.path, i.ukuran, i.format, i.at, (select full_name from profiles where id = i.oleh), case when i.aktif then null else 'versi lama' end from job_input i where i.assignment_id = p
+    union all select '05', h.photo_names[i], h.photo_names[i], 'field-photos', h.photo_paths[i], null, 'JPG', h.sent_at, 'Kiriman data', null from data_handovers h, generate_subscripts(h.photo_paths, 1) i where h.assignment_id = p and h.status <> 'dikembalikan'
+    union all select '05', z.std_name, z.std_name, 'field-photos', z.storage_path, null, 'JPG', r.created_at, 'Laporan harian', null from field_photos z join field_reports r on r.id = z.report_id where r.assignment_id = p) q $$;
 
 
 --
@@ -9099,7 +9112,7 @@ declare v uuid := (p->>'id')::uuid; l ref_location%rowtype; rg regions%rowtype; 
     if split_part(b->>'path', '/', 1) <> pr::text or split_part(b->>'path', '/', 3) <> v::text or split_part(b->>'path', '/', 2) <> 'lama' then raise exception 'Letak berkas % tidak sah.', b->>'nama'; end if;
     if not exists (select 1 from storage.objects o where o.bucket_id = 'processed' and o.name = b->>'path') then raise exception 'Berkas % belum terunggah.', b->>'nama'; end if;
     kk := b->>'kategori'; i := coalesce((no->>kk)::int, 0) + 1; no := no || jsonb_build_object(kk, i);
-    nm := case kk when 'raw' then '0.0' when 'berita_acara' then '0.2' when 'dokumentasi' then '0.3' when 'data' then '1.0' when 'gambar' then '1.1' else '1.2' end || '_' || k || case when i > 1 then '_' || lpad(i::text, 2, '0') else '' end || lower(coalesce('.' || nullif(substring(b->>'nama' from '\.([A-Za-z0-9]{1,8})$'), ''), ''));
+    nm := coalesce(kode_kategori(kk), '04.2') || '_' || k || case when i > 1 then '_' || lpad(i::text, 2, '0') else '' end || lower(coalesce('.' || nullif(substring(b->>'nama' from '\.([A-Za-z0-9]{1,8})$'), ''), ''));
     insert into data_lama_berkas (data_id, kategori, nama, nama_asli, path, ukuran, format, sidik) values (v, kk, nm, left(b->>'nama', 200), b->>'path', (b->>'ukuran')::bigint, upper(coalesce(substring(b->>'nama' from '\.([A-Za-z0-9]{1,8})$'), '')), b->>'sidik');
     if kk = 'dokumentasi' then f := f + 1; else n := n + 1; end if; uk := uk + coalesce((b->>'ukuran')::bigint, 0); end loop;
   for x in select upper(trim(e->>'dari')) asal, e->>'ke' ke from jsonb_array_elements(coalesce(p->'ubah_kode', '[]')) e where e->>'ke' is not null and trim(coalesce(e->>'dari', '')) <> '' loop
@@ -14101,6 +14114,27 @@ COMMENT ON COLUMN public.milestones.name IS 'Nama';
 --
 
 COMMENT ON COLUMN public.milestones.due_date IS 'Tenggat';
+
+
+--
+-- Name: nama_berkas_lama; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.nama_berkas_lama (
+    sumber text NOT NULL,
+    id uuid NOT NULL,
+    urut integer DEFAULT 1 NOT NULL,
+    nama_lama text NOT NULL,
+    nama_baru text NOT NULL,
+    pada timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE nama_berkas_lama; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.nama_berkas_lama IS 'Nama baku sebelum v3.25.0, untuk menelusuri dokumen yang sudah terlanjur memakai nama lama dan untuk pembatalan';
 
 
 --
@@ -20486,6 +20520,14 @@ ALTER TABLE ONLY public.location_scope
 
 ALTER TABLE ONLY public.milestones
     ADD CONSTRAINT milestones_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: nama_berkas_lama nama_berkas_lama_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.nama_berkas_lama
+    ADD CONSTRAINT nama_berkas_lama_pkey PRIMARY KEY (sumber, id, urut);
 
 
 --
@@ -29697,6 +29739,12 @@ CREATE POLICY milestones_write ON public.milestones TO authenticated USING (publ
 
 
 --
+-- Name: nama_berkas_lama; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.nama_berkas_lama ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: notifications; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -33446,6 +33494,14 @@ GRANT ALL ON FUNCTION public.kode_alat() TO service_role;
 
 
 --
+-- Name: FUNCTION kode_folder(p_stage text, p_peran text, p_format text, p_name text, p_meta jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.kode_folder(p_stage text, p_peran text, p_format text, p_name text, p_meta jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.kode_folder(p_stage text, p_peran text, p_format text, p_name text, p_meta jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION kode_gambar(p text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -36115,6 +36171,13 @@ GRANT SELECT ON TABLE public.location_scope TO authenticated;
 
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.milestones TO authenticated;
 GRANT ALL ON TABLE public.milestones TO service_role;
+
+
+--
+-- Name: TABLE nama_berkas_lama; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.nama_berkas_lama TO service_role;
 
 
 --
