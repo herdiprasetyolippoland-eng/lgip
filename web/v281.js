@@ -1,4 +1,4 @@
-// LGIP v2.8.1 — Section Head membatalkan, memulihkan dan menghapus job yang salah atau dibatalkan.
+// LINTANG v2.8.1 — Section Head membatalkan, memulihkan dan menghapus job yang salah atau dibatalkan.
 // Database: supabase/54_v281.sql (batal_job, pulih_job, hapus_job). Sebelum skrip itu dijalankan, tombol di bawah tidak muncul.
 if (!document.getElementById('css281')) document.head.insertAdjacentHTML('beforeend', `<style id="css281">
  .jb281{display:inline-flex;gap:8px;flex-wrap:wrap} .jb281 .hps{color:var(--crit,#B4232F);border-color:var(--crit,#B4232F)}

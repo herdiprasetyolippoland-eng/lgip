@@ -1,4 +1,4 @@
-// LGIP Portal v3.17.0 — Persetujuan Section Head dengan daftar periksa (setuju.js)
+// LINTANG Portal v3.17.0 — Persetujuan Section Head dengan daftar periksa (setuju.js)
 document.head.insertAdjacentHTML('beforeend', '<style>#pk317{padding:0;overflow:clip} #pk317 .pk{--pkg:var(--line);--pks:var(--panel2)} body.night #pk317 .pk{--ok:#6FD39B;--no:#FFB067;--mr:#FF9A9A} #pk317 .at{top:var(--pkt,0)}</style>');
 { const f = PAGES.approvals; PAGES.approvals = async m => { await f(m); if (!isSH() || S.page !== 'approvals') return; const lama = [...m.querySelectorAll('.card')].find(c => berjudul(c.querySelector('h2'), 'Menunggu keputusan')); if (!lama) return; const e = document.createElement('div'); e.className = 'card'; e.id = 'pk317';
   try { await PRK.pasang(e, {ambil:() => run(sb.rpc('cek_setuju')), banyak:p => run(sb.rpc('setujui_banyak', {p})), satu:(r, d) => decideUI(r.t, r.id, d), job:id => jobCardOpen(id), ubah:id => ubah21(id), tanya:async t => confirm(t), kabar:(t, b) => toast(t, b)}); } catch (x) { console.warn(x); return; }

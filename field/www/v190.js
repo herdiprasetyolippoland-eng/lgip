@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.9.0
+// LINTANG Android v1.9.0
 //   1. Pratinjau terrain di HP, bisa tanpa sinyal. Sejak v3.16.0 gambarnya memakai penampil yang sama dengan Portal (v3160.js)
 //   2. Ekspor DXF: titik, garis menurut kode dan layernya, breakline, kontur, segitiga
 // Hitungannya di tin.js (Web Worker), aturannya sama dengan server. Surface resmi tetap dibuat Data Processing setelah lolos QA/QC.
@@ -37,7 +37,7 @@ const garis19 = (P, d) => { const out = [], cur = new Map(); for (const p of P) 
 
 // ---------- DXF ----------
 window.dxf19 = async lampir => { const S = X19.S, o = S.o, pilih = Object.fromEntries([...document.querySelectorAll('.o19 input')].map(i => [i.value, i.checked])); if (!Object.values(pilih).some(Boolean)) return toast('Pilih minimal satu isi DXF', true); const J = o.J || {}, D = S.R.dict, kode = o.job?.code || o.nama.replace(/\.[^.]+$/, ''), qa = {pass:'lolos', conditional:'lolos bersyarat', fail:'TIDAK LOLOS'}[o.qa] || 'belum diperiksa'; busy7('Menulis DXF…'); let h; try { h = await minta19('dxf', {surface:true, P:S.P.map(({no, e, n, z, code, line, ctrl, desc}) => ({no, e, n, z, code, line, ctrl, desc})), dict:Object.fromEntries(D.map(x => [x.c, {g:x.g}])), layer:Object.fromEntries(D.map(x => [x.c, x.l])), layerAb:Object.fromEntries(D.filter(x => x.la).map(x => [x.c, x.la])), pilih, tinggi:Math.max(.2, Math.min(2, S.u.sisi / 8)),
-    catatan:['PRATINJAU LGIP DARI HP, BUKAN SURFACE RESMI', `Job ${kode}`, `${J.epsg ? CRS14.label(J.epsg) + ` (EPSG ${J.epsg})` : 'Sistem koordinat mengikuti berkas ukur'}, kontur ${S.minor} m`, `QA/QC di HP: ${qa}. Dibuat ${new Date().toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'})} oleh ${F.me.full_name}`]}); } catch (e) { return toast(e.message, true); } finally { busy7(); }
+    catatan:['PRATINJAU LINTANG DARI HP, BUKAN SURFACE RESMI', `Job ${kode}`, `${J.epsg ? CRS14.label(J.epsg) + ` (EPSG ${J.epsg})` : 'Sistem koordinat mengikuti berkas ukur'}, kontur ${S.minor} m`, `QA/QC di HP: ${qa}. Dibuat ${new Date().toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'})} oleh ${F.me.full_name}`]}); } catch (e) { return toast(e.message, true); } finally { busy7(); }
   const nama = `PRATINJAU_${safeName(kode)}.dxf`; await catat20({job:o.job?.id, kode, berkas:nama, cara:lampir ? 'hp_lampir' : 'hp_simpan', isi:{format:'DXF', dari:o.nama, ...Object.fromEntries(Object.entries(h.jml).filter(([, v]) => v))}}); if (!lampir) { await simpanBerkas9(h.blob, nama); return toast('DXF siap'); }
   const d = D8.d, r = d?.raw?.[o.kirim]; if (!r || r.name !== o.nama) return toast('Berkas ukurnya sudah berubah. Buka terrain dari layar Kirim data lagi.', true); const g = {name:nama, size:h.blob.size, blob:h.blob, fmt:'DXF', _info:`Dibuat dari ${r.name}`, dari:sidik19(r)}; d.gambar = d.gambar.filter(x => !x.dari || x.dari !== g.dari && x.name !== nama).concat(g); await simpan8(); toast('DXF masuk ke bagian Gambar'); goBack(); };
 // DXF yang dilampirkan ikut dibuang bila data ukurnya diganti atau dihapus, supaya gambar dan data tidak berbeda

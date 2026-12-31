@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal dan Command Center v2.0.0 — versi uji coba 4 Januari 2027
+// LINTANG Portal dan Command Center v2.0.0 — versi uji coba 4 Januari 2027
 //   1. Kartu job di peta: Work Order, job, status, progres, jadwal, data ukur, dan analisanya, tampil saat mouse didekatkan ke titik job aktif
 //      Bentuknya mengikuti alat ukur: lingkaran horizontal theodolit untuk progres dan waktu, jalur sipat datar untuk tahap kerja
 //   2. Ringkasan terrain dari HP di Kontrol mutu dan Ruang Olah; kerapatan titik per klasifikasi job

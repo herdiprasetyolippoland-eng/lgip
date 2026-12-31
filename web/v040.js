@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v0.4.0 — ALUR KERJA BERBASIS PERAN
+// LINTANG v0.4.0 — ALUR KERJA BERBASIS PERAN
 //   Section Head (team_leader)  : Work Order, job, rotasi tim, approval job usulan, laporan,
 //                                 laporan olah, laporan harian DP, perubahan data
 //   Data Processing             : terima data & dokumentasi, olah, laporan olah, laporan harian, ajukan perubahan data
@@ -165,7 +165,7 @@ PAGES.home = async m => {
         ${todo(as.length, 'Job lapangan aktif', 'jobs_field', 'info')}${todo(as.filter(a => a.job_approval === 'pending').length, 'Job usulan menunggu Section Head', 'jobs_field', 'info')}
         ${todo(rp.filter(r => r.status === 'returned').length, 'Laporan harian dikembalikan', 'reports', 'serious')}
         ${todo(ho.length, 'Data dikembalikan Data Processing', 'handovers', 'serious')}</div>
-        <div class="muted" style="font-size:12px;margin-top:8px">Laporan harian, status job dan serah terima data paling mudah lewat aplikasi Android LGIP Field.</div></div>
+        <div class="muted" style="font-size:12px;margin-top:8px">Laporan harian, status job dan serah terima data paling mudah lewat aplikasi Android LINTANG Field.</div></div>
       <div class="card"><h2 style="margin-top:0">Catatan</h2><div class="muted" style="font-size:13px">Laporan harian & penyelesaian job Anda ditinjau Section Head. Penilaian kinerja dikelola Section Head dan Head of Masterplanning.</div></div></div>
       <div class="toolbar"><button onclick="proposeForm('lapangan')">+ Job baru (usulan)</button><button class="ghost" onclick="hoForm()">+ Kirim data ke Data Processing</button></div>`;
   } else {
@@ -555,7 +555,7 @@ window.kpiCsv = async bulan => {
   const q = v => v == null ? '' : `"${String(v).replace(/"/g, '""')}"`;
   const csv = '\ufeff' + [cols.join(';'), ...(isField() ? rows.filter(r => r.user_id === S.me.id) : rows)
     .map(r => cols.map(c => q(c === 'role' ? ROLE[r[c]] : c === 'region_id' ? regCode(r[c]) : r[c])).join(';'))].join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = `KPI_LGIP_${bulan.slice(0, 7)}.csv`; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = `KPI_LINTANG_${bulan.slice(0, 7)}.csv`; a.click();
 };
 window.kpiTargets = async () => {
   const tg = await run(sb.from('kpi_targets').select('*').order('applies'));
@@ -693,7 +693,7 @@ async function akunFn(body){
   return data;
 }
 function showCred(r, title){
-  const url = location.href.split(/[?#]/)[0], txt = `Akun LGIP\nPortal: ${url}\nEmail: ${r.email}\nKata sandi awal: ${r.password}\nGanti kata sandi saat pertama masuk.`;
+  const url = location.href.split(/[?#]/)[0], txt = `Akun LINTANG\nPortal: ${url}\nEmail: ${r.email}\nKata sandi awal: ${r.password}\nGanti kata sandi saat pertama masuk.`;
   setTimeout(() => { $('#modalBox').innerHTML = `<h1>${esc(title)}</h1><div class="muted">Sampaikan langsung kepada pemilik akun. Kata sandi ini hanya tampil sekali dan tidak disimpan.</div>
     <pre class="mono" style="background:var(--chip);padding:12px;border-radius:8px;white-space:pre-wrap;user-select:all">${esc(txt)}</pre>
     ${(r.warnings || []).map(w => `<div style="margin-bottom:6px">${tag('Perhatian', 'warn')} ${esc(w)}</div>`).join('')}

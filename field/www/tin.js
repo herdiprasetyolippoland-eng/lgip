@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v2.0.0 — mesin terrain dan DXF di HP. Aturannya sama dengan worker server (terrain.py, civil3d.py):
+// LINTANG v2.0.0 — mesin terrain dan DXF di HP. Aturannya sama dengan worker server (terrain.py, civil3d.py):
 // TIN Delaunay terbatas dengan breakline dari kode garis, tanpa penghalusan; kontur ditarik langsung dari segitiga.
 // Berjalan sebagai Web Worker supaya layar tidak macet. Hasilnya pratinjau; surface resmi tetap dibuat server.
 // =====================================================================

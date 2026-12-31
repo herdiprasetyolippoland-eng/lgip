@@ -1,4 +1,4 @@
-"""Pemeriksaan berkala LGIP. Dijalankan .github/workflows/pantau.yml tiap jam.
+"""Pemeriksaan berkala LINTANG. Dijalankan .github/workflows/pantau.yml tiap jam.
 Bila ada yang gagal, workflow ini gagal dan GitHub mengirim email ke pemilik repositori.
 Hanya membaca. Tidak mencetak alamat database maupun kunci apa pun."""
 import json, os, re, subprocess, sys, time, urllib.request
@@ -22,7 +22,7 @@ def cek(nama, ok, rinci=""):
     (catatan if ok else gagal).append(f"{nama}{': ' + rinci if rinci else ''}"); print(("OK    " if ok else "GAGAL ") + nama + (f" :: {rinci}" if rinci else ""), flush=True)
 
 if os.environ.get("PANTAU_TANPA_WEB") != "1":
-    s, t = ambil(PORTAL + "web/"); cek("Portal terbuka", s == 200 and "<title>LGIP" in t and "csp.js" in t, f"status {s}, {len(t)} huruf")
+    s, t = ambil(PORTAL + "web/"); cek("Portal terbuka", s == 200 and "<title>LINTANG" in t and "csp.js" in t, f"status {s}, {len(t)} huruf")
     s, t = ambil(SERVER + "/auth/v1/health", kepala={"apikey": KUNCI}); cek("Server masuk (auth) menjawab", s == 200, f"status {s}")
     s, t = ambil(SERVER + "/rest/v1/rpc/versi_android", data=b"{}", kepala={"apikey": KUNCI, "Authorization": "Bearer " + KUNCI, "Content-Type": "application/json"})
     try: versi = json.loads(t).get("versi")
@@ -60,6 +60,6 @@ else:
         cek("Catatan tahap job tidak ada yang tertinggal", d["tahap_tertinggal"] <= 0, "belum terpasang" if d["tahap_tertinggal"] < 0 else f"{d['tahap_tertinggal']} job")
         cek("Fungsi tanpa login tetap 8 pintu masuk", d["fungsi_anon"] == 8, f"{d['fungsi_anon']} fungsi")
 
-ringkas = [f"## Pantau LGIP: {'ADA YANG GAGAL' if gagal else 'semua baik'}", ""] + [f"- GAGAL: {x}" for x in gagal] + [f"- baik: {x}" for x in catatan]
+ringkas = [f"## Pantau LINTANG: {'ADA YANG GAGAL' if gagal else 'semua baik'}", ""] + [f"- GAGAL: {x}" for x in gagal] + [f"- baik: {x}" for x in catatan]
 if os.environ.get("GITHUB_STEP_SUMMARY"): open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write("\n".join(ringkas) + "\n")
 sys.exit(1 if gagal else 0)

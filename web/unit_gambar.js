@@ -1,4 +1,4 @@
-// LGIP v3.21.0 — menyusun unit dan titik rencana dari hasil baca gambar Engineering (paket 6.1). Tanpa DOM, supaya bisa diuji sendiri.
+// LINTANG v3.21.0 — menyusun unit dan titik rencana dari hasil baca gambar Engineering (paket 6.1). Tanpa DOM, supaya bisa diuji sendiri.
 // Komputer mengusulkan arti layer, membagi titik ke unit, dan memberi nomor; Data Processing memeriksa sebelum mengirim.
 const GU3210 = (() => {
   const PERAN = {batas:'Batas unit atau kavling', label:'Nomor unit (teks)', LHN:'Sudut pad', PCG:'Titik pancang', BWP:'Garis as (bouwplank)', SLF:'Pile cap atau sloof', KLM:'Kolom', ASB:'Garis bangunan'}, AW = {LHN:'G', PCG:'P', BWP:'B', SLF:'S', KLM:'K', PLT:'L', ASB:'A'};

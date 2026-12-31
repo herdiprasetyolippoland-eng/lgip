@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v2.6.0 — PRAKIRAAN (Command Center, tab Prakiraan)
+// LINTANG v2.6.0 — PRAKIRAAN (Command Center, tab Prakiraan)
 // Realisasi otomatis dari berkas ukur dan hasil olah, cuaca dari laporan harian, perkiraan selesai,
 // potensi terlambat, Work Order, dan produktivitas per jenis pekerjaan. Halaman ini hanya membaca:
 // semua angka dihitung fungsi database prakiraan() dan realisasi_job() (supabase/49_v260.sql).
@@ -25,7 +25,7 @@
   .tb26 .kd26{font-family:var(--mono);font-size:11.5px;color:var(--ink3)} .tb26 .jd26{font-weight:600}
   .tb26 .kc26{color:var(--ink3);font-size:12px;margin-top:2px}
   .bt26{height:6px;background:var(--chip);border-radius:3px;overflow:hidden;margin:5px 0 3px;min-width:110px}
-  .bt26>i{display:block;height:100%;background:var(--h2,#1565C0);border-radius:3px}
+  .bt26>i{display:block;height:100%;background:var(--h2,#7A2427);border-radius:3px}
   .sb26{margin:4px 0 0;padding:0;list-style:none;font-size:12px;color:var(--ink2,var(--ink3))} .sb26 li:before{content:'· '}
   .hd26{display:flex;gap:10px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
   .ct26{color:var(--ink3);font-size:12px;margin-top:10px;line-height:1.5}

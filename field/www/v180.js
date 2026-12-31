@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.8.0
+// LINTANG Android v1.8.0
 //   1. Data ukur diperiksa QA/QC di HP begitu berkas dipilih, juga tanpa sinyal
 //   2. Data yang tidak lolos hanya bisa dikirim dengan alasan tertulis
 //   3. Excel (XLSX, XLS) diterima: titiknya disalin ke CSV, berkas asli tetap ikut dikirim

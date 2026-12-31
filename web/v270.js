@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v2.7.0 — TANYA CEPAT (Command Center)
+// LINTANG v2.7.0 — TANYA CEPAT (Command Center)
 // Pertanyaan siap pakai untuk manajemen dan Section Head. Jawaban dihitung fungsi database tanya()
 // (supabase/50_v270.sql); halaman ini hanya membaca. Kotak ketik memakai pencocokan kata kunci, BUKAN AI:
 // ia memilih pertanyaan terdekat dari daftar dan mengisi saringannya.
@@ -29,7 +29,7 @@
   .tk27{display:flex;gap:8px;margin-bottom:12px} .tk27 input{flex:1;min-width:0}
   .ps27{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-bottom:14px}
   .ps27 button{text-align:left;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:11px 13px;font-weight:500;line-height:1.35;white-space:normal;height:auto}
-  .ps27 button.on{border-color:var(--h2,#1565C0);box-shadow:inset 0 0 0 1px var(--h2,#1565C0);font-weight:600}
+  .ps27 button.on{border-color:var(--h2,#7A2427);box-shadow:inset 0 0 0 1px var(--h2,#7A2427);font-weight:600}
   .sr27{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px} .sr27 select{width:auto}
   .jw27{font-size:17px;font-weight:600;line-height:1.45;margin:2px 0 12px}
   .ct27{color:var(--ink3);font-size:12px;line-height:1.5} .ks27{color:var(--ink3);padding:18px 4px;text-align:center}
@@ -67,7 +67,7 @@
   window.salin27 = async () => { try { await navigator.clipboard.writeText(`${T27.D.judul}\n${T27.D.jawaban}`); toast('Jawaban disalin'); } catch (e) { toast('Browser tidak mengizinkan menyalin', true); } };
   window.unduh27 = () => { const D = T27.D, s = v => { const x = v == null ? '' : String(v); return /[",;\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : /^[=+\-@]/.test(x) ? "'" + x : x; };
     const csv = '\ufeff' + [D.kolom.map(c => s(c[1])).join(';'), ...D.baris.map(r => D.kolom.map(c => s(r[c[0]])).join(';'))].join('\r\n'), a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = `LGIP_${D.kode}_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); };
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'})); a.download = `LINTANG_${D.kode}_${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); };
 
   PAGES.tanya27 = async m => { m.innerHTML = '<div id="tc27"></div>'; if (!T27.jt) { const {data} = await sb.from('ref_job_type').select('key,name,category,sort').eq('active', true).order('sort'); T27.jt = (data || []).filter(j => j.category === 'lapangan'); } await hitung27(); };
   MENU._semua[0][1].push(['tanya27', 'Tanya cepat', PERAN27]);

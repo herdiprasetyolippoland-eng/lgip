@@ -1,4 +1,4 @@
-// LGIP v3.16.0 — panel notifikasi, dipakai bersama oleh Portal dan HP (isi web/notif.js dan field/www/notif.js harus sama)
+// LINTANG v3.16.0 — panel notifikasi, dipakai bersama oleh Portal dan HP (isi web/notif.js dan field/www/notif.js harus sama)
 //   Dilipat menurut waktu, disaring menurut klasifikasi, dan kabar tentang job yang sama dijadikan satu.
 //   Yang perlu ditindaklanjuti tetap bertanda sampai dibuka; yang sekadar kabar dianggap terbaca saat panel dibuka.
 const NTF = (() => {

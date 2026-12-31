@@ -1,4 +1,4 @@
-"""Inti worker LGIP: konfigurasi, koneksi database, storage, konteks pekerjaan.
+"""Inti worker LINTANG: konfigurasi, koneksi database, storage, konteks pekerjaan.
 
 Worker terhubung langsung ke PostgreSQL (Supabase atau server kantor) dan ke
 storage berkas (Supabase Storage atau folder lokal). Logika yang sama berjalan
@@ -165,7 +165,7 @@ class Job:
         lineage = [{"step": product, "job_id": str(self.id), "kind": self.row["kind"], "params": self.params}]
         self.exec("""insert into survey_files (id, project_id, file_name, format, bucket, storage_path, size_bytes, sha256, stage,
                        version, parent_file_id, crs_horizontal, crs_vertical, instrument, column_order, metadata, lineage, uploaded_by)
-                     values (%s,%s,%s,%s,%s,%s,%s,%s,%s,1,%s,%s,%s,'LGIP worker','-',%s,%s,%s)""",
+                     values (%s,%s,%s,%s,%s,%s,%s,%s,%s,1,%s,%s,%s,'LINTANG worker','-',%s,%s,%s)""",
                   (fid, self.project["id"], name, fmt, bucket, path, len(data), hashlib.sha256(data).hexdigest(), stage,
                    sources[0] if sources else None, crs_h or self.project["crs_horizontal"], crs_v or self.project["crs_vertical"],
                    json.dumps(meta), json.dumps(lineage), self.row.get("requested_by")))

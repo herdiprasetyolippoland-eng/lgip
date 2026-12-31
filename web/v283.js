@@ -1,4 +1,4 @@
-// LGIP Portal v2.8.3 — job hanya dari Work Order yang terbit; tautan permintaan untuk petugas; tautan Ruang kendali
+// LINTANG Portal v2.8.3 — job hanya dari Work Order yang terbit; tautan permintaan untuk petugas; tautan Ruang kendali
 const u283 = k => new URL('permintaan.html#k=' + k, location.origin + location.pathname.replace(/[^/]*$/, '')).href;
 const salin283 = async (u, apa) => { try { await navigator.clipboard.writeText(u); toast(apa + ' disalin'); } catch (e) { form(apa, [{type:'html', html:`<textarea rows="3" readonly onfocus="this.select()">${esc(u)}</textarea><p class="muted">Tekan Ctrl+C untuk menyalin.</p>`}], async () => {}, 'Tutup'); } };
 

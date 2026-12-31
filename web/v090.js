@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v0.9.0 — Data Processing dari unduh sampai kirim hasil, Repository per wilayah kerja, job aktif di peta Command Center
+// LINTANG Portal v0.9.0 — Data Processing dari unduh sampai kirim hasil, Repository per wilayah kerja, job aktif di peta Command Center
 // =====================================================================
 const PR9 = {lolos:['Lolos','good'], bersyarat:['Lolos dengan catatan','warn'], gagal:['Tidak lolos','crit']}, hari9 = d => d ? new Date(d).toLocaleDateString('id-ID', {day:'numeric', month:'short'}) : '—';
 document.head.insertAdjacentHTML('beforeend', `<style>

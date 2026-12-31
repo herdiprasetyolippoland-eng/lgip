@@ -2,7 +2,7 @@
   "name": "lgip-field",
   "version": "1.2.1",
   "private": true,
-  "description": "Lippoland Geospatial Intelligence Platform — Field Application (Android, open source)",
+  "description": "Lippoland Integrated Analytics & Geospatial — Field Application (Android, open source)",
   "license": "MIT",
   "scripts": {
     "android:add": "cap add android",

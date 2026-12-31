@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.6.0
+// LINTANG Android v1.6.0
 //   1. Permintaan lintas divisi: dirapikan Section Head menjadi Work Order
 //   2. Lama pekerjaan di formulir job; tenggat dihitung darinya
 //   3. Notifikasi versi baru membuka unduhan

@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.8.0
+// LINTANG Android v1.8.0
 //   1. Command Center di HP, khusus Section Head
 //   2. Tautan lintas divisi di Tools: divisi lain mengirim permintaan, Section Head menjadikannya Work Order
 // =====================================================================

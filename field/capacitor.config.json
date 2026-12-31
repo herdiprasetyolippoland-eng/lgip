@@ -1,7 +1,7 @@
 {
   "appId": "id.lippoland.geospatial.field",
-  "appName": "LGIP Field",
+  "appName": "LINTANG",
   "webDir": "www",
-  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false, "appendUserAgent": "LGIP-Field (id.lippoland.geospatial.field)" },
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false, "appendUserAgent": "LINTANG-Field (id.lippoland.geospatial.field)" },
   "server": { "androidScheme": "https" }
 }

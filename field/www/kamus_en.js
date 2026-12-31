@@ -1,5 +1,23 @@
-// LGIP v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
+// LINTANG v0.8.3 — kamus Inggris: teks Indonesia|English. Tanda # = angka. Dimuat hanya bila English dipilih.
 window.KAMUS_EN = Object.fromEntries(`
+Tentang LINTANG|About LINTANG
+Berani melintang. Tepat mengukur.|Bold in direction. Exact in measurement.
+Amanah|Trust
+Garis lintang yang tetap: acuan yang sama bagi siapa pun yang mengukur.|Fixed lines of latitude: the same reference for everyone who measures.
+Berkarya|Craft
+Garis yang menanjak: pekerjaan dari lapangan sampai rencana kawasan.|The rising line: work from the field through to the area plan.
+Berdampak|Impact
+Titik di ujung: hasil ukur yang dipakai untuk mengambil keputusan.|The point at the end: measurements used to make decisions.
+Menabrak kebiasaan|Breaking habit
+Satu garis keluar dari barisan dan memotong garis lain untuk mencapai titiknya.|One line leaves the row and crosses the others to reach its point.
+Tiga makna namanya|Three meanings of the name
+Garis lintang|Line of latitude
+Acuan posisi di bumi. Ketiga regional berada di sekitar 5 sampai 6 derajat Lintang Selatan.|A reference for position on earth. All three regions lie at about 5 to 6 degrees South.
+Melintang|Crossing
+Memotong arah yang biasa untuk membuka arah baru.|Cutting across the usual direction to open a new one.
+Bintang|Star
+Arti kata lintang dalam bahasa Jawa: penunjuk arah.|What lintang means in Javanese: a guide.
+Pada gambar letak regional, jarak tegak diperbesar supaya selisih lintangnya terbaca.|In the regional diagram, vertical distance is enlarged so the difference in latitude can be read.
 Batas posisi|Position limit
 Batas jarak antar-titik|Point spacing limit
 Batas elevasi|Elevation limit
@@ -227,7 +245,7 @@ Estimasi titik|Estimated points
 Pengingat data kerja|Work data reminder
 . Job tetap bisa dimulai.|. The job can still start.
 Data Processing sudah diingatkan. Job tetap bisa dimulai tanpa data ini.|Data Processing has been reminded. The job can start without this data.
-Perbarui LGIP untuk melanjutkan|Update LGIP to continue
+Perbarui LINTANG untuk melanjutkan|Update LINTANG to continue
 Periksa lagi|Check again
 Jangan hapus aplikasi lama. Pasang di atasnya supaya data di HP tetap ada.|Do not remove the old app. Install over it so data on the phone is kept.
 Kunci versi aktif.|Version lock is on.
@@ -333,7 +351,7 @@ Dikenali dari titik blok.|Detected from the block point.
 Pakai zona lain|Use another zone
 Cetak stiker QR|Print QR stickers
 Periksa kode|Check code
-Terdaftar di LGIP|Registered in LGIP
+Terdaftar di LINTANG|Registered in LINTANG
 Kode tidak terdaftar|Code not registered
 Cetak atau simpan PDF|Print or save as PDF
 Pindai kode QR|Scan QR code
@@ -535,7 +553,7 @@ Buat berita acara, tanda tangan di layar, jadi PDF|Prepare minutes, sign on scre
 Buat di BA Generator|Create in BA Generator
 CSV, TXT, PNT atau KML|CSV, TXT, PNT or KML
 DWG, SHP atau DXF|DWG, SHP or DXF
-Cara memakai LGIP|How to use LGIP
+Cara memakai LINTANG|How to use LINTANG
 Cari kode job, blok, PIC|Search job code, block, PIC
 Dari galeri ponsel|From the phone gallery
 Data dari PIC diterima|Data received from PIC
@@ -646,7 +664,7 @@ Terrain dan peta situasi (DWG, DXF atau SHP)|Terrain and situation map (DWG, DXF
 Akun|Account
 Akun baru|New account
 Akun aktif|Active accounts
-Akun LGIP|LGIP account
+Akun LINTANG|LINTANG account
 Akun belum aktif|Account not active yet
 Akun menunggu aktivasi|Accounts awaiting activation
 Akun dan bantuan|Account and help
@@ -749,7 +767,7 @@ Beban kerja per lingkup kerja|Workload per scope of work
 Beban terbuka|Open workload
 Bekerja bersama PIC|Working with the PIC
 Bekerja tanpa sinyal|Working without signal
-Belajar memakai LGIP|Learn to use LGIP
+Belajar memakai LINTANG|Learn to use LINTANG
 Belum|Not yet
 Belum ada|None yet
 Belum ada data bulan ini|No data this month yet
@@ -1467,6 +1485,7 @@ Sedang di lapangan|In the field now
 Sedang diolah|Being processed
 Sejak|Since
 Selamat datang,|Welcome,
+Selamat datang|Welcome
 Selesai|Finished
 Selesai 7 hari|Finished in 7 days
 Selesai # hari|Finished in # days
@@ -1714,7 +1733,7 @@ Lihat daftar blok|View block list
 Lihat semua job|View all jobs
 Lingkup kerja (SOW) & beban per personel|Scope of work (SOW) & load per person
 Lokasi usulan tim|Locations proposed by the team
-Lupa kata sandi? Hubungi Section Head / admin LGIP.|Forgot your password? Contact the Section Head / LGIP admin.
+Lupa kata sandi? Hubungi Section Head / admin LINTANG.|Forgot your password? Contact the Section Head / LINTANG admin.
 Matriks peran|Role matrix
 Menunggu PIC menerima job|Waiting for the PIC to accept the job
 Menunggu diterima DP|Waiting for DP to receive
@@ -1939,4 +1958,4 @@ window.POLA_EN = [
   [/^Lewat perkiraan (.+)$/, 'Past estimate $1'], [/^([\d.,]+) km dari blok$/, '$1 km from block'], [/^(\d+) job sedang berjalan$/, '$1 jobs in progress'], [/^Kirim versi (\d+)$/, 'Submit version $1'], [/^Lanjutkan draf v(\d+)$/, 'Continue draft v$1'], [/^Pilih yang lengkap \((\d+) dari (\d+)\)$/, 'Select complete items ($1 of $2)'], [/^Setujui (\d+) terpilih$/, 'Approve $1 selected'], [/^Semua (\d+) syarat terpenuhi$/, 'All $1 checks passed'], [/^(\d+) kabar lain tentang job ini$/, '$1 more about this job'], [/^(\d+) kabar lain yang sejenis$/, '$1 more like this'], [/^(\d+) berkas (.+)$/, '$1 files $2'], [/^(\d+) job menunggu dikerjakan$/, '$1 jobs waiting'], [/^(\d+) job yang Anda ikuti$/, '$1 jobs you are on'], [/^(\d+) job menunggu data kerja$/, '$1 jobs waiting for work data'], [/^(\d+) di antaranya sudah mulai diukur\.$/, '$1 of them already being surveyed.'], [/^Peringatan: (.+)$/, 'Alert: $1?'], [/^Belum ditangani: (.+)$/, 'Not handled: $1?'], [/^(\S+) belum dikembalikan$/, '$1 not returned'], [/^Data belum diolah: (.+)$/, 'Data not processed: $1'], [/^(Pengukuran|Olah data|Job studio) lewat perkiraan (\d+) hari: (.+)$/, '$1? $2 days past estimate: $3'],
   [/^(\d{2}) ([A-Z].+)$/, '$1 $2?'],  [/^(\d+) kiriman data$/, '$1 data deliveries'], [/^(\d+) hal$/, '$1 items'], [/^menunggu (\d+ .+)$/i, 'waiting $1?'], [/^terlama (.+)$/, 'oldest $1?'], [/^sejak (.+)$/i, 'since $1?'], [/^Belum ada (.+?)\.?$/, 'No $1? yet'], [/^Tidak ada (.+?)\.?$/, 'No $1?'], [/^Semua (.+)$/, 'All $1?'],
   [/^Buka (.+)$/, 'Open $1?'], [/^Lihat (.+)$/, 'View $1?'], [/^Pilih (.+)$/, 'Select $1?'], [/^Unggah (.+)$/, 'Upload $1?'], [/^Unduh (.+)$/, 'Download $1?'], [/^Simpan (.+)$/, 'Save $1?'], [/^Tambah (.+)$/, 'Add $1?'], [/^Ubah (.+)$/, 'Edit $1?'], [/^Tinjau (.+)$/, 'Review $1?'], [/^Setujui (.+)$/, 'Approve $1?'], [/^Hapus (.+)$/, 'Delete $1?'], [/^Kirim (.+)$/, 'Send $1?'], [/^Impor (.+)$/, 'Import $1?'], [/^Tim (.+)$/, 'Team $1'], [/^PIC Tim (.+)$/, 'PIC, Team $1'], [/^dari (.+)$/, 'from $1'],
-  [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Job mulai, alat dipakai (.+)$/, 'Job started, instruments in use $1'], [/^Job mulai (.+)$/, 'Job started $1'], [/^Alat diganti (.+)$/, 'Instrument changed $1'], [/^Pengukuran selesai (.+)$/, 'Survey finished $1'], [/^Data mulai diolah (.+)$/, 'Processing started $1'], [/^Perbarui status: (.+)$/, 'Update status: $1'], [/^(\d+) kegiatan tercatat$/, '$1 activities recorded'], [/^(\d+) di lokasi$/, '$1 on site'], [/^(\d+) orang di lokasi$/, '$1 people on site'], [/^(\d+)% · selesai (.+)$/, '$1% · finish $2'], [/^Selesai (\d.+)$/, 'Finish $1'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LGIP versi (.+)$/, 'LGIP version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];
+  [/^Tenggat (.+)$/, 'Due $1'], [/^Langkah (\d+) dari (\d+)$/, 'Step $1 of $2'], [/^Job mulai, alat dipakai (.+)$/, 'Job started, instruments in use $1'], [/^Job mulai (.+)$/, 'Job started $1'], [/^Alat diganti (.+)$/, 'Instrument changed $1'], [/^Pengukuran selesai (.+)$/, 'Survey finished $1'], [/^Data mulai diolah (.+)$/, 'Processing started $1'], [/^Perbarui status: (.+)$/, 'Update status: $1'], [/^(\d+) kegiatan tercatat$/, '$1 activities recorded'], [/^(\d+) di lokasi$/, '$1 on site'], [/^(\d+) orang di lokasi$/, '$1 people on site'], [/^(\d+)% · selesai (.+)$/, '$1% · finish $2'], [/^Selesai (\d.+)$/, 'Finish $1'], [/^Belum lengkap: (.+)$/, 'Incomplete: $1'], [/^Belum dikirim: (.+)$/, 'Not sent: $1'], [/^Versi (.+)$/, 'Version $1'], [/^LINTANG versi (.+)$/, 'LINTANG version $1'], [/^(\d+) laporan masuk hari ini$/, '$1 reports today'], [/^Chat (.+)$/, 'Chat $1'], [/^(.+) \((\d+)\)$/, (m, a, b) => { const x = window.terjemah(a); return x === a ? null : `${x} (${b})`; }], [/^(.+) baru$/, 'New $1?'], [/^Terakhir (.+)$/, 'Last $1?'], [/^Jenis (.+)$/, 'Type of $1?'], [/^Nama (.+)$/, 'Name of $1?'], [/^Riwayat (.+)$/, 'History: $1?'], [/^Daftar (.+)$/, 'List: $1?'], [/^Job (.+)$/, null]];

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0A3D7E">
-<title>LGIP</title>
+<meta name="theme-color" content="#4E1518">
+<title>LINTANG</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <script src="config.js"></script>
@@ -70,15 +70,15 @@ input[type=range]{padding:0;border:0;accent-color:var(--navy)}
 </style>
 </head>
 <body>
-<header id="hd1"><svg role="img" aria-label="Logo LGIP" width="54" height="54" viewBox="40 34 432 424" style="flex:none"><circle cx="256" cy="256" r="150" fill="none" stroke="#E4DCC3" stroke-width="24" stroke-dasharray="183.6 52" stroke-dashoffset="-26"/><path d="M256 404V446M66 256H108M404 256H446" stroke="#E4DCC3" stroke-width="24" stroke-linecap="round"/><path d="M256 48 286 114H226Z" fill="#FFB000"/><path d="M256 170 340 312H172Z" fill="none" stroke="#FFB000" stroke-width="30" stroke-linejoin="round"/><circle cx="256" cy="264" r="19" fill="#FFB000"/></svg><b>Lippoland Geo-Survey Intelligence Platform<small>Land Surveyor Div - Masterplanning Share Service</small></b></header>
-<div class="who"><button id="bk" type="button" aria-label="Kembali" onclick="goBack()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="wt"><b id="ttl">LGIP</b><span id="hsub"></span></div><span class="net" id="net">Terhubung</span></div>
+<header id="hd1"><svg role="img" aria-label="Lambang LINTANG" width="54" height="54" viewBox="5 1 110 102" style="flex:none"><path fill="#fff" d="M13 37.5H70.5L66 48.5H13a5.5 5.5 0 0 1 0-11ZM96.4 37.5H107a5.5 5.5 0 0 1 0 11H91.9ZM13 63.5H59.9L55.4 74.5H13a5.5 5.5 0 0 1 0-11ZM85.8 63.5H107a5.5 5.5 0 0 1 0 11H81.3ZM80 89.5H107a5.5 5.5 0 0 1 0 11H80a5.5 5.5 0 0 1 0-11Z"/><path fill="none" stroke="#FE463B" stroke-width="11" stroke-linecap="round" d="M13 95H40C58 95 63 88 69 73L82 41"/><circle fill="#FE463B" cx="93" cy="15" r="12"/></svg><b>LINTANG<small>Lippoland Integrated Analytics &amp; Geospatial<br>Land Surveyor Div - Masterplanning Share Service</small></b></header>
+<div class="who"><button id="bk" type="button" aria-label="Kembali" onclick="goBack()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><div class="wt"><b id="ttl">LINTANG</b><span id="hsub"></span></div><span class="net" id="net">Terhubung</span></div>
 <div id="bar7"></div>
 <div class="wrap" id="app"></div>
 <nav class="tabs" id="tabs" style="display:none"></nav>
 <div id="toast"></div>
 <script>
 // =====================================================================
-// LGIP FIELD APPLICATION v0.4.0 — offline-first, modul sesuai peran akun
+// LINTANG FIELD APPLICATION v0.4.0 — offline-first, modul sesuai peran akun
 // Semua catatan lapangan disimpan dulu di HP (IndexedDB), lalu dikirim
 // ke server saat ada sinyal. client_id mencegah data dobel.
 // =====================================================================
@@ -573,7 +573,7 @@ VIEWS.dphome = async () => {
     <div style="margin-top:10px"><button class="${todayRep?'ghost':''}" onclick="show('dpreport')">${todayRep?'Laporan harian hari ini sudah dibuat':'Buat laporan harian'}</button></div></div>
    <button class="ghost" style="margin-bottom:12px" onclick="show('dphist')">Riwayat laporan & pengajuan</button>
    <div class="card soft muted">Perubahan register instrumen, kalibrasi, personel & kamus kode diajukan dari Portal (laptop) dan berlaku setelah disetujui Section Head.</div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+   <div class="muted" style="text-align:center">LINTANG Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 VIEWS.inbox = async () => {
   if (navigator.onLine) await refreshData();
@@ -672,7 +672,7 @@ VIEWS.shhome = async () => {
      ${kv(sum('st_menunggu'),'Data belum diterima DP', sum('st_menunggu')?'warn':'')}${kv(sum('st_diolah'),'Data sedang diolah')}${kv(fs.filter(x=>x.in_field).length,'Personel di lapangan')}${kv(al.length,'Peringatan terbuka', al.some(a=>a.severity==='critical')?'bad':'')}</div>
      <div class="row" style="margin-top:12px"><button onclick="woForm()">+ Work Order</button><button class="ghost" onclick="show('wo')">Job & rotasi</button></div>
      <div class="muted" style="margin-top:8px">Susunan tim & pemindahan instrumen: Portal › Tim & Instrumen.</div></div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+   <div class="muted" style="text-align:center">LINTANG Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 VIEWS.wo = async () => {
   if (needNet()) return; await loadUsers();
@@ -818,7 +818,7 @@ VIEWS.leadhome = async () => {
      ${kv(r.st_menunggu+r.st_diolah,'Data di Data Processing')}${kv(r.job_usulan+r.lapangan_review+r.olah_review+r.harian_dp_review+r.perubahan_menunggu,'Menunggu Section Head', 'warn')}${kv(r.validasi_menunggu,'Validasi data')}</div></div>`).join('')
    + `<div class="card"><h2>Peringatan terbaru</h2>${al.map(a=>`<div class="li"><span class="tag ${a.severity==='critical'?'bad':'warn'}">${a.severity}</span>${esc(a.title)}</div>`).join('')||'<div class="muted">Tidak ada peringatan terbuka.</div>'}
      <div class="muted" style="margin-top:8px">Analisis lengkap & persetujuan data rekayasa ada di Command Center (laptop).</div></div>
-   <div class="muted" style="text-align:center">LGIP Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
+   <div class="muted" style="text-align:center">LINTANG Field v${esc(CFG.VERSION)} · ${esc(F.me.email||'')} · <a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 };
 
 // =====================================================================
@@ -914,6 +914,7 @@ setInterval(()=>{ if(navigator.onLine && F.me) refreshData(); }, 300000);
 net();
 if('serviceWorker' in navigator && location.protocol==='https:' && location.hostname!=='localhost') navigator.serviceWorker.register('sw.js');
 </script>
+<script src="lintang.js"></script>
 <script src="v049.js"></script>
 <script src="v050.js"></script>
 <script src="laporan.js"></script>
@@ -958,5 +959,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="setuju.js"></script>
 <script src="v3170.js"></script>
 <script src="v3220.js"></script>
+<script src="v3270.js"></script>
 </body>
 </html>

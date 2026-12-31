@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v0.9.1 — Lokasi Blok (titik dan batas tiap blok) dan batas peringatan otomatis
+// LINTANG Portal v0.9.1 — Lokasi Blok (titik dan batas tiap blok) dan batas peringatan otomatis
 //   Titik blok dipakai peta Command Center dan untuk memeriksa kiriman lokasi yang jauh dari blok
 // =====================================================================
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -50,7 +50,7 @@ window.titikForm1 = () => { $('#modalBox').innerHTML = `<h1>Unggah titik blok</h
     $('#tt_b').innerHTML = `<div class="bt" style="max-height:340px;overflow:auto">${table(T.map((t, i) => [t, i]), [{l:'Nama di berkas', f:([t]) => esc(t.n || '—')}, {l:'Koordinat', f:([t]) => `<span class="mono">${k1(t.lat)}, ${k1(t.lon)}</span>`}, {l:'Menjadi titik untuk', f:([t, i]) => `<select aria-label="Blok tujuan" onchange="L1.T[${i}].to=this.value;hitung1()"><option value="">— tidak dipakai —</option>${L1.B.filter(b => isSH() || !pasti1(b)).map(b => `<option value="${b.id}" ${b.id === t.to ? 'selected' : ''}>${esc(b.nama)} (${esc(regCode(b.region_id))})</option>`).join('')}</select>`}])}</div><div id="tt_i" class="muted" style="margin-top:8px"></div>`; hitung1(); }; };
 window.hitung1 = () => { const A = L1.T.filter(t => t.to), g = A.length !== new Set(A.map(t => t.to)).size; $('#tt_s').disabled = !A.length || g; $('#tt_i').textContent = g ? 'Ada blok yang dipilih dua kali.' : `${A.length} dari ${L1.T.length} titik akan disimpan.`; };
 window.simpanTitik1 = async () => { const A = L1.T.filter(t => t.to), timpa = A.filter(t => pasti1(L1.B.find(b => b.id === t.to))); if (timpa.length && !confirm(`${timpa.length} blok sudah dipastikan titiknya dan akan diganti. Lanjutkan?`)) return; $('#tt_s').disabled = true; try { await run(sb.rpc('set_titik', {p:A.map(t => ({id:t.to, lat:t.lat, lon:t.lon})), p_sumber:'peta'})); } catch (e) { $('#tt_s').disabled = false; $('#tt_i').textContent = e.message; return; } closeModal(); toast(`${A.length} titik tersimpan`); await loadMaster(); go('blok'); };
-window.contoh1 = () => { const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`; simpanBlob9(new Blob(['\uFEFFkode,nama,lintang,bujur,kawasan,keterangan\r\n' + L1.B.map(b => [q(b.kode), q(b.nama), b.lat ?? '', b.lon ?? '', q(b.kawasan), q(b.sumber === 'perkiraan' ? 'perkiraan, periksa' : '')].join(',')).join('\r\n')], {type:'text/csv'}), 'Titik_Blok_LGIP.csv'); };
+window.contoh1 = () => { const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`; simpanBlob9(new Blob(['\uFEFFkode,nama,lintang,bujur,kawasan,keterangan\r\n' + L1.B.map(b => [q(b.kode), q(b.nama), b.lat ?? '', b.lon ?? '', q(b.kawasan), q(b.sumber === 'perkiraan' ? 'perkiraan, periksa' : '')].join(',')).join('\r\n')], {type:'text/csv'}), 'Titik_Blok_LINTANG.csv'); };
 
 // ---------- batas peringatan ----------
 const AT1 = {hours:'jam', days:'hari', days_before:'hari sebelumnya', days_before_due:'hari sebelum tenggat'};

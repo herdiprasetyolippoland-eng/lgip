@@ -1,4 +1,4 @@
-// LGIP v3.17.0 — daftar periksa persetujuan Section Head, dipakai bersama oleh Portal dan HP (isi web/setuju.js dan field/www/setuju.js harus sama)
+// LINTANG v3.17.0 — daftar periksa persetujuan Section Head, dipakai bersama oleh Portal dan HP (isi web/setuju.js dan field/www/setuju.js harus sama)
 //   Setiap hal sudah diperiksa sistem. Yang seluruh syaratnya terpenuhi bisa dicentang dan disetujui sekaligus; yang belum diputuskan satu per satu.
 const PRK = (() => {
   const E = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]), kunci = r => `${r.t}|${r.id}`;

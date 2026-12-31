@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v2.2.0
+// LINTANG Android v2.2.0
 //   1. Kalender libur, tersimpan di HP supaya tenggat tetap benar tanpa sinyal
 //   2. Pengingat menukar hari day-off di Proint HRIS bila bekerja di hari libur
 //   3. Head of Masterplanning dan Section Head: skor Section Head di atas skor tim

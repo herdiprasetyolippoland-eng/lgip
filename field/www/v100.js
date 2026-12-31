@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.0.0 — instruksi asisten, persetujuan data, isi laporan per kategori, publikasi ke Repository
+// LINTANG Android v1.0.0 — instruksi asisten, persetujuan data, isi laporan per kategori, publikasi ke Repository
 // =====================================================================
 Object.assign(TTL7, {instruksi:'Instruksi'}); LIVE7.push('instruksi'); Object.assign(OUTL, {rpc:'Instruksi'});
 document.head.insertAdjacentHTML('beforeend', `<style>

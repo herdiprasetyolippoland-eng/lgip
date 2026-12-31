@@ -1,11 +1,11 @@
 // =====================================================================
-// LGIP — konfigurasi server (SATU-SATUNYA file yang perlu diubah saat pindah server)
+// LINTANG — konfigurasi server (SATU-SATUNYA file yang perlu diubah saat pindah server)
 // Dipakai Portal, Command Center, formulir permintaan, aplikasi web lapangan dan APK.
 // Ambil nilai dari Supabase › Project Settings › API
 //   SUPABASE_URL      : Project URL      (https://xxxx.supabase.co)
 //   SUPABASE_ANON_KEY : anon public key  (aman dipasang di aplikasi;
 //                       keamanan data dijaga oleh Row Level Security)
-//   PORTAL_URL        : alamat dasar situs LGIP, diakhiri garis miring
+//   PORTAL_URL        : alamat dasar situs LINTANG, diakhiri garis miring
 //   APK_URL           : alamat dasar tempat APK diunduh, diakhiri garis miring.
 //                       HP hanya mau mengunduh pembaruan dari alamat ini
 //   APK_API           : daftar rilis GitHub. Kosongkan bila APK ada di server
@@ -36,13 +36,13 @@ window.LGIP_CONFIG = {
   PORTAL_URL: "https://herdiprasetyolippoland-eng.github.io/lgip/",
   APK_URL: "https://github.com/herdiprasetyolippoland-eng/lgip/releases/",
   APK_API: "https://api.github.com/repos/herdiprasetyolippoland-eng/lgip/releases/latest",
-  APP_NAME: "Lippoland Geo-Survey Intelligence Platform",
-  SERVER_NAMA: "Server LGIP",
+  APP_NAME: "Lippoland Integrated Analytics & Geospatial",
+  SERVER_NAMA: "Server LINTANG",
   SERVER_DOMAIN: "lippoland.id",
   CITRA_URL: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
   CITRA_ATRIBUSI: "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
   CITRA_MAXZOOM: "14",
-  VERSION: "3.26.0"
+  VERSION: "3.27.0"
 };
 // Sumber citra yang dipakai semua peta (Portal, Command Center, Android). Jangan diubah; atur lewat CITRA_* di atas.
 window.LGIP_CITRA = (function (c) {

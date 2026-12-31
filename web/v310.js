@@ -1,4 +1,4 @@
-// LGIP Portal v3.1.0 — Tahap 1 paket 1.5: laporan baca berkas, tanda status validasi, pelepasan oleh Section Head
+// LINTANG Portal v3.1.0 — Tahap 1 paket 1.5: laporan baca berkas, tanda status validasi, pelepasan oleh Section Head
 const V310 = {lolos:['Lolos', '#2E7D4F'], catatan:['Lolos dengan catatan', '#9A5B00'], ditahan:['Ditahan', '#A32020'], dilepas:['Dilepas Section Head', '#1F5E9C']}, KL310 = {skema:'Skema', crs:'CRS', geometri:'Geometri', metadata:'Metadata'};
 const tag310 = s => s && V310[s] ? `<span class="g310" style="--w:${V310[s][1]}">${V310[s][0]}</span>` : '', n310 = x => Number(x || 0).toLocaleString('id-ID');
 const kolom310 = k => { if (!k) return ''; if (k.jenis === 'layer') return `${n310(k.fitur)} fitur${k.tidak_sah ? `, ${n310(k.tidak_sah)} geometri tidak sah (${n310(k.diperbaiki)} diperbaiki)` : ''}${k.geometri_kosong ? `, ${n310(k.geometri_kosong)} tanpa geometri` : ''}`;

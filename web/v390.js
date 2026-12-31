@@ -1,4 +1,4 @@
-// LGIP Portal v3.9.0 — paket 2.3: alat pada berkas, posisi petugas dan jaraknya, titik resmi job
+// LINTANG Portal v3.9.0 — paket 2.3: alat pada berkas, posisi petugas dan jaraknya, titik resmi job
 const alatNama390 = E => { const M = Object.fromEntries(E.map(e => [e.id, e.code])); return L => (L || []).map(i => M[i] || 'alat tidak dikenal').join(', '); };
 const posisiJauh390 = c => c.jarak_km == null ? '<span class="muted">tanpa jarak</span>' : c.jauh ? tag(`${num(c.jarak_km, 1)} km dari blok`, 'warn') : +c.jarak_km === 0 ? tag('di dalam batas', 'good') : `${num(c.jarak_km, 1)} km`;
 async function isi390(R) {

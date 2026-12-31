@@ -1,4 +1,4 @@
-// LGIP v3.7.0 — mesin penampil terrain (Portal; dipakai juga oleh HP mulai build 51). Tanpa pustaka luar, bisa diuji dengan node.
+// LINTANG v3.7.0 — mesin penampil terrain (Portal; dipakai juga oleh HP mulai build 51). Tanpa pustaka luar, bisa diuji dengan node.
 // Semua hitungan langsung dari TIN: tinggi, lereng, arah, kontur, potongan, water drop. Hidrologi memakai grid dari TIN yang sama.
 const VTM = (() => {
   const mesin = (V, F) => { const NV = V.length / 3, NF = F.length / 3, fn = (i, k) => F[3 * i + k];

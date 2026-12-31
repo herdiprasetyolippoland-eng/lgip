@@ -1,4 +1,4 @@
-name: Uji LGIP
+name: Uji LINTANG
 # Uji otomatis pada setiap dorongan: membangun database dari skrip di repo, memeriksa bahwa panggilan
 # Portal dan Android ada di database, memeriksa nomor versi, lalu menjalankan seluruh berkas uji.
 # Tidak menyentuh staging maupun produksi dan tidak memakai secret apa pun.

@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v0.4.9 — satu aplikasi, tampilan berbeda per peran
+// LINTANG Android v0.4.9 — satu aplikasi, tampilan berbeda per peran
 //   Section Head : alur terintegrasi + semua modul Portal & Command Center versi ringkas
 //   Land Surveyor Data Processing : data masuk → olah, QA/QC, terrain → lapor, instrumen, status realtime
 //   PIC Surveyor & Asisten : satu tombol langkah berikutnya, job & blok sesuai wilayah dan SOW
@@ -19,9 +19,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
  .pick{display:grid;grid-template-columns:1fr 1fr;gap:8px} .pick button{background:#fff;color:var(--ink);border:2px solid #9AA4B2;min-height:76px;font-size:15px;line-height:1.2} .pick button.on{border-color:var(--navy);background:#FFF8E1;box-shadow:inset 0 0 0 2px var(--navy)} .pick small{display:block;font-weight:500;color:var(--ink3);font-size:12.5px;margin-top:3px}
  .lb{text-align:center;padding:22px 6px 18px} .lb svg{width:104px;height:104px} .lb b{display:block;font-size:25px;line-height:1.18;margin-top:10px;letter-spacing:-.01em} .lb span{display:block;color:var(--ink2);font-size:14.5px;margin-top:6px} details.more{margin-top:8px} details.more summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer} details.more summary::before{content:'▸';margin-right:8px} details.more[open] summary::before{content:'▾'} button.sm{min-height:46px;padding:8px 12px;font-size:14.5px}
 </style>`);
-const LOGO = s => `<svg role="img" aria-label="Logo LGIP" width="${s}" height="${s}" viewBox="0 0 44 44"><path d="M22 4 40.5 37h-37z" fill="none" stroke="#F2B632" stroke-width="2.8" stroke-linejoin="round"/><circle cx="22" cy="26" r="3.6" fill="#F2B632"/><path d="M22 14v22M11 26h22" stroke="currentColor" stroke-width="1.5"/></svg>`;
+const LOGO = s => lambangLT(s);
 const _login49 = viewLogin;
-viewLogin = function () { _login49(); $('#hd1').style.display = 'none'; $('#hsub').textContent = ''; $('#app').insertAdjacentHTML('afterbegin', `<div class="lb">${LOGO(104)}<b>Lippoland Geo-Survey Intelligence Platform</b><span>Land Surveyor Div - Masterplanning Share Service</span></div>`); };
+viewLogin = function () { _login49(); $('#hd1').style.display = 'none'; $('#hsub').textContent = ''; $('#app').insertAdjacentHTML('afterbegin', `<div class="lb">${LOGO(104)}<b>Lippoland Integrated Analytics & Geospatial</b><span>Land Surveyor Div - Masterplanning Share Service</span></div>`); };
 const _tabs49 = buildTabs; buildTabs = function () { $('#hd1').style.display = ''; _tabs49(); };
 const FOOT = () => `<div class="muted" style="text-align:center;padding:6px 0 10px">Versi ${esc(CFG.VERSION)} · ${esc(F.me.email || '')}<br><a href="#" onclick="viewPassword();return false" style="color:var(--ink2)">Ganti kata sandi</a> · <a href="#" onclick="logout();return false" style="color:var(--ink2)">Keluar</a></div>`;
 const dS = d => d ? new Date(d).toLocaleDateString('id-ID', {day:'numeric', month:'short'}) : '—', nf = (v, d = 0) => v == null ? '—' : Number(v).toLocaleString('id-ID', {maximumFractionDigits:d});

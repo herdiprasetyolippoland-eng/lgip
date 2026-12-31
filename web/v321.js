@@ -1,4 +1,4 @@
-// LGIP Portal v3.2.1 — Batas blok dari berkas: KML, KMZ, SHP, DXF (ASCII), GeoJSON, LandXML
+// LINTANG Portal v3.2.1 — Batas blok dari berkas: KML, KMZ, SHP, DXF (ASCII), GeoJSON, LandXML
 //   Satu berkas boleh berisi banyak poligon. Tiap poligon dicocokkan ke blok lewat namanya, lalu
 //   disimpan sebagai draf lewat batas_masuk (fungsi yang sama dengan jalur CSV), sehingga
 //   pemeriksaan otomatis dan pengesahan Section Head tetap berlaku. Tidak ada perubahan database.

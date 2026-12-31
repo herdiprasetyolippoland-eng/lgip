@@ -1,9 +1,9 @@
 -- =====================================================================
--- LGIP v0.9.2 — Wilayah Uji: tempat mencoba seluruh alur dengan akun uji, terpisah dari data tim. Jalankan setelah 28. Aman dijalankan ulang.
+-- LINTANG v0.9.2 — Wilayah Uji: tempat mencoba seluruh alur dengan akun uji, terpisah dari data tim. Jalankan setelah 28. Aman dijalankan ulang.
 --   Akun uji dibuat Section Head di Portal (Pengguna); skrip ini tidak membuat akun.
 --   kosongkan_uji() hanya menghapus data di Wilayah Uji.
 -- =====================================================================
-insert into regions (id, code, name, coverage, utm_epsg, timezone) select (select max(id) + 1 from regions), 'UJI', 'Wilayah Uji', 'Uji coba alur LGIP, bukan data kerja', 32748, 'Asia/Jakarta' where not exists (select 1 from regions where code = 'UJI');
+insert into regions (id, code, name, coverage, utm_epsg, timezone) select (select max(id) + 1 from regions), 'UJI', 'Wilayah Uji', 'Uji coba alur LINTANG, bukan data kerja', 32748, 'Asia/Jakarta' where not exists (select 1 from regions where code = 'UJI');
 insert into ref_area (code, name, region_id, sort, lat, lon) select 'UJI', 'Wilayah Uji', id, 90, -6.2290, 106.6098 from regions where code = 'UJI' on conflict (code) do nothing;
 insert into ref_location (region_id, code, name, status, area_code, kind, sort, active, lat, lon, titik_sumber, titik_at)
   select r.id, v.c, v.n, 'baku', 'UJI', 'proyek', v.s, true, v.la, v.lo, 'peta', now() from regions r, (values ('UJIDEKAT', 'Blok Uji Karawaci', 1, -6.2290, 106.6098), ('UJIJAUH', 'Blok Uji Cikarang', 2, -6.3389, 107.1519)) v(c, n, s, la, lo) where r.code = 'UJI' and not exists (select 1 from ref_location l where l.region_id = r.id and l.code = v.c);

@@ -1,4 +1,4 @@
-// LGIP Portal v3.13.0 — dataset pengukuran dan versi produk (paket 3.2). Isinya disusun database; halaman ini hanya membaca, kecuali penarikan versi oleh Section Head.
+// LINTANG Portal v3.13.0 — dataset pengukuran dan versi produk (paket 3.2). Isinya disusun database; halaman ini hanya membaca, kecuali penarikan versi oleh Section Head.
 const V313 = {tab:'produk', q:'', lama:false}, ST313 = {berlaku:['Berlaku', 'good'], diganti:['Diganti', 'warn'], ditarik:['Ditarik', 'crit'], masuk:['Masuk', 'info'], diperiksa:['Diperiksa', 'info'], resmi:['Resmi', 'good'], batal:['Batal', '']}, st313 = s => tag(...(ST313[s] || [s, ''])), QA313 = {pass:['Lolos', 'good'], conditional:['Bersyarat', 'warn'], fail:['Gagal', 'crit']};
 const LD313 = {surface:'dari surface', batas:'dari poligon patok', titik:'dari sebaran titik di dalam batas proyek'};
 const nm313 = x => [x.jenis_nama, x.rinci, x.objek_nama, x.bagian].filter(Boolean).map(esc).join(' · '), qa313 = (h, s) => h ? `${tag(...(QA313[h] || [h, '']))} ${s == null ? '' : num(s, 1)}` : '—';

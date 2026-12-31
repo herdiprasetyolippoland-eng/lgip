@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.1.0 — status instrumen dan alat yang terkunci pada satu job
+// LINTANG Android v1.1.0 — status instrumen dan alat yang terkunci pada satu job
 //   Alat yang dipakai PIC lain, rusak, dalam perbaikan atau dikalibrasi tampil dengan statusnya dan tidak bisa dipilih
 // =====================================================================
 document.head.insertAdjacentHTML('beforeend', `<style>

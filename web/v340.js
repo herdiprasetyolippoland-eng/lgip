@@ -1,4 +1,4 @@
-// LGIP Portal v3.4.0 — Kesehatan sistem: kartu "Aturan retensi" (masa simpan catatan)
+// LINTANG Portal v3.4.0 — Kesehatan sistem: kartu "Aturan retensi" (masa simpan catatan)
 //   Mode "hitung" hanya menghitung. Mode "hapus" membuang catatan yang lewat masa simpan setiap Minggu malam.
 //   Berkas ukur, foto, dan hasil tidak punya aturan retensi: tidak pernah dihapus otomatis.
 const LM340 = h => h % 365 === 0 ? `${h / 365 * 12} bulan` : h % 30 === 0 && h >= 180 ? `${h / 30} bulan` : `${num(h)} hari`;

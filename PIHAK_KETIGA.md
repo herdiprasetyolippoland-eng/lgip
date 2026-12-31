@@ -1,6 +1,6 @@
-# Komponen pihak ketiga LGIP dan lisensinya
+# Komponen pihak ketiga LINTANG dan lisensinya
 
-Berlaku untuk v2.4.1. Daftar ini memuat pustaka yang dipasang, ikut dibagikan, atau dipanggil LGIP, beserta syarat yang harus dipenuhi. Kode LGIP sendiri milik PT Lippoland dan tidak diberi lisensi terbuka; repo publik tanpa berkas LICENSE berarti semua hak dipegang pemiliknya.
+Berlaku untuk v2.4.1. Daftar ini memuat pustaka yang dipasang, ikut dibagikan, atau dipanggil LINTANG, beserta syarat yang harus dipenuhi. Kode LINTANG sendiri milik PT Lippoland dan tidak diberi lisensi terbuka; repo publik tanpa berkas LICENSE berarti semua hak dipegang pemiliknya.
 
 Ini ringkasan teknis, bukan pendapat hukum. Naskah lisensi yang mengikat ada di tiap pustaka.
 
@@ -47,8 +47,8 @@ Semua berkas di `web/vendor/` dan tiga berkas Android diunduh `field/tools/pusta
 | Supabase (perangkat lunak) | Apache-2.0 | Bisa dipasang di server sendiri |
 | Supabase (layanan paket Free) | Ketentuan Supabase | Proyek dijeda bila sepi 7 hari; tanpa cadangan |
 | GitHub Pages dan Actions | Ketentuan GitHub | Lihat `docs/USULAN_UJICOBA_v2.4.1.md` |
-| QField | GPL-2.0 | Aplikasi terpisah; LGIP hanya membuat paket datanya |
-| Autodesk Civil 3D | Berbayar | Di luar LGIP; LGIP hanya bertukar berkas |
+| QField | GPL-2.0 | Aplikasi terpisah; LINTANG hanya membuat paket datanya |
+| Autodesk Civil 3D | Berbayar | Di luar LINTANG; LINTANG hanya bertukar berkas |
 
 ## 4. Peta, citra dan data
 

@@ -1,6 +1,6 @@
-/* LGIP — kebijakan konten Portal, Command Center dan formulir permintaan (v2.4.1).
+/* LINTANG — kebijakan konten Portal, Command Center dan formulir permintaan (v2.4.1).
    Halaman hanya boleh memuat skrip dari situs ini sendiri, dan hanya boleh tersambung ke
-   server LGIP (config.js), sumber peta, dan huruf. Dimuat tepat setelah config.js. */
+   server LINTANG (config.js), sumber peta, dan huruf. Dimuat tepat setelah config.js. */
 (function () {
   var G = window.LGIP_CONFIG || {}, C = window.LGIP_CITRA || {};
   var asal = function (x) { try { return new URL(x).origin; } catch (e) { return ''; } };
@@ -18,6 +18,6 @@
     "object-src 'none'", "frame-src 'none'", "base-uri 'self'", "form-action 'self'"].join('; ');
   document.write('<meta http-equiv="Content-Security-Policy" content="' + isi.replace(/\s+/g, ' ').replace(/"/g, '') + '">');
   document.addEventListener('securitypolicyviolation', function (e) {          // jejak di konsol bila ada yang ditolak
-    try { console.warn('LGIP kebijakan konten menolak ' + e.violatedDirective + ': ' + (e.blockedURI || '')); } catch (x) {}
+    try { console.warn('LINTANG kebijakan konten menolak ' + e.violatedDirective + ': ' + (e.blockedURI || '')); } catch (x) {}
   });
 })();

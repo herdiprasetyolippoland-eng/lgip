@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v0.8.0 — kiriman PIC empat bagian: data ukur, gambar, berita acara, foto
+// LINTANG Portal v0.8.0 — kiriman PIC empat bagian: data ukur, gambar, berita acara, foto
 //   Ruang Olah  : status dan pemeriksaan tiap bagian, permintaan perbaikan langsung ke PIC
 //   Kartu job   : kelengkapan kiriman; Klasifikasi: bagian mana yang wajib (Section Head)
 // =====================================================================

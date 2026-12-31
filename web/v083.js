@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v0.8.3 — Section Head sebagai administrator; Command Center bergaya ruang kendali operasi
+// LINTANG Portal v0.8.3 — Section Head sebagai administrator; Command Center bergaya ruang kendali operasi
 // =====================================================================
 
 // ---------- Section Head = administrator ----------

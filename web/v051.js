@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v0.5.1 — PORTAL & COMMAND CENTER HANYA UNTUK SECTION HEAD DAN DATA PROCESSING; DASBOR REALTIME
+// LINTANG v0.5.1 — PORTAL & COMMAND CENTER HANYA UNTUK SECTION HEAD DAN DATA PROCESSING; DASBOR REALTIME
 // Pembatasan wilayah Data Processing dijaga database (17_v051.sql); dasbor memakai data yang sama untuk kedua peran.
 // =====================================================================
 const WEB_ROLES = ['team_leader', 'admin', 'data_processor'], FIELD_URL = window.LGIP_CONFIG.APK_URL;
@@ -10,8 +10,8 @@ boot = async function () {
   return _boot51();
 };
 function gate(me) { const head = ['head_geodetic', 'executive'].includes(me.role); $('#hdr').style.display = 'none'; $('#layout').style.display = 'none';
-  $('#auth').innerHTML = `<div class="login card"><div class="lbrand">${logo81(76)}<div><b>${BRAND_N}</b><span>${BRAND_S}</span></div></div><h1>${esc(me.full_name)}, akun Anda memakai aplikasi Android</h1><p class="sub">Portal dan Command Center khusus untuk Section Head dan Land Surveyor Data Processing. ${head ? 'Work Order diisi dan dipantau lewat aplikasi LGIP Field.' : 'Job, laporan harian dan kirim data ada di aplikasi LGIP Field dengan email dan kata sandi yang sama.'}</p>
-   <div style="display:flex;gap:8px;flex-wrap:wrap">${head ? `<button onclick="location.href='../field/'">Buka LGIP Field</button>` : ''}<button class="${head ? 'ghost' : ''}" onclick="window.open('${FIELD_URL}')">Unduh aplikasi Android</button><button class="ghost" onclick="logout()">Keluar</button></div></div>`; }
+  $('#auth').innerHTML = `<div class="login card"><div class="lbrand"></div><h1>${esc(me.full_name)}, akun Anda memakai aplikasi Android</h1><p class="sub">Portal dan Command Center khusus untuk Section Head dan Land Surveyor Data Processing. ${head ? 'Work Order diisi dan dipantau lewat aplikasi LINTANG Field.' : 'Job, laporan harian dan kirim data ada di aplikasi LINTANG Field dengan email dan kata sandi yang sama.'}</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">${head ? `<button onclick="location.href='../field/'">Buka LINTANG Field</button>` : ''}<button class="${head ? 'ghost' : ''}" onclick="window.open('${FIELD_URL}')">Unduh aplikasi Android</button><button class="ghost" onclick="logout()">Keluar</button></div></div>`; }
 
 // ---------- menu ----------
 { const it = (a, k) => MENU[a].flatMap(g => g[1]).find(x => x[0] === k), o = it('cc', 'cc_overview'), h = it('portal', 'home'); if (o) { o[1] = 'Ruang Kendali'; o[2] = null; } if (h) h[1] = 'Beranda'; }

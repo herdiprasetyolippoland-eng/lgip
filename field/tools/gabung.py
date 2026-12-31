@@ -8,7 +8,7 @@ awal = t.rfind("</script>", 0, t.index('<script src="stage34.js">')) + len("</sc
 pola = re.compile(r'<script src="([^"?]+\.js)"></script>\n?'); daftar = pola.findall(ekor)
 if len(daftar) < 50 or pola.sub("", ekor).strip() != "</body>\n</html>": sys.exit("Susunan skrip di akhir index.html berbeda dari yang diharapkan. Penggabungan dihentikan.")
 isi = [[n.replace("../", ""), open(os.path.normpath(os.path.join(W, n)), encoding="utf-8").read()] for n in daftar]
-js = ("/* Hasil gabungan otomatis. Sumbernya ada di folder web/ repo LGIP. */\n(function () { var L = " + json.dumps(isi, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") +
+js = ("/* Hasil gabungan otomatis. Sumbernya ada di folder web/ repo LINTANG. */\n(function () { var L = " + json.dumps(isi, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") +
       ";\nfor (var i = 0; i < L.length; i++) { var s = document.createElement('script'); s.textContent = L[i][1] + '\\n//# sourceURL=' + L[i][0]; document.body.appendChild(s); } })();\n")
 open(os.path.join(W, "gabungan.js"), "w", encoding="utf-8").write(js)
 open(H, "w", encoding="utf-8").write(kepala + '\n<script src="gabungan.js"></script>\n</body>\n</html>\n')

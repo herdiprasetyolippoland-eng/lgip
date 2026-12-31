@@ -1,4 +1,4 @@
-// LGIP Portal v3.1.1 — Kesehatan sistem: rilis Portal, migrasi database terakhir, dan versi worker berdampingan
+// LINTANG Portal v3.1.1 — Kesehatan sistem: rilis Portal, migrasi database terakhir, dan versi worker berdampingan
 { const f = PAGES.sistem; if (f) PAGES.sistem = async m => { await f(m); try { if (!m.isConnected || m.querySelector('.vs311')) return;
     const [a, b] = await Promise.all([sb.from('skema_migrasi').select('nomor,berkas,dijalankan_at').order('nomor', {ascending:false}).limit(1), sb.from('survey_files').select('metadata->>worker,uploaded_at').not('metadata->>worker', 'is', null).order('uploaded_at', {ascending:false}).limit(1)]);
     const mg = a.data?.[0], wk = b.data?.[0], kotak = (j, n, k) => `<div><span>${j}</span><b>${esc(n)}</b><small>${esc(k || '')}</small></div>`;

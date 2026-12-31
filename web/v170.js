@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal dan Command Center v1.7.0
+// LINTANG Portal dan Command Center v1.7.0
 //   1. Kunci versi Android: siapa yang belum memperbarui, dan sakelar untuk Section Head
 // =====================================================================
 const vn17 = v => String(v || '0').split('.').reduce((a, x) => a * 1000 + (+x || 0), 0), V17 = {at:0, L:[], d:null};

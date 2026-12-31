@@ -1,4 +1,4 @@
-// LGIP Portal v3.0.0 — Tahap 1 Worker Python: petunjuk dan batas parameter, golongan galat, perlu ditinjau, rekap galat
+// LINTANG Portal v3.0.0 — Tahap 1 Worker Python: petunjuk dan batas parameter, golongan galat, perlu ditinjau, rekap galat
 const O300 = {P:[], J:[], G:[]}, GOL300 = {data:['Data', '#9A5B00'], sementara:['Sementara', '#1F5E9C'], program:['Program', '#A32020']};
 { const f = loadMaster; loadMaster = async function () { const r = await f(); try { const [a, b, c] = await Promise.all([sb.from('ref_param_olah').select('*').eq('aktif', true).order('urut'), sb.from('ref_jenis_olah').select('*').order('urut'), sb.from('ref_galat').select('*')]); O300.P = a.data || []; O300.J = b.data || []; O300.G = c.data || []; } catch (e) { console.warn(e); } return r; }; }
 const gol300 = g => g && GOL300[g] ? `<span class="g300" style="--w:${GOL300[g][1]}">${GOL300[g][0]}</span>` : '', nama300 = k => O300.J.find(x => x.jenis === k)?.nama || (typeof JOBK === 'object' && JOBK[k]) || k;

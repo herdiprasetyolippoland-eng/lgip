@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v0.3.0 — Register Instrumen, Personel, Lisensi, jalur QField–GeoPackage,
+// LINTANG v0.3.0 — Register Instrumen, Personel, Lisensi, jalur QField–GeoPackage,
 // tambahan Command Center. Memakai fungsi bersama dari index.html & stage34.js.
 // =====================================================================
 MENU.portal.find(g => g[0] === 'Data')[1].push(['qfield', '10 QField (GeoPackage)', ['data_processor','team_leader','head_geodetic','admin','surveyor','asisten_surveyor']]);
@@ -66,7 +66,7 @@ PAGES.equipment = async m => {
        {l:'Wilayah kerja', f:r => esc(r.work_area || '—')}, {l:'Entitas', f:r => r.entity === 'OS' ? tag('Outsource', 'warn') : esc(r.entity || '—')},
        ...(seeHr ? [{l:'NIK', f:r => `<span class="mono">${esc(hr.find(h => h.personnel_id === r.id)?.employee_no || '—')}</span>`}] : []),
        {l:'Atasan', f:r => esc(rows.find(x => x.id === r.supervisor_id)?.code || '—')},
-       {l:'Email', f:r => esc(r.email || '—')}, {l:'Akun LGIP', f:r => r.profile_id ? tag('Terhubung', 'good') : tag('Belum', 'warn')},
+       {l:'Email', f:r => esc(r.email || '—')}, {l:'Akun LINTANG', f:r => r.profile_id ? tag('Terhubung', 'good') : tag('Belum', 'warn')},
        {l:'', f:r => canAdm ? `<button class="sm ghost" onclick="psEdit('${r.id}')">Edit</button>` : ''}])}</div>
      <div class="muted" style="font-size:12px">Personel bisa dicatat sebelum punya akun. Saat akun dengan email yang sama dibuat, keduanya terhubung otomatis.</div>`;
   } else {
@@ -151,7 +151,7 @@ window.psEdit = async id => {
     {type:'row', items:[{n:'specialization', l:'Spesialisasi', v:p.specialization}, {n:'work_area', l:'Wilayah kerja', v:p.work_area}]},
     {type:'row', items:[{n:'entity', l:'Entitas', type:'select', v:p.entity, opts:[['LK','LK'],['LC','LC'],['GMTD','GMTD'],['OS','OS — Outsource']]}, {n:'supervisor_id', l:'Atasan', type:'select', v:p.supervisor_id, opts:(await personnelOpts()).filter(x => x[0] !== id)}]},
     ...(canHr ? [{n:'employee_no', l:'NIK (hanya terlihat Section Head / Head)', v:nik}] : []),
-    {type:'row', items:[{n:'email', l:'Email kantor', type:'email', v:p.email}, {n:'profile_id', l:'Akun LGIP', type:'select', v:p.profile_id, opts:S.profiles.map(u => [u.id, u.full_name])}]},
+    {type:'row', items:[{n:'email', l:'Email kantor', type:'email', v:p.email}, {n:'profile_id', l:'Akun LINTANG', type:'select', v:p.profile_id, opts:S.profiles.map(u => [u.id, u.full_name])}]},
     {n:'active', l:'Aktif', type:'checkbox', v:p.active}, ...crField()
   ], async d => { d.region_id = d.region_id ? +d.region_id : null; d.code = d.code.toUpperCase();
     if (is('data_processor')) delete d.profile_id;

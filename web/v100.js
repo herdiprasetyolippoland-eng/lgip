@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v1.0.0 — setujui data, input data dan gambar per kategori, publikasi, rekap data, instruksi asisten
+// LINTANG Portal v1.0.0 — setujui data, input data dan gambar per kategori, publikasi, rekap data, instruksi asisten
 // =====================================================================
 document.head.insertAdjacentHTML('beforeend', `<style>
  .is10{font-size:12.5px;display:grid;gap:3px} .is10 div{display:flex;justify-content:space-between;gap:8px} .is10 b{font-variant-numeric:tabular-nums;font-weight:600} .is10 .n0{color:var(--ink3)} .is10 .n0 b{font-weight:400}

@@ -1,4 +1,4 @@
-// LGIP Portal v2.9.1 — wilayah kerja Regional, Kawasan, Blok; klasifikasi blok sebagai atribut terpisah
+// LINTANG Portal v2.9.1 — wilayah kerja Regional, Kawasan, Blok; klasifikasi blok sebagai atribut terpisah
 const W291 = {reg:[], klas:[], r:''};
 { const f = loadMaster; loadMaster = async function () { const r = await f(); try { const [a, b] = await Promise.all([sb.from('ref_regional').select('*').order('urut'), sb.from('ref_klas_blok').select('*').order('urut')]); W291.reg = a.data || []; W291.klas = b.data || []; } catch (e) { console.warn(e); } return r; }; }
 const reg291 = k => W291.reg.find(r => r.kode === k), kaw291 = c => (S.areas || []).find(a => a.code === c), klas291n = k => W291.klas.find(x => x.kode === k);

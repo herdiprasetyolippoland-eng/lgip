@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v1.8.0 — penjelasan singkat saat mouse didekatkan ke tombol, menu, tab, isian, dan pilihan
+// LINTANG Portal v1.8.0 — penjelasan singkat saat mouse didekatkan ke tombol, menu, tab, isian, dan pilihan
 // Menambah penjelasan: tulis "label|penjelasan" di daftar yang sesuai. Label tanpa tanda + dan tanpa angka dalam kurung.
 // Urutan pencarian: atribut data-ket, aturan menurut fungsi tombol (KF18), lalu label (KT18, KI18).
 // =====================================================================
@@ -141,7 +141,7 @@ simpan|Menyimpan isian ini.
 simpan ke server|Menyimpan titik ini ke server supaya bisa dipakai tim.
 simpan di laptop ini|Menyimpan titik hanya di laptop ini. Koordinat tidak dikirim ke server.
 keluar|Keluar dari akun Anda di perangkat ini.
-masuk|Masuk memakai email dan kata sandi LGIP.
+masuk|Masuk memakai email dan kata sandi LINTANG.
 ganti kata sandi|Mengganti kata sandi akun Anda.
 command center;ruang kendali;buka command center|Membuka ruang kendali: peta job aktif, peringatan, dan kesiapan tim.
 geospatial portal|Membuka Portal untuk mengelola data dan pekerjaan.
@@ -196,7 +196,7 @@ sembunyikan|Menghilangkan peta selisih dari tampilan.
 tampilkan|Menampilkan hasil ini.
 lihat|Menampilkan rinciannya.
 jalankan analisis;analisis|Membuka atau menjalankan analisis data ini.
-impor civil 3d;impor hasil desain civil 3d|Mengambil hasil desain dari Civil 3D (LandXML atau DXF) ke LGIP.
+impor civil 3d;impor hasil desain civil 3d|Mengambil hasil desain dari Civil 3D (LandXML atau DXF) ke LINTANG.
 paket civil 3d;kirim paket ke civil 3d|Menyiapkan berkas yang siap dibuka di Civil 3D.
 impor layer|Mengambil lapisan peta dari berkas yang sudah diunggah.
 buat paket qfield|Membuat paket peta dan formulir untuk dibuka di QField.
@@ -335,8 +335,8 @@ terapkan;tetapkan|Menyimpan pembagian ini.
 mode gelap;mode terang|Mengganti tampilan antara terang dan gelap.
 militer|Tampilan gelap bergaya ruang kendali.
 putih|Tampilan terang dengan latar putih.
-bahasa indonesia|Menampilkan LGIP dalam bahasa Indonesia.
-english|Menampilkan LGIP dalam bahasa Inggris.
+bahasa indonesia|Menampilkan LINTANG dalam bahasa Indonesia.
+english|Menampilkan LINTANG dalam bahasa Inggris.
 buka lgip field|Membuka aplikasi lapangan versi web.
 ke tahap berikutnya|Memindahkan job ke tahap berikutnya.
 alat ukur|Daftar alat ukur di register.
@@ -356,8 +356,8 @@ const KI18 = baca18(`
 kerapatan titik;kerapatan titik (m)|Jarak grid titik ukur yang diminta. Bagian yang lebih renggang ditandai celah data di HP.
 rentang waktu|Memilih berapa hari ke belakang yang ditampilkan.
 cara ekspor|Menyaring menurut cara berkas dikeluarkan.
-email kantor;email untuk masuk|Alamat email yang dipakai untuk masuk ke LGIP.
-kata sandi|Kata sandi akun LGIP Anda.
+email kantor;email untuk masuk|Alamat email yang dipakai untuk masuk ke LINTANG.
+kata sandi|Kata sandi akun LINTANG Anda.
 kata sandi baru|Kata sandi pengganti. Pakai yang tidak dipakai di tempat lain.
 ulangi kata sandi baru|Tulis sekali lagi supaya tidak salah ketik.
 peran|Menentukan menu dan data yang bisa dibuka orang ini.
@@ -623,4 +623,4 @@ const cari18 = n => { let e = n?.closest?.(SEL18); if (!e || e.closest('#ket18')
 document.addEventListener('pointerover', v => { if (v.pointerType === 'touch') return; const e = cari18(v.target); if (e) buka18(e); else tutup18(); });
 document.addEventListener('focusin', v => { const e = cari18(v.target); if (e && !/^(SELECT|INPUT|TEXTAREA)$/.test(e.tagName) && e.matches(':focus-visible')) buka18(e, true); });
 for (const x of ['pointerdown', 'keydown', 'focusout']) document.addEventListener(x, tutup18, true); addEventListener('scroll', tutup18, true); document.documentElement.addEventListener('pointerleave', tutup18);
-document.head.insertAdjacentHTML('beforeend', `<style>#ket18{position:fixed;z-index:100000;max-width:min(320px,calc(100vw - 16px));padding:9px 12px;border-radius:8px;background:#10201C;color:#F1F7F4;border:1px solid #3B5C51;font-size:13.5px;line-height:1.45;font-weight:400;white-space:pre-line;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.28)} body.paper #ket18{background:#12294A;border-color:#12294A;color:#fff} @media print{#ket18{display:none}}</style>`);
+document.head.insertAdjacentHTML('beforeend', `<style>#ket18{position:fixed;z-index:100000;max-width:min(320px,calc(100vw - 16px));padding:9px 12px;border-radius:8px;background:#10201C;color:#F1F7F4;border:1px solid #3B5C51;font-size:13.5px;line-height:1.45;font-weight:400;white-space:pre-line;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.28)} body.paper #ket18{background:#671F22;border-color:#671F22;color:#fff} @media print{#ket18{display:none}}</style>`);

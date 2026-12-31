@@ -1,8 +1,8 @@
-# Pemeriksaan berkala LGIP: Portal, server, database, mesin olah, jadwal otomatis, kapasitas, dan aturan akses.
+# Pemeriksaan berkala LINTANG: Portal, server, database, mesin olah, jadwal otomatis, kapasitas, dan aturan akses.
 # Bila ada yang gagal, workflow ini gagal dan GitHub mengirim email ke pemilik repositori
 # (GitHub › Settings › Notifications › Actions: "Send notifications for failed workflows only").
 # Hanya membaca. Memakai secret LGIP_DB_URL yang sama dengan mesin olah.
-name: Pantau LGIP
+name: Pantau LINTANG
 on:
   schedule:
     - cron: '17 * * * *'      # tiap jam

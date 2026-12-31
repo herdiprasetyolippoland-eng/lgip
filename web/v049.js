@@ -1,14 +1,14 @@
 // =====================================================================
-// LGIP v0.4.9 — IDENTITAS BARU, AKSES PER PERAN, WILAYAH KERJA, PEMAKAIAN INSTRUMEN
+// LINTANG v0.4.9 — IDENTITAS BARU, AKSES PER PERAN, WILAYAH KERJA, PEMAKAIAN INSTRUMEN
 // Aturan sebenarnya ada di database (15_v049.sql); berkas ini hanya tampilannya.
 // =====================================================================
 Object.assign(ROLE, {team_leader:'Section Head – Senior Surveyor', admin:'Section Head – Senior Surveyor', data_processor:'Land Surveyor Data Processing'});
 const LEADX = [...LEAD, 'executive'], isLead = () => is(...LEADX);
 
 // ---------- logo ----------
-const LOGO = s => `<svg role="img" aria-label="Logo LGIP" width="${s}" height="${s}" viewBox="0 0 44 44" style="flex:none"><path d="M22 4 40.5 37h-37z" fill="none" stroke="#F2B632" stroke-width="2.8" stroke-linejoin="round"/><circle cx="22" cy="26" r="3.6" fill="#F2B632"/><path d="M22 14v22M11 26h22" stroke="currentColor" stroke-width="1.5"/></svg>`;
-const BRAND_N = 'Lippoland Geo-Survey Intelligence Platform', BRAND_S = 'Land Surveyor Div - Masterplanning Share Service';
-document.title = 'LGIP — ' + BRAND_N;
+const LOGO = s => lambangLT(s);
+const BRAND_N = 'Lippoland Integrated Analytics & Geospatial', BRAND_S = 'Land Surveyor Div - Masterplanning Share Service';
+document.title = 'LINTANG — Portal & Command Center';
 document.head.insertAdjacentHTML('beforeend', `<style>
  header .brand{gap:14px;color:#E8EEF5;flex:1 1 100%;min-width:0} header .brand .bn{font-size:clamp(17px,1.75vw,25px);line-height:1.15;font-weight:700;letter-spacing:-.01em} header .brand small{font-size:clamp(11.5px,.95vw,14px);color:#C9D5E3;margin-top:3px}
  header .brand svg{width:clamp(42px,3.8vw,58px);height:auto} header .who{margin-left:auto}
@@ -114,7 +114,7 @@ window.wkExport = async () => { await xlsxLib(); const X = XLSX, wb = X.utils.bo
   const rows = S.areas.flatMap(a => S.wkB.filter(l => l.area_code === a.code).sort((p, q) => p.sort - q.sort).map(l => [l.code, a.name, l.name, KIND[l.kind], regCode(l.region_id), nm(l.id, 'pic'), nm(l.id, 'dp'), nm(l.id, 'asisten'), nm(l.id, 'asisten', 1)]));
   const w1 = X.utils.aoa_to_sheet([['Kode blok','Kawasan','Blok / proyek','Jenis','Tim','PIC Surveyor','Data Processing','Asisten 1','Asisten 2'], ...rows]); w1['!cols'] = [12,24,32,12,8,26,26,24,24].map(wch => ({wch}));
   const sw = S.sow.filter(s => s.active), w2 = X.utils.aoa_to_sheet([['Nama','Peran','Tim', ...sw.map(s => s.code)], ...S.wkP.filter(p => Object.values(DUTY).includes(p.position)).map(p => [p.full_name, ROLE[p.position], regCode(p.region_id), ...sw.map(s => p.sow_codes.includes(s.code) ? 'x' : '')])]); w2['!cols'] = [26,30,8, ...sw.map(() => 5)].map(wch => ({wch}));
-  X.utils.book_append_sheet(wb, w1, 'Wilayah Kerja'); X.utils.book_append_sheet(wb, w2, 'SOW Personel'); X.writeFile(wb, `LGIP_Wilayah_Kerja_${todayW()}.xlsx`); };
+  X.utils.book_append_sheet(wb, w1, 'Wilayah Kerja'); X.utils.book_append_sheet(wb, w2, 'SOW Personel'); X.writeFile(wb, `LINTANG_Wilayah_Kerja_${todayW()}.xlsx`); };
 window.wkImport = async f => { if (!f) return; try { await xlsxLib(); const wb = XLSX.read(await f.arrayBuffer()), rd = (n, key) => { const s = wb.Sheets[n]; if (!s) return null; const a = XLSX.utils.sheet_to_json(s, {header:1, defval:'', raw:false}), h = a.findIndex(r => r.some(c => String(c).trim() === key)); if (h < 0) return null; const H = a[h].map(c => String(c).trim()); return a.slice(h + 1).filter(r => String(r[H.indexOf(key)]).trim()).map(r => Object.fromEntries(H.map((k, i) => [k, String(r[i] ?? '').trim()]))); };
   const A = rd('Wilayah Kerja', 'Kode blok'); if (!A) throw new Error('Lembar "Wilayah Kerja" dengan kolom "Kode blok" tidak ditemukan.'); const B = rd('SOW Personel', 'Nama') || [];
   const blok = A.map(r => ({kode:r['Kode blok'], pic:[r['PIC Surveyor']].filter(Boolean), dp:[r['Data Processing']].filter(Boolean), asisten:[r['Asisten 1'], r['Asisten 2']].filter(Boolean)})), sow = B.map(r => ({nama:r.Nama, sow:Object.keys(r).filter(k => /^\d{1,2}$/.test(k) && r[k]).map(k => k.padStart(2, '0'))}));

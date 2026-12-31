@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v1.3.2 — Command Center: titik blok berwarna per tim, kartu blok, radar saat job dimulai
+// LINTANG Portal v1.3.2 — Command Center: titik blok berwarna per tim, kartu blok, radar saat job dimulai
 //   Titik blok : lingkaran sasaran. Lingkaran kosong = belum ada job, berisi = ada job aktif. Warna = tim wilayah
 //   Radar      : muncul di blok begitu PIC menekan Job Mulai, hilang saat pengukuran selesai; versi redup untuk Job Studio
 // =====================================================================

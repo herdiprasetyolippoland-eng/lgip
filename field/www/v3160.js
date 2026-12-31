@@ -1,4 +1,4 @@
-// LGIP Field v3.16 (APK build 54)
+// LINTANG Field v3.16 (APK build 54)
 //   1. Gambar terrain layar penuh dengan mesin gambar yang sama dengan Portal (vt_mesin.js, vt_gambar.js, vt_layer.js)
 //   2. Notifikasi dilipat menurut waktu dan disaring menurut klasifikasi (notif.js)
 //   3. Pengingat Job Selesai dari HP sendiri, tetap muncul tanpa sinyal dan saat aplikasi tertutup

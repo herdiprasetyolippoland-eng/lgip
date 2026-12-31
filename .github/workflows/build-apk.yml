@@ -1,8 +1,8 @@
-# Membangun APK Android LGIP Field di server GitHub (gratis) — tidak perlu
+# Membangun APK Android LINTANG Field di server GitHub (gratis) — tidak perlu
 # Android Studio di laptop. Hasil: menu Actions › run terbaru › Artifacts,
 # dan halaman Releases (tautan unduh untuk tim).
 # Setelah terbit, HP tim langsung diminta memperbarui lewat rilis_apk() (v3.18.0). Menahan versi bermasalah: Portal, Kesehatan sistem.
-name: Build APK LGIP Field
+name: Build APK LINTANG Field
 on:
   workflow_dispatch:
   push:
@@ -65,15 +65,15 @@ jobs:
           $S/apksigner verify --print-certs android/app/build/outputs/apk/release/app-release.apk | grep "SHA-256" | tee /tmp/sertifikat.txt
           rm -f "$APK_KS"
       - name: Beri nama APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk LGIP-Field-${{ github.run_number }}.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk LINTANG-Field-${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
-        with: { name: LGIP-Field-APK, path: field/LGIP-Field-*.apk }
+        with: { name: LINTANG-Field-APK, path: field/LINTANG-Field-*.apk }
       - name: Terbitkan di Releases
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           N=${{ github.run_number }}
-          gh release create "field-build-$N" "LGIP-Field-$N.apk" --title "LGIP Field $LGIP_V (build $N)" --notes 'APK LGIP Field, ditandatangani dengan kunci tetap sehingga bisa dipasang menimpa versi sebelumnya (mulai build 3). Unduh di HP Android, izinkan "Instal dari sumber tidak dikenal".'
+          gh release create "field-build-$N" "LINTANG-Field-$N.apk" --title "LINTANG Field $LGIP_V (build $N)" --notes 'APK LINTANG Field, ditandatangani dengan kunci tetap sehingga bisa dipasang menimpa versi sebelumnya (mulai build 3). Unduh di HP Android, izinkan "Instal dari sumber tidak dikenal".'
       - name: Minta HP tim memperbarui
         # hanya bila berkasnya sudah bisa diunduh; gagal di langkah ini tidak membatalkan APK yang sudah terbit
         env: { LGIP_DB_URL: '${{ secrets.LGIP_DB_URL }}' }
-        run: python3 tools/umumkan_apk.py "$LGIP_V" "https://github.com/${{ github.repository }}/releases/download/field-build-${{ github.run_number }}/LGIP-Field-${{ github.run_number }}.apk"
+        run: python3 tools/umumkan_apk.py "$LGIP_V" "https://github.com/${{ github.repository }}/releases/download/field-build-${{ github.run_number }}/LINTANG-Field-${{ github.run_number }}.apk"

@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v0.5.2 — wilayah kerja, notifikasi job, Work Order Head of Masterplanning, job oleh Section Head, kamus kode titik
+// LINTANG Android v0.5.2 — wilayah kerja, notifikasi job, Work Order Head of Masterplanning, job oleh Section Head, kamus kode titik
 // =====================================================================
 const BARU = '__baru', UNIT = {ha:'Target luasan (ha)', titik:'Target jumlah titik'}, isHead = () => F.me?.role === 'head_geodetic';
 const kodeObjek = v => { const f = String(v || '').toUpperCase().replace(/\bKAVLING\b/g, 'KAV').replace(/\bBLOK\b/g, 'BLK').replace(/[^A-Z0-9]+/g, ' ').trim(), a = f.replace(/ /g, ''); if (a && a.length <= 12) return a;

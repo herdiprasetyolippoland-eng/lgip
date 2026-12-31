@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v0.6.0 — menu dan tombol mengikuti peran dan SOW; Ruang Olah per job
+// LINTANG Android v0.6.0 — menu dan tombol mengikuti peran dan SOW; Ruang Olah per job
 //   PIC Surveyor : terima, ukur, kirim data (termasuk titik rencana), ajukan selesai — SOW 05, 06, 11, 14
 //   Asisten      : instruksi dan laporan harian; kirim data hanya bila ditunjuk sebagai PIC job
 //   Data Processing : terima data, Ruang Olah, instrumen, laporan — SOW 02, 05, 06, 08, 09, 10, 11, 14

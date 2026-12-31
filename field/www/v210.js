@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v2.1.0
+// LINTANG Android v2.1.0
 //   1. Data Processing yang diberi izin dapat mengajukan job di wilayahnya; job terbit setelah disetujui Section Head
 //   2. Section Head: usulan job dan daftar anggota tim yang sudah memakai versi terakhir
 // =====================================================================

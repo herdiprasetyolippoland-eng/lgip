@@ -1,4 +1,4 @@
-// LGIP Field v2.8.3 — job hanya dari Work Order yang terbit; tautan permintaan untuk PIC, Asisten dan Data Processing
+// LINTANG Field v2.8.3 — job hanya dari Work Order yang terbit; tautan permintaan untuk PIC, Asisten dan Data Processing
 // ---------- 1. job wajib dari Work Order ----------
 { const f = window.jobForm; window.jobForm = async (woId, cat) => { await f(woId, cat); const w = $('#b_w'); if (!w) return;
     const o = w.querySelector('option[value=""]'); if (o) o.textContent = 'Pilih Work Order';

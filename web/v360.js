@@ -1,4 +1,4 @@
-// LGIP Portal v3.6.0 — paket 2.2: prioritas klasifikasi baru, dan pemeriksaan kolom hitungan job di Kesehatan sistem
+// LINTANG Portal v3.6.0 — paket 2.2: prioritas klasifikasi baru, dan pemeriksaan kolom hitungan job di Kesehatan sistem
 // "Muat baru" klasifikasi pada formulir job meminta prioritas
 document.addEventListener('change', e => { if (e.target?.id !== 'p12_klas') return; const k = document.getElementById('p12_klas_b'); if (!k || document.getElementById('p12_klas_p')) return;
   k.insertAdjacentHTML('beforeend', '<select id="p12_klas_p" aria-label="Prioritas klasifikasi baru"><option value="">Prioritas *</option><option value="1">P1, paling tinggi</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option></select>'); });

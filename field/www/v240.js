@@ -1,13 +1,13 @@
 // =====================================================================
-// LGIP Android v2.4.0
+// LINTANG Android v2.4.0
 //   1. Prioritas P1 sampai P4: label, urutan, dan keterangan tenggat yang sama
 //   2. Muat ulang halaman dengan menarik layar di ujung bawah atau ujung atas
 // =====================================================================
 document.head.insertAdjacentHTML('beforeend', `<style>
- .as.q1{border-left-color:#0A3D7E} .as.q2{border-left-color:#2F74C8} .as.q3{border-left-color:#9DBCE4} .as.q4{border-left-color:#C3CBD6}
- .sm24{margin-top:6px;font-size:14px;font-weight:500;color:#0A3D7E}
+ .as.q1{border-left-color:#4E1518} .as.q2{border-left-color:#A14B43} .as.q3{border-left-color:#9DBCE4} .as.q4{border-left-color:#C3CBD6}
+ .sm24{margin-top:6px;font-size:14px;font-weight:500;color:#4E1518}
  html{overscroll-behavior-y:contain}
- #tr24{position:fixed;left:50%;z-index:8;display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:20px;background:#0A3D7E;color:#fff;font-size:14px;font-weight:500;white-space:nowrap;box-shadow:0 2px 10px rgba(16,40,80,.25);opacity:0;pointer-events:none;transform:translate(-50%,0)}
+ #tr24{position:fixed;left:50%;z-index:8;display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:20px;background:#4E1518;color:#fff;font-size:14px;font-weight:500;white-space:nowrap;box-shadow:0 2px 10px rgba(80,40,25,.25);opacity:0;pointer-events:none;transform:translate(-50%,0)}
  #tr24.on{opacity:1} #tr24.bw{bottom:calc(84px + env(safe-area-inset-bottom))} #tr24.at{top:calc(74px + env(safe-area-inset-top))}
  #tr24 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round} #tr24.jl svg{animation:p24 .8s linear infinite} @keyframes p24{to{transform:rotate(360deg)}}
  @media (prefers-reduced-motion:reduce){#tr24.jl svg{animation:none}}

@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v0.9.0 — Job Mulai, status, Job Selesai; alat dipilih sekali; laporan harian dari aktivitas; Tools
+// LINTANG Android v0.9.0 — Job Mulai, status, Job Selesai; alat dipilih sekali; laporan harian dari aktivitas; Tools
 //   Satu catatan (aktivitas) menggerakkan semuanya: tahap job, laporan harian, notifikasi alat, peta Command Center
 // =====================================================================
 document.head.insertAdjacentHTML('beforeend', `<style>
@@ -125,7 +125,7 @@ const needNetToast9 = () => navigator.onLine ? false : (toast('Butuh internet', 
 { const f = window.bukaN8; window.bukaN8 = (k, id, r) => k === 'olah_masuk' && group() === 'sh' && id ? (F.room = id, show('room')) : f(k, id, r); }
 
 // ---------- Tools ----------
-VIEWS.tools = async () => { const n = (await myOutbox()).length, b = (i, l, s, js, c = '') => `<button class="${c}" onclick="${js}">${ic7(i, 28)}<span>${l}<small>${s}</small></span></button>`; $('#app').innerHTML = `<div class="t39">${b('ba', 'BA Generator', 'Buat berita acara, tanda tangan di layar, jadi PDF', `ba9()`, 'w')}${b('sync', 'Sinkron data', n ? `${n} menunggu terkirim` : 'Semua terkirim', `show('outbox')`)}${group() === 'field' ? b('alat9', 'Alat dan kalibrasi', 'Alat tim Anda', `show('alatku')`) : ''}${b('lapor', 'Kode titik', 'Kamus kode survey', `show('kode')`)}${b('buku', 'Panduan', 'Cara memakai LGIP', `show('panduan')`)}</div>`; };
+VIEWS.tools = async () => { const n = (await myOutbox()).length, b = (i, l, s, js, c = '') => `<button class="${c}" onclick="${js}">${ic7(i, 28)}<span>${l}<small>${s}</small></span></button>`; $('#app').innerHTML = `<div class="t39">${b('ba', 'BA Generator', 'Buat berita acara, tanda tangan di layar, jadi PDF', `ba9()`, 'w')}${b('sync', 'Sinkron data', n ? `${n} menunggu terkirim` : 'Semua terkirim', `show('outbox')`)}${group() === 'field' ? b('alat9', 'Alat dan kalibrasi', 'Alat tim Anda', `show('alatku')`) : ''}${b('lapor', 'Kode titik', 'Kamus kode survey', `show('kode')`)}${b('buku', 'Panduan', 'Cara memakai LINTANG', `show('panduan')`)}</div>`; };
 { const f = buildTabs; buildTabs = window.buildTabs = function () { f(); const T = $('#tabs a[data-t=tools]'); if (T && !T.querySelector('#qn')) T.insertAdjacentHTML('beforeend', ' <b id="qn"></b>'); }; }
 for (const k of ['dphome','shhome']) { const f = VIEWS[k]; VIEWS[k] = async () => { await f(); const m = $('#app .mg'); if (m) m.insertAdjacentHTML('afterbegin', `<button onclick="show('tools')">Tools dan BA Generator</button>`); else { const r = $('#app .row'); r?.insertAdjacentHTML('afterend', `<button class="ghost" style="margin-bottom:10px" onclick="show('tools')">Tools dan BA Generator</button>`); } }; }
 tema8(); start();

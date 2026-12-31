@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v0.9.1 — peringatan yang perlu ditindaklanjuti pengguna tampil di Beranda
+// LINTANG Android v0.9.1 — peringatan yang perlu ditindaklanjuti pengguna tampil di Beranda
 // =====================================================================
 const RL1 = ['A01_ASSIGN_OVERDUE','A14_HANDOVER_WAITING','A15_PROCESSING_OVERDUE','A20_EST_LEWAT','A21_ALAT_BELUM_KEMBALI','A22_OLAH_BELUM_MULAI'];
 const ingat1 = async () => { if (navigator.onLine) try { let s = sb.from('alerts').select('id,rule_code,title,recommendation,entity_type,entity_id').in('rule_code', RL1).neq('status', 'resolved'); s = group() === 'dp' ? s.or(`responsible_id.eq.${F.me.id},rule_code.eq.A21_ALAT_BELUM_KEMBALI`) : s.eq('responsible_id', F.me.id); await cacheSet('ingat', await q(s.order('created_at').limit(10))); } catch (e) { console.warn(e); } return await cacheGet('ingat') || []; };

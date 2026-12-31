@@ -1,4 +1,4 @@
-// LGIP v3.16.0 — gaya layer Standar Drawing untuk penampil terrain, dipakai Portal dan HP (isi keduanya harus sama)
+// LINTANG v3.16.0 — gaya layer Standar Drawing untuk penampil terrain, dipakai Portal dan HP (isi keduanya harus sama)
 // Warna, jenis garis, dan tebal layer menurut Standar Drawing v1.1 (salinan layer_induk.json untuk layer yang dipakai kamus kode)
 const LAYER370 = Object.fromEntries(Object.entries({
   '1,C,13':'V-SM02-HYD-FLOOD-PT-EXST',

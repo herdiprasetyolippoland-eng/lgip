@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v0.7.0 — navigasi satu jalur, beranda peta & alur kerja, status job lapangan dan studio terpisah
+// LINTANG Android v0.7.0 — navigasi satu jalur, beranda peta & alur kerja, status job lapangan dan studio terpisah
 //   Navigasi : layar dibuka bergiliran (ketukan terakhir yang menang), tombol kembali di setiap layar, coba lagi bila gagal
 //   Beranda  : peta posisi tim (sesuai hak akses akun), ringkasan alur yang bisa diketuk
 //   Job aktif: Lapangan | Studio, masing-masing dengan hitungan status sendiri
@@ -54,7 +54,7 @@ const busy7 = t => { $('#busy7')?.remove(); if (t) document.body.insertAdjacentH
 
 // ---------- navigasi: satu antrean, satu tumpukan layar ----------
 const N7 = {st:[], run:null, next:null, ev:null}, hm7 = () => TABS[group()][0][0], key7 = t => t === 'room' ? 'room:' + (F.room || '') : t;
-const layar7 = t => { const room = F.room; return {key:key7(t), tab:t, ttl:t === 'room' && room ? 'Ruang Olah job' : t === 'room' ? 'Ruang Olah' : TTL7[t] || 'LGIP', run:() => { if (t === 'room') F.room = room; F.tab = t; return VIEWS[t](); }}; };
+const layar7 = t => { const room = F.room; return {key:key7(t), tab:t, ttl:t === 'room' && room ? 'Ruang Olah job' : t === 'room' ? 'Ruang Olah' : TTL7[t] || 'LINTANG', run:() => { if (t === 'room') F.room = room; F.tab = t; return VIEWS[t](); }}; };
 let kepala7 = () => { const S = N7.st, en = S.at(-1); if (!en) return; document.body.classList.toggle('dlm', S.length > 1); $('#ttl').textContent = en.ttl; const T = (TABS[group()] || []).map(t => t[0]), on = S.map(x => x.tab).filter(t => T.includes(t)).at(-1); document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === on)); jaga7(); };
 async function go7(en, how) { const S = N7.st, ev = window.event, user = ev?.type === 'click' && N7.ev !== ev, top = S.at(-1); if (top && how !== 'back') top.y = scrollY;
   if (user && how !== 'live' && top && top.key !== en.key && dirty7 && top.form && !confirm('Isian belum disimpan. Tinggalkan halaman ini?')) return;

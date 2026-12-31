@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v0.4.8 — SATU ALUR UNTUK SECTION HEAD, DATA PROCESSING & SURVEYOR
+// LINTANG v0.4.8 — SATU ALUR UNTUK SECTION HEAD, DATA PROCESSING & SURVEYOR
 //   Papan Job (giliran siapa & langkah berikutnya) · Kartu Job · klasifikasi, kode job, lokasi baku
 //   Olah otomatis CSV/TXT (baca titik → rapikan kode → QA/QC → laporan)
 // =====================================================================

@@ -1,4 +1,4 @@
-// LGIP v3.25.2 — riwayat kalibrasi bisa diperbaiki dan dihapus Section Head. Masa berlaku alat memakai tanggal paling akhir, jadi catatan lama yang keliru harus bisa disingkirkan.
+// LINTANG v3.25.2 — riwayat kalibrasi bisa diperbaiki dan dihapus Section Head. Masa berlaku alat memakai tanggal paling akhir, jadi catatan lama yang keliru harus bisa disingkirkan.
 { const baru52 = r => /sintetis/i.test(r.data_source || ''), polos52 = r => `${fmtDate(r.calibrated_on)}${r.certificate_no ? `, sertifikat ${r.certificate_no}` : ''}`;
   let R52 = [], alat52 = null;
   const asal = window.calHist;

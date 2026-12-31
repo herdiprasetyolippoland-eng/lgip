@@ -1,4 +1,4 @@
-// LGIP v3.25.3 — analisis spasial memeriksa kelengkapan sebelum dikirim ke server, supaya yang muncul petunjuk dan bukan galat teknis.
+// LINTANG v3.25.3 — analisis spasial memeriksa kelengkapan sebelum dikirim ke server, supaya yang muncul petunjuk dan bukan galat teknis.
 { const peta53 = 'Unggah layernya di Rencana, tab Peta dan layer.', batas53 = 'Unggah batas proyek di Rencana, tab Blok dan batas.';
   // yang kurang untuk tiap jenis analisis; kosong berarti siap dijalankan
   const kurang53 = (k, batas) => { const v = id => $('#' + id)?.value || '', angka = id => +v(id) > 0;

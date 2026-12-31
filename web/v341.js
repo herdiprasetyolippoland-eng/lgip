@@ -1,4 +1,4 @@
-// LGIP Portal v3.4.1 — Analisis Terrain: bangun ulang surface tanpa titik janggal
+// LINTANG Portal v3.4.1 — Analisis Terrain: bangun ulang surface tanpa titik janggal
 //   Titik ukur tidak dihapus. Titik yang ditandai hanya tidak dipakai di surface baru; surface lama tetap ada sebagai pembanding.
 window.ulang341 = async id => {
   const [s, A] = await Promise.all([run(sb.from('surfaces').select('id,project_id,name,source_file_ids,params').eq('id', id).single()), run(sb.from('terrain_anomalies').select('point_no,value').eq('surface_id', id).eq('kind', 'spike_vertex').limit(1000))]);

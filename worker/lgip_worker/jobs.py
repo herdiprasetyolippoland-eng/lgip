@@ -1,4 +1,4 @@
-"""Penangan setiap jenis pekerjaan pengolahan LGIP."""
+"""Penangan setiap jenis pekerjaan pengolahan LINTANG."""
 from __future__ import annotations
 
 import io
@@ -573,7 +573,7 @@ def _build_products(job: Job, *, tin: T.TIN, name: str, kind: str, sources: list
     job.progress(65, "Berkas LandXML, GeoTIFF, DXF")
     lx = civil3d.write_landxml(name=name, xyz=tin.xyz, tris=tin.tris, epsg=job.epsg, vdatum=vd, project=job.project["code"],
                                points=points_for_export, breaklines=breaklines, boundary=outer,
-                               description=f"{method}; dibuat LGIP job {job.id}")
+                               description=f"{method}; dibuat LINTANG job {job.id}")
     lx_id = job.register_file(name=f"{_safe(name)}_surface.xml", fmt="LANDXML", data=lx, product="surface", sources=sources, subdir=sub,
                               extra_meta={"surface_id": sid, "surface_kind": kind})
     products = {"landxml": {"file_id": lx_id}}
@@ -848,7 +848,7 @@ def handle_civil3d_export(job: Job):
     fids = p.get("point_file_ids") or s["source_file_ids"]
     ob = dxf_objects(job, fids) if fids else {}
     dxf = civil3d.write_dxf(**ob, status=civil3d.status_surface(s["kind"], ob.get("points")), text_height=dxf_text_height(tin), contours=lines, boundary=bnd_arr)
-    readme = f"""PAKET DATA UNTUK AUTODESK CIVIL 3D — LGIP
+    readme = f"""PAKET DATA UNTUK AUTODESK CIVIL 3D — LINTANG
 Proyek      : {job.project['code']} {job.project['name']}
 Surface     : {s['name']} ({s['kind']}, tahap {s['stage']})
 CRS         : EPSG:{job.epsg} ({job.project['crs_horizontal']}), datum tinggi {job.project['crs_vertical']}
@@ -858,7 +858,7 @@ Isi:
   3. gambar_situasi.dxf   → INSERT / XREF. Layer mengikuti Standar Drawing v1.1 (template LIPPOLAND_C3D_GEO_STANDARD.dwt):
                             titik, garis dan poligon pada layer induk kodenya, kontur, batas surface dan TIN di layer tanah asli (V-SM02 ... EXST),
                             as-built (V-SM05 ... AB) atau rencana (C-SM05 ... DESN) menurut jenis surface. Layernya sama dengan DXF dari HP
-Setelah desain selesai, ekspor surface desain (FG) ke LandXML 1.2 lalu unggah ke LGIP
+Setelah desain selesai, ekspor surface desain (FG) ke LandXML 1.2 lalu unggah ke LINTANG
 (Repositori Data) dan jalankan "Impor hasil Civil 3D". Perhitungan desain tetap di Civil 3D.
 """
     buf = io.BytesIO()
@@ -912,7 +912,7 @@ def handle_civil3d_import(job: Job):
     tin.n_breaklines = 0
     checks, tahu = [], "PERIKSA" if p.get("desain") else "TIDAK DINYATAKAN"      # untuk desain, yang tidak terbukti benar tidak boleh lolos sendiri
     asli = epsg_decl
-    if epsg_decl and epsg_decl != job.epsg:                   # kode resmi SRGI2013 (mis. 9488) setara dengan kode UTM yang dipakai LGIP (32748)
+    if epsg_decl and epsg_decl != job.epsg:                   # kode resmi SRGI2013 (mis. 9488) setara dengan kode UTM yang dipakai LINTANG (32748)
         epsg_decl = (job.q1("select epsg from ref_crs where epsg_resmi=%s", (epsg_decl,)) or {}).get("epsg") or epsg_decl
     if epsg_decl and epsg_decl != job.epsg:
         checks.append({"cek": "CRS", "hasil": "GAGAL", "rincian": f"LandXML menyatakan EPSG:{epsg_decl}, proyek EPSG:{job.epsg}"})

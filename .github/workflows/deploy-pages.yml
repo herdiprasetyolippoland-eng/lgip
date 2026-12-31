@@ -1,6 +1,6 @@
 # Menerbitkan Portal + Command Center dan Field App (PWA) ke GitHub Pages.
 # Aktifkan: Settings › Pages › Source: GitHub Actions
-name: Deploy Web LGIP
+name: Deploy Web LINTANG
 on:
   workflow_dispatch:
   push:

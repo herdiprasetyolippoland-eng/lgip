@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal dan Command Center v1.8.0
+// LINTANG Portal dan Command Center v1.8.0
 //   1. Hasil periksa QA/QC di HP tampil di Ruang Olah, beserta alasan bila data tidak lolos tetap dikirim
 //   2. Kontrol mutu kiriman: berapa yang lolos sejak di HP, dan apakah server menilai sama
 // =====================================================================

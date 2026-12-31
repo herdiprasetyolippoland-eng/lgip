@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v0.7.0 — menu ringkas, visual lebih dulu, nyaman di HP
+// LINTANG Portal v0.7.0 — menu ringkas, visual lebih dulu, nyaman di HP
 //   Menu     : 24 menu Portal menjadi 8, 10 menu Command Center menjadi 4; sisanya menjadi tab di dalam halaman
 //   Visual   : grafik di atas, tabel rinci dilipat; halaman Database tetap berupa tabel
 //   HP       : kepala satu baris, laci menu, bilah bawah, tabel menjadi kartu
@@ -21,7 +21,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
  .tls{grid-template-columns:repeat(4,minmax(0,1fr))} .cc7 .tls{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))} .map{height:clamp(300px,62vh,620px)!important} .dg{align-items:start} .dg>.card{height:100%} #dmap{height:clamp(280px,46vh,400px)}
  #bb7,#ov7{display:none} .ek7{color:var(--ink3);font-size:13px;padding:8px 0}
  @media(max-width:1150px) and (min-width:761px){nav{flex-basis:68px!important} nav a{justify-content:center;padding:12px 0} nav a span,nav .grp{display:none} header .brand small{display:none}}
- @media(max-width:900px){.fl7{grid-template-columns:1fr;gap:18px} .petag{grid-template-columns:1fr!important} header .brand .bn{display:none} header .brand small{display:none!important} header .brand::after{content:"LGIP";font-size:18px;font-weight:700}}
+ @media(max-width:900px){.fl7{grid-template-columns:1fr;gap:18px} .petag{grid-template-columns:1fr!important} header .brand .bn{display:none} header .brand small{display:none!important} header .brand::after{content:"LINTANG";font-size:18px;font-weight:700}}
  @media(max-width:760px){
   body{font-size:15px;padding-bottom:calc(66px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%} header{gap:8px;min-height:54px;padding:max(6px,env(safe-area-inset-top)) 12px 6px} header .brand svg{width:32px} header .switch,header #uB span{display:none!important} .ib{min-width:44px;height:44px;border-color:transparent} .ib svg{width:23px;height:23px} .bell.ib b{top:2px;right:0}
   .layout{display:block;min-height:0} nav{position:fixed;inset:0 auto 0 0;top:0;width:min(300px,84vw);max-width:none;max-height:none!important;height:100%;z-index:1600;transform:translateX(-102%);visibility:hidden;transition:transform .2s,visibility .2s;padding:max(14px,env(safe-area-inset-top)) 12px 90px;border:0} body.nv7 nav{transform:none;visibility:visible;box-shadow:0 0 50px rgba(0,0,0,.4)} body.nv7 #ov7{display:block;position:fixed;inset:0;background:rgba(6,12,22,.55);z-index:1550} nav a{padding:13px 10px;font-size:15.5px} nav .sw7{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--chip);border-radius:10px;padding:4px;margin-bottom:10px} nav .sw7 button{background:transparent;color:var(--ink2);padding:10px 4px;font-size:13.5px;min-height:44px} nav .sw7 button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}

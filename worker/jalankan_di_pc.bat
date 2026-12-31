@@ -1,6 +1,6 @@
 @echo off
 rem =====================================================================
-rem LGIP - mesin olah di PC atau laptop kantor (Windows), pengganti GitHub Actions.
+rem LINTANG - mesin olah di PC atau laptop kantor (Windows), pengganti GitHub Actions.
 rem Syarat: Python 3.10 sampai 3.13 (python.org), sambungan internet ke Supabase.
 rem 1. Salin lgip.env.contoh menjadi lgip.env di folder ini, isi tiga nilainya.
 rem    lgip.env berisi kunci rahasia: jangan diunggah, jangan dibagikan.
@@ -17,6 +17,6 @@ python -m pip install -q --upgrade pip
 python -m pip install -q -r requirements.txt || (echo Pustaka gagal dipasang. & pause & exit /b 1)
 set LGIP_STORAGE=supabase
 if "%LGIP_WORKER_NAME%"=="" set LGIP_WORKER_NAME=pc-kantor-%COMPUTERNAME%
-echo Mesin olah LGIP berjalan. Tutup jendela ini untuk berhenti.
+echo Mesin olah LINTANG berjalan. Tutup jendela ini untuk berhenti.
 python -m lgip_worker --loop
 pause

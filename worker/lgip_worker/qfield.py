@@ -185,7 +185,7 @@ def handle_qfield_package(job: Job):
         gpkg = open(gp, "rb").read()
     title = f"{proj['code']} — {asg['title'] if asg else proj['name']}"
     qgs = project_qgs(epsg, extent, title)
-    readme = f"""PAKET QFIELD — LGIP v0.3.0
+    readme = f"""PAKET QFIELD — LINTANG v0.3.0
 Proyek   : {proj['code']} {proj['name']}
 Penugasan: {asg['title'] if asg else '(seluruh proyek)'}
 CRS      : EPSG:{epsg} ({proj['crs_horizontal']}), tinggi {proj['crs_vertical']}
@@ -195,7 +195,7 @@ Paket ID : {pkg_id}
 2. Ukur: layer "titik_survey" (titik), "garis_survey" (jalan, saluran, pagar), "area_survey".
    Kode & alat dipilih dari daftar; akurasi GNSS terisi otomatis. Hanya alat yang laik kalibrasi tampil.
 3. Selesai: proyek › ⋮ › Kirim folder terkompresi (ZIP) › simpan / bagikan,
-   lalu unggah di LGIP Field › Tugas › "Kirim hasil QField". Data masuk otomatis sebagai RAW.
+   lalu unggah di LINTANG Field › Tugas › "Kirim hasil QField". Data masuk otomatis sebagai RAW.
 Layer titik_kontrol (BM/CP tervalidasi), batas_proyek dan area_penugasan hanya-baca.
 """
     buf = io.BytesIO()

@@ -1,7 +1,7 @@
-// LGIP Portal v3.21.0 — paket 6.1: papan unit, titik rencana dari gambar Engineering, kesesuaian per titik, ketidaksesuaian, dan toleransi. Perhitungan dilakukan database; halaman ini menampilkan dan mengirim.
+// LINTANG Portal v3.21.0 — paket 6.1: papan unit, titik rencana dari gambar Engineering, kesesuaian per titik, ketidaksesuaian, dan toleransi. Perhitungan dilakukan database; halaman ini menampilkan dan mengirim.
 const U3210 = {loc:null, D:null, view:null, id:null}, G3210 = {}, HS3210 = {sesuai:['Sesuai', 'good'], tidak:['Tidak sesuai', 'crit'], belum:['Belum bisa diputuskan', 'warn'], diterima:['Diterima Engineering', 'info']}, KP3210 = {perbaiki:'Diperbaiki di lapangan', terima:'Diterima apa adanya', revisi:'Desain direvisi'}, FS3210 = {pasang:'saat dipasang', hasil:'hasil terpasang'};
 const hs3210 = (h, s) => tag(HS3210[h][0] + (s && ['sesuai', 'tidak'].includes(h) ? ' (sementara)' : ''), HS3210[h][1]), mm3210 = v => v == null ? '—' : `${v > 0 ? '+' : ''}${num(v, 0)}`, PR3210 = ['data_processor', 'team_leader', 'head_geodetic', 'executive', 'admin'];
-const BATAS3210 = 'LGIP memeriksa letak dan elevasi terhadap gambar Engineering. Hasil ini bukan penilaian mutu atau kekuatan struktur.';
+const BATAS3210 = 'LINTANG memeriksa letak dan elevasi terhadap gambar Engineering. Hasil ini bukan penilaian mutu atau kekuatan struktur.';
 document.head.insertAdjacentHTML('beforeend', `<style>#un3210{display:grid;gap:14px} #un3210 h2{margin:0 0 8px;font-size:17px} #un3210 .kp{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end} #un3210 .kp .ak{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px} #un3210 .kp label{margin:0} #un3210 .kp select{min-width:220px} #un3210 .gs{overflow-x:auto} #un3210 td .sm{white-space:nowrap} #un3210 .ckt{font-size:12.5px;color:var(--ink2);margin-top:3px} #un3210 .cel{background:none;border:0;padding:4px 2px;min-height:36px;color:inherit;text-align:left;font:inherit;cursor:pointer} #un3210 .cel:hover{text-decoration:underline} #un3210 ul{margin:8px 0 0;padding-left:20px} #un3210 li{margin:3px 0;font-size:14px}
   #un3210 svg{width:100%;height:auto;max-height:560px;background:var(--panel2);border:1px solid var(--line);border-radius:8px} #un3210 .lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:8px} #un3210 .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px} #un3210 input.kc{width:130px} #un3210 td select{min-width:180px} #un3210 .ang{font-variant-numeric:tabular-nums}</style>`);
 MENU._semua[0][1].push(['unit3210', 'Papan unit', PR3210]); SUB.arsip.splice(3, 0, ['unit3210', 'Papan unit']); PAR.unit3210 = 'arsip'; PAR.gambar3210 = 'arsip';
@@ -80,7 +80,7 @@ if (window.KAMUS_EN) Object.assign(KAMUS_EN, Object.fromEntries(`Papan unit|Unit
 Tujuh tahap tiap unit terhadap titik rencana Engineering.|Seven stages of each unit against Engineering design points.
 Titik rencana|Design points
 Toleransi dan ketelitian alat|Tolerances and instrument accuracy
-LGIP memeriksa letak dan elevasi terhadap gambar Engineering. Hasil ini bukan penilaian mutu atau kekuatan struktur.|LGIP checks position and elevation against Engineering drawings. This is not an assessment of structural quality or strength.
+LINTANG memeriksa letak dan elevasi terhadap gambar Engineering. Hasil ini bukan penilaian mutu atau kekuatan struktur.|LINTANG checks position and elevation against Engineering drawings. This is not an assessment of structural quality or strength.
 Hasil ukur yang belum disahkan|Measured results awaiting certification
 Lihat kesesuaian|View conformity
 Versi desain sudah diganti|Design version has been replaced

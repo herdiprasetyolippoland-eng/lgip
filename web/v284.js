@@ -1,4 +1,4 @@
-// LGIP Portal v2.8.4 — mengisi nomor seri instrumen yang belum ada; ID instrumen berganti sendiri di database
+// LINTANG Portal v2.8.4 — mengisi nomor seri instrumen yang belum ada; ID instrumen berganti sendiri di database
 const rapi284 = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''),
   id284 = (e, seri) => [e.kind === 'GNSS' ? 'GNSS' : rapi284(e.merk) || ({TOTAL_STATION:'TS', WATERPASS:'WP', DRONE:'UAV', LIDAR:'LDR'})[e.kind] || 'LAIN', rapi284(e.tipe), rapi284(seri)].filter(Boolean).join('-');
 const kartu284 = async m => { if (m.querySelector('#ks284')) return; const {data:L, error} = await sb.from('v_equipment_register').select('id,id_instrumen,tim,region_id,jenis,kind,merk,tipe,nomor_seri,status').is('nomor_seri', null).order('id_instrumen'); if (error || !L?.length || m.querySelector('#ks284')) return;

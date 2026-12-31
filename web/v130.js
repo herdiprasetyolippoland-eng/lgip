@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Portal v1.3.0
+// LINTANG Portal v1.3.0
 //   1. Satu menu untuk Portal dan Command Center: 8 pintu, sisanya tab; semua halaman, hak akses dan alurnya tetap
 //   2. Dua tema pilihan, Militer dan Putih, di atas relief kontur 3D
 //   3. Menu kiri bisa diperkecil; tiap peta punya Titik terkini (posisi saya dan posisi terakhir tim)
@@ -35,7 +35,7 @@ window.kecil13 = () => { if (S.page === 'cc_overview') cc13 = !cc13; else { mk13
 addEventListener('resize', () => menu13());
 
 // ---------- 2. tema ----------
-const T13 = {korporat:'Korporat', putih:'Putih', militer:'Militer'}, tema13 = () => { let p = null; try { p = localStorage.getItem('lgip.tema25'); } catch (e) { console.warn(e); } return p === 'putih' || p === 'militer' ? p : 'korporat'; };   // v2.5.0: Korporat (biru, terang) menjadi bawaan
+const T13 = {korporat:'LINTANG', putih:'Putih', militer:'Militer'}, tema13 = () => { let p = null; try { p = localStorage.getItem('lgip.tema25'); } catch (e) { console.warn(e); } return p === 'putih' || p === 'militer' ? p : 'korporat'; };   // v2.5.0: tema LINTANG menjadi bawaan (kuncinya tetap korporat)
 const kelas13 = () => { const t = tema13(), c = document.body.classList; c.add('mil'); c.toggle('night', t === 'militer'); c.toggle('paper', t !== 'militer'); c.toggle('korp', t === 'korporat'); latar13(t); document.querySelectorAll('.tm13 button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); };
 { const f = applyTheme; applyTheme = function () { f(); kelas13(); menu13(); }; }
 window.pilihTema13 = t => { try { localStorage.setItem('lgip.tema25', t); } catch (e) { console.warn(e); } kelas13(); };
@@ -44,7 +44,7 @@ const pilih13 = () => `<div class="tm13" role="group" aria-label="Tema tampilan"
 { const f = $('#uB').onclick; $('#uB').onclick = () => { f(); [...document.querySelectorAll('#um button')].find(x => /toggleTheme/.test(x.getAttribute('onclick') || ''))?.remove(); $('#um>div').insertAdjacentHTML('afterend', pilih13()); }; }
 
 // relief kontur 3D: medan buatan dipotong per ketinggian, tiap lapis digambar menumpuk ke atas. Dihitung sekali per tema.
-const W13 = {korporat:{a:[232, 238, 246], b:[255, 255, 255], sisi:'#C3D0E2', garis:'#7C9AC480', indeks:'#0D5BBDA6', langit:'#EEF2F8'}, militer:{a:[23, 28, 22], b:[50, 64, 43], sisi:'#0E130D', garis:'#66785499', indeks:'#D6AE5499', langit:'#171C16'}, putih:{a:[246, 248, 243], b:[255, 255, 255], sisi:'#D5DECD', garis:'#B9986E8C', indeks:'#94693CB8', langit:'#F4F7F1'}}, L13 = {};
+const W13 = {korporat:{a:[244, 236, 224], b:[255, 253, 249], sisi:'#E2D3BF', garis:'#C9A98F80', indeks:'#9A4A3E8C', langit:'#F8F2E9'}, militer:{a:[23, 28, 22], b:[50, 64, 43], sisi:'#0E130D', garis:'#66785499', indeks:'#D6AE5499', langit:'#171C16'}, putih:{a:[246, 248, 243], b:[255, 255, 255], sisi:'#D5DECD', garis:'#B9986E8C', indeks:'#94693CB8', langit:'#F4F7F1'}}, L13 = {};
 const relief13 = (w, W = 1680, H = 1050) => { const nx = 210, ny = 150, N = 22, P = [[.76, .30, .150, 1], [.60, .52, .120, .62], [.93, .62, .130, .74], [.20, .22, .130, .58], [.34, .80, .170, .66], [.06, .62, .100, .44], [.72, .92, .120, .50], [.47, .10, .100, .40]];
   const z = new Float32Array((nx + 1) * (ny + 1)); let mx = 0; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = i / nx, y = j / ny; let v = 0; for (const [a, b, r, h] of P) { const u = (x - a) * 1.5, d = y - b, q = Math.atan2(d, u); v += h * Math.exp(-(u * u + d * d) / (2 * r * r * (1 + .22 * Math.sin(3 * q + a * 9) + .10 * Math.sin(7 * q + b * 11)))); } v += .035 * Math.sin(x * 17 + y * 7) * Math.sin(y * 13 - x * 5) + .05; if (!i || !j || i === nx || j === ny) v = -1; z[j * (nx + 1) + i] = v; if (v > mx) mx = v; }
   const pr = (x, y, h) => { const s = .80 + .42 * y; return [W / 2 + (x - .5) * W * 1.42 * s, H * (-.10 + 1.02 * y * (.86 + .30 * y)) - h * H * .26 * s + H * .10]; };

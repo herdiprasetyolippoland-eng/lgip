@@ -1,4 +1,4 @@
-// LGIP Field v3.11 (APK build 51) — paket 2.3b
+// LINTANG Field v3.11 (APK build 51) — paket 2.3b
 //   1. Terrain: periksa lebar data di luar batas lahan (aturan perimeter), sama dengan Portal, tanpa sinyal
 //   2. Daftar titik yang harus diukur ulang dari Data Processing, dengan penunjuk arah
 //   3. Alasan bila posisi jauh dari blok (peringatan saja, tidak menahan)

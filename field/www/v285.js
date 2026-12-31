@@ -1,4 +1,4 @@
-// LGIP Field v2.8.5 — penyesuaian tampilan hasil tinjauan semua layar pada HP 360 px
+// LINTANG Field v2.8.5 — penyesuaian tampilan hasil tinjauan semua layar pada HP 360 px
 //   1. Saringan (chip) satu baris yang bisa digeser, tidak lagi turun menjadi dua atau tiga baris.
 //   2. Kode job, label tahap, label peran dan menu bawah minimal 12,5 px.
 //   3. Tombol peta (perbesar, perkecil, Satelit) dan tautan Ganti kata sandi / Keluar setinggi 44 px supaya mudah diketuk.

@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.5.0
+// LINTANG Android v1.5.0
 //   1. Titik kontrol: sebaran BM, control point dan check point di peta beserta nama dan nilainya (Tools, detail job, Beranda)
 //   2. Cek alat di titik kontrol sebelum mengukur, laporan kondisi titik
 //   3. Jarak grid dan lapangan

@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v0.6.0 — baca poligon dari KML/KMZ, GeoJSON, DXF (ASCII) dan SHP (zip atau .shp + .prj)
+// LINTANG v0.6.0 — baca poligon dari KML/KMZ, GeoJSON, DXF (ASCII) dan SHP (zip atau .shp + .prj)
 //   Hasil: [{name, layer, geom:{type:'Polygon', coordinates}, epsg|null}] — transformasi koordinat dilakukan PostGIS
 // =====================================================================
 const BACAGEO = (() => {

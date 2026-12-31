@@ -1,4 +1,4 @@
-// LGIP v3.16.0 (dari v3.7.0; isi web/ dan field/www/ harus sama) — penampil terrain teknis: denah seperti gambar CAD, legenda dalam gambar, water drop, daerah tangkapan air,
+// LINTANG v3.16.0 (dari v3.7.0; isi web/ dan field/www/ harus sama) — penampil terrain teknis: denah seperti gambar CAD, legenda dalam gambar, water drop, daerah tangkapan air,
 // potongan dengan Sta, dan 3D dengan gaya visual bernama sama dengan Civil 3D. Angka berasal dari vt_mesin.js.
 const VTG = (() => {
   const nf = (v, d = 2) => v == null || !isFinite(v) ? '—' : (Math.abs(v) < .5 * 10 ** -d ? 0 : Number(v)).toLocaleString('id-ID', {minimumFractionDigits:d, maximumFractionDigits:d}), nb = v => Math.round(v).toLocaleString('id-ID');

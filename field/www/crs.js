@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v1.4.0 — sistem koordinat dari letak titik, kode QR, dan pembacaan kode. Dipakai Portal dan Android.
+// LINTANG v1.4.0 — sistem koordinat dari letak titik, kode QR, dan pembacaan kode. Dipakai Portal dan Android.
 //   Kode EPSG simpanan memakai keluarga 326xx/327xx; kode resmi SRGI2013 untuk UTM 9476-9482 (46U-52U) dan 9487-9494 (47S-54S).
 //   Batas bidang tanah BPN memakai TM-3 derajat, EPSG 23830-23845.
 // =====================================================================
@@ -27,7 +27,7 @@ const DASAR14 = window.LGIP_CONFIG.PORTAL_URL + 'field/', tautan14 = (j, k) => `
 const muat14 = (src, ada) => ada() ? Promise.resolve() : new Promise((y, t) => { const s = document.createElement('script'); s.src = src; s.onload = y; s.onerror = () => t(new Error('Komponen kode QR belum termuat. Coba lagi saat ada internet.')); document.head.append(s); });
 const VD14 = location.pathname.includes('/web') ? '../field/vendor/' : 'vendor/', mat14 = async t => { await muat14(VD14 + 'qrcode.js', () => window.qrcode); const q = window.qrcode(0, 'M'); q.addData(t); q.make(); const n = q.getModuleCount(); return {n, gelap:(r, c) => q.isDark(r, c)}; };
 const svg14 = async (t, s = 120) => { const m = await mat14(t), d = []; for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.gelap(r, c)) d.push(`M${c + 4} ${r + 4}h1v1h-1z`); return `<svg viewBox="0 0 ${m.n + 8} ${m.n + 8}" width="${s}" height="${s}" shape-rendering="crispEdges" role="img" aria-label="Kode QR"><rect width="100%" height="100%" fill="#fff"/><path d="${d.join('')}" fill="#000"/></svg>`; };
-// hasil pindai: tautan LGIP, atau kode yang diketik
+// hasil pindai: tautan LINTANG, atau kode yang diketik
 const baca14 = s => { s = String(s || '').trim(); const m = s.match(/#(alat|ba)=([^&\s]+)/); if (m) return {j:m[1], k:decodeURIComponent(m[2]).toUpperCase()}; const b = s.toUpperCase().replace(/[\s-]/g, ''); if (/^[0-9A-HJKMNP-TV-Z]{12}$/.test(b)) return {j:'ba', k:b}; return /^[\w.\/-]{3,40}$/.test(s) ? {j:'alat', k:s.toUpperCase()} : null; };
 const rapi14 = k => String(k).replace(/(.{4})(?=.)/g, '$1-');
 window.CRS14N = CRS14.nama;

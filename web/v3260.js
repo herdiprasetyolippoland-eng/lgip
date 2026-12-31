@@ -1,4 +1,4 @@
-// LGIP v3.26.0 — nilai sintetis selalu terlihat: di daftar dan rincian titik kontrol, di formulirnya, dan di Kesehatan sistem.
+// LINTANG v3.26.0 — nilai sintetis selalu terlihat: di daftar dan rincian titik kontrol, di formulirnya, dan di Kesehatan sistem.
 { const KS60 = {datum_tinggi:'datum tinggi', sd_h_cm:'ketelitian horizontal', sd_v_cm:'ketelitian vertikal'}, sint60 = t => Array.isArray(t?.sintetis) ? t.sintetis.filter(k => KS60[k]) : [], sebut60 = t => sint60(t).map(k => KS60[k]).join(', ');
   { const f = window.isiTitik15; window.isiTitik15 = isiTitik15 = pas => { const n = semuaTitik15().filter(t => sint60(t).length).length; let e = $('#ks60'); if (!e && $('#tk15d')) { $('#tk15d').closest('.tk15').insertAdjacentHTML('beforebegin', '<div id="ks60"></div>'); e = $('#ks60'); }
     if (e) e.innerHTML = n ? `<div class="note"><b>${num(n)} titik memakai nilai sintetis</b> untuk datum tinggi atau ketelitian. Koordinatnya asli. Hasil ukur yang terikat ke titik ini paling tinggi bersyarat sampai nilainya diganti.${isSH() ? ' Klik titiknya, pilih Rincian, lalu Ubah.' : ''}</div>` : '';

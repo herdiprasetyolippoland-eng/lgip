@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v1.5.0 — dipakai Portal dan Android
+// LINTANG v1.5.0 — dipakai Portal dan Android
 //   1. Titik kontrol: baca CSV, hitung selisih, tulis CSV. Berkas hanya dibaca di perangkat.
 //   2. Penyaring data pribadi sebelum berkas terkirim
 //   3. Unggah berkas besar yang bisa dilanjutkan setelah sinyal putus

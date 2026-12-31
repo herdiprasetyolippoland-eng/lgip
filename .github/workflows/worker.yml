@@ -1,4 +1,4 @@
-# LGIP Worker — mesin pengolahan Tahap 3–4 (TIN, DTM, kontur, volume, LandXML, LAS, geoid)
+# LINTANG Worker — mesin pengolahan Tahap 3–4 (TIN, DTM, kontur, volume, LandXML, LAS, geoid)
 # Berjalan gratis di server GitHub:
 #   • langsung saat pekerjaan dibuat di Portal (dipicu Supabase lewat repository_dispatch)
 #   • terjadwal tiap 10 menit (repo publik: menit GitHub Actions tidak dibatasi)
@@ -6,7 +6,7 @@
 #   LGIP_DB_URL           — Supabase › Connect › Session pooler (postgresql://postgres.xxx:PASSWORD@...:5432/postgres)
 #   SUPABASE_URL          — https://xxxx.supabase.co
 #   SUPABASE_SERVICE_KEY  — Project Settings › API › service_role (RAHASIA, hanya di sini)
-name: LGIP Worker
+name: LINTANG Worker
 on:
   repository_dispatch:
     types: [lgip-job]

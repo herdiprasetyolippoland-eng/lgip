@@ -1,4 +1,4 @@
-// LGIP Field v2.8.6 — enam penyesuaian tampilan yang disetujui Section Head (28 Des 2026)
+// LINTANG Field v2.8.6 — enam penyesuaian tampilan yang disetujui Section Head (28 Des 2026)
 //   1. Kepala beranda diringkas: logo LippoLand dan nama platform tetap, disusun berdampingan.
 //   2. Kepala layar hanya menampilkan nama pengguna (label peran disembunyikan, nama tidak lagi terpotong).
 //   3. Alur kerja: tahap yang kosong dilipat.

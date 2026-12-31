@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v2.0.0 — versi uji coba 4 Januari 2027
+// LINTANG Android v2.0.0 — versi uji coba 4 Januari 2027
 //   1. (Penampang melintang digantikan alat Potongan di penampil terrain sejak v3.16.0)
 //   2. Ringkasan terrain (luas, breakline, celah) dihitung saat berkas dipilih dan ikut kiriman
 //   3. Kerapatan titik mengikuti klasifikasi job

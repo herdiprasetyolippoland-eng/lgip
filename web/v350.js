@@ -1,11 +1,11 @@
-// LGIP Portal v3.5.0 — paket 2.1: hasil pekerjaan menurut asalnya, titik kontrol yang diserahkan, usulan draf batas blok dari patok
-const CARA350 = {unggah:'diunggah Data Processing', hitung:'dihitung LGIP', lapangan:'dari surveyor', pilih:'dipilih'};
+// LINTANG Portal v3.5.0 — paket 2.1: hasil pekerjaan menurut asalnya, titik kontrol yang diserahkan, usulan draf batas blok dari patok
+const CARA350 = {unggah:'diunggah Data Processing', hitung:'dihitung LINTANG', lapangan:'dari surveyor', pilih:'dipilih'};
 const aksi350 = x => x.k === 'kontrol' ? `<button class="sm ${x.ada ? 'ghost' : ''}" onclick="kontrol350()">${x.ada ? 'Ubah' : 'Pilih'}</button>`
   : x.k === 'batas_draf' ? (/^(Draf|Disahkan)/.test(x.isi || '') ? '' : `<button class="sm ghost" onclick="usul350()">Usulkan</button>`)
   : x.k === 'selisih' && !S.H?.rencana ? `<button class="sm" onclick="dk13('${S.R.id}')">Data kerja</button>` : '';
 window.kontrol350 = async () => { const R = S.R, [a, T] = await Promise.all([run(sb.from('assignments').select('kerja,location_id,project_id').eq('id', R.id).single()), run(sb.from('titik_kontrol').select('id,nama,jenis,orde,location_id,region_id,kondisi').eq('aktif', true).order('nama').limit(1000))]);
   const reg = S.projects.find(p => p.id === a.project_id)?.region_id, L = T.filter(t => !reg || t.region_id === reg).sort((x, y) => (y.location_id === a.location_id) - (x.location_id === a.location_id) || x.nama.localeCompare(y.nama)), pilih = a.kerja?.kontrol?.ids || [];
-  if (!L.length) return toast('Belum ada titik kontrol di regional ini. Titik kontrol bisa disimpan di LGIP setelah izin IT dicatat Section Head.', true);
+  if (!L.length) return toast('Belum ada titik kontrol di regional ini. Titik kontrol bisa disimpan di LINTANG setelah izin IT dicatat Section Head.', true);
   form('Titik kontrol yang diserahkan', [{n:'t', l:'Titik kontrol (Ctrl+klik untuk memilih banyak)', type:'multi', v:pilih, opts:L.map(t => [t.id, `${t.nama} · ${t.jenis || ''}${t.location_id === a.location_id ? ' · blok ini' : ''}${t.kondisi && t.kondisi !== 'baik' ? ' · ' + t.kondisi : ''}`])}], async d => { const r = await run(sb.rpc('kontrol_serah', {p:R.id, p_ids:d.t || []})); toast(`${num(r.jumlah)} titik kontrol dicatat`); roomDraw(); }, 'Simpan'); };
 window.usul350 = () => { const H = S.H || {}; if (!(H.patok >= 3)) return toast('Butuh minimal 3 titik berkode patok (pbe, pbn, pbr, pbk, bt) yang lolos QA/QC.', true); if (!H.sah) return toast('Garis batas berpotongan. Periksa urutan nomor patok dulu.', true);
   form('Usulkan batas blok dari patok', [{type:'html', html:`<p>${num(H.patok)} patok, luas ${num(H.luas_m2, 2)} m². Batas masuk sebagai draf kelas B di Batas blok dan baru berlaku setelah disahkan.</p>`}, {n:'m', l:'Cara ukur', type:'select', req:1, v:'gnss_rtk', opts:[['gnss_rtk', 'GNSS RTK'], ['gnss_statik', 'GNSS statik'], ['total_station', 'Total station']]}],

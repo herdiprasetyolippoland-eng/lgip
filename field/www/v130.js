@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP Android v1.3.0 — data kerja untuk PIC, isu lapangan, hasil wajib Data Processing
+// LINTANG Android v1.3.0 — data kerja untuk PIC, isu lapangan, hasil wajib Data Processing
 //   Data kerja disiapkan Data Processing atau Section Head di Portal; di HP dibaca, diunduh, dan disimpan untuk dipakai tanpa sinyal
 // =====================================================================
 Object.assign(OUTL, {rpc:'Instruksi dan isu'});

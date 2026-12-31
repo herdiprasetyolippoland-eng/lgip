@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v0.6.0 — tiga menu: Ruang Olah, Data Proyek, Peta & Layer
+// LINTANG v0.6.0 — tiga menu: Ruang Olah, Data Proyek, Peta & Layer
 //   Ruang Olah: satu halaman per job, langkah mengikuti klasifikasi, gerbang QA/QC dijaga database (19_v060.sql)
 // =====================================================================
 MENU.portal = MENU.portal.filter(g => !['Proyek & data', 'Terrain & Analisis'].includes(g[0]));

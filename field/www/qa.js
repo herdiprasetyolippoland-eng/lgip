@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v1.8.0 — mesin QA/QC data titik di HP. Aturan, bobot dan batas nilai diambil dari database (aturan_qa),
+// LINTANG v1.8.0 — mesin QA/QC data titik di HP. Aturan, bobot dan batas nilai diambil dari database (aturan_qa),
 // dan urutan hitungnya sama dengan run_qaqc di server, supaya hasilnya sama. Berkas asli tidak pernah diubah.
 // =====================================================================
 const QA18 = (() => {

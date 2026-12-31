@@ -1,4 +1,4 @@
-// LGIP Portal v3.8.0 — Analisis Terrain memakai penampil teknis (vt_mesin.js, vt_gambar.js)
+// LINTANG Portal v3.8.0 — Analisis Terrain memakai penampil teknis (vt_mesin.js, vt_gambar.js)
 //   Surface dibaca dari LandXML yang sama dengan yang dibuka di Civil 3D; garis kode dan titik dari hasil ukur sumbernya.
 //   Halaman lama tetap ada di tombol "Tabel dan berkas". Alat Data Prosesor (v3.8.0) ada di vt_alat.js; penyimpanannya lewat api370.
 // lintang bujur ke UTM atau TM-3 (Transverse Mercator, deret Krueger orde 4; WGS84 dan SRGI2013)

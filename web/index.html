@@ -5,7 +5,7 @@
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="../field/icon.svg">
-<title>LGIP — Geospatial Portal & Command Center</title>
+<title>LINTANG — Geospatial Portal & Command Center</title>
 <script src="../config.js"></script>
 <script src="csp.js"></script>
 <link rel="stylesheet" href="vendor/leaflet.css">
@@ -125,8 +125,8 @@ label.chk input{width:15px;min-width:0 !important;height:15px;padding:0;margin:0
 </head>
 <body class="paper">
 <header id="hdr" style="display:none">
-  <div class="brand"><svg role="img" aria-label="Logo LGIP" width="34" height="34" viewBox="40 34 432 424"><circle cx="256" cy="256" r="150" fill="none" stroke="#E4DCC3" stroke-width="24" stroke-dasharray="183.6 52" stroke-dashoffset="-26"/><path d="M256 404V446M66 256H108M404 256H446" stroke="#E4DCC3" stroke-width="24" stroke-linecap="round"/><path d="M256 48 286 114H226Z" fill="#FFB000"/><path d="M256 170 340 312H172Z" fill="none" stroke="#FFB000" stroke-width="30" stroke-linejoin="round"/><circle cx="256" cy="264" r="19" fill="#FFB000"/></svg>
-    <div>LGIP<small id="ver"></small></div></div>
+  <div class="brand"><svg role="img" aria-label="Lambang LINTANG" width="34" height="34" viewBox="5 1 110 102" style="flex:none"><path fill="#fff" d="M13 37.5H70.5L66 48.5H13a5.5 5.5 0 0 1 0-11ZM96.4 37.5H107a5.5 5.5 0 0 1 0 11H91.9ZM13 63.5H59.9L55.4 74.5H13a5.5 5.5 0 0 1 0-11ZM85.8 63.5H107a5.5 5.5 0 0 1 0 11H81.3ZM80 89.5H107a5.5 5.5 0 0 1 0 11H80a5.5 5.5 0 0 1 0-11Z"/><path fill="none" stroke="#FE463B" stroke-width="11" stroke-linecap="round" d="M13 95H40C58 95 63 88 69 73L82 41"/><circle fill="#FE463B" cx="93" cy="15" r="12"/></svg>
+    <div>LINTANG<small id="ver"></small></div></div>
   <div class="switch" id="appSwitch" role="tablist" aria-label="Aplikasi">
     <button data-app="portal" class="on">Geospatial Portal</button>
     <button data-app="cc">Command Center</button>
@@ -138,7 +138,7 @@ label.chk input{width:15px;min-width:0 !important;height:15px;padding:0;margin:0
   <button class="ghost sm" onclick="logout()">Keluar</button>
 </header>
 <div class="layout" id="layout" style="display:none"><nav id="nav" aria-label="Menu"></nav><main id="main"></main></div>
-<div id="auth"><div role="status" style="padding:38vh 16px 0;text-align:center;color:var(--ink2);font:500 15px system-ui,sans-serif">Memuat LGIP…</div></div>
+<div id="auth"><div role="status" style="padding:38vh 16px 0;text-align:center;color:var(--ink2);font:500 15px system-ui,sans-serif">Memuat LINTANG…</div></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
 <div id="toast" role="status"></div>
 
@@ -225,13 +225,13 @@ function closeModal(){ $('#modal').style.display='none'; }
 // =====================================================================
 function showLogin(msg=''){
   $('#hdr').style.display='none'; $('#layout').style.display='none';
-  $('#auth').innerHTML = `<div class="login card"><h1>${esc(CFG.APP_NAME||'LGIP')}</h1>
+  $('#auth').innerHTML = `<div class="login card"><h1>${esc(CFG.APP_NAME||'LINTANG')}</h1>
    <div class="sub">Geospatial Portal & Command Center — Tim Geodetic Engineering PT Lippoland</div>
    ${CFG.SUPABASE_URL?.includes('GANTI')?'<div class="card" style="border-color:var(--crit)">config.js belum diisi URL & anon key Supabase.</div>':''}
    <form id="lf"><label>Email kantor</label><input id="le" type="email" required autocomplete="username">
    <label>Kata sandi</label><input id="lp" type="password" required autocomplete="current-password">
    <div style="display:flex;gap:8px;margin-top:14px"><button type="submit">Masuk</button></div></form>
-   <div class="muted" style="margin-top:12px;font-size:12px">Lupa kata sandi? Hubungi Section Head / admin LGIP.</div>
+   <div class="muted" style="margin-top:12px;font-size:12px">Lupa kata sandi? Hubungi Section Head / admin LINTANG.</div>
    <div class="muted" style="margin-top:10px;font-size:12px">${esc(msg)}</div></div>`;
   $('#lf').onsubmit = async e => { e.preventDefault();
     const {error} = await sb.auth.signInWithPassword({email:$('#le').value, password:$('#lp').value});
@@ -937,6 +937,7 @@ PAGES.cc_decision = async m => {
 window.addEventListener('DOMContentLoaded', () => { S.mulai = true; Promise.resolve(boot()).finally(() => { S.mulai = false; }); });
 </script>
 <script src="stage34.js"></script>
+<script src="../field/lintang.js"></script>
 <script src="v030.js"></script>
 <script src="v040.js"></script>
 <script src="v048.js"></script>
@@ -1013,6 +1014,7 @@ window.addEventListener('DOMContentLoaded', () => { S.mulai = true; Promise.reso
 <script src="v3253.js"></script>
 <script src="v3260.js"></script>
 <script src="en_3260.js"></script>
+<script src="v3270.js"></script>
 <script src="penjelasan.js"></script>
 </body>
 </html>

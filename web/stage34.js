@@ -1,5 +1,5 @@
 // =====================================================================
-// LGIP v0.2.0 — Tahap 3 & 4 di Portal
+// LINTANG v0.2.0 — Tahap 3 & 4 di Portal
 //   04 Antrean Pemrosesan · 06 Analisis Terrain (2D & 3D)
 //   07 Analisis Spasial · 09 Pemantauan Masterplan · Layer Referensi
 //   08 Integrasi Civil 3D (paket keluar / impor hasil desain)

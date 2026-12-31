@@ -1,4 +1,6 @@
-# Lippoland Geo-Survey Intelligence Platform (LGIP) — v2.4.1
+# LINTANG — Lippoland Integrated Analytics & Geospatial
+
+Alamat repo, nama paket Android, kunci tanda tangan, dan nama variabel tetap memakai `lgip`, karena mengubahnya memutus pembaruan aplikasi dan tautan lama.
 
 Satu ekosistem, satu database, tiga aplikasi untuk Tim Geodetic Engineering PT Lippoland:
 
@@ -19,6 +21,8 @@ Semua pustaka yang dipakai **berlisensi terbuka dan gratis**: Supabase (PostgreS
 **Batas poligon blok berkelas (v2.9.2).** `supabase/60_v292.sql` menambah `ref_kelas_batas` (A terukur dan disahkan, B terukur, C dari foto udara, D indikatif, S sintetis), `blok_batas` (poligon WGS84 berversi; satu blok satu batas berlaku; luas, keliling, jumlah sudut dihitung sendiri) dan `blok_batas_titik` (sudut batas dengan koordinat asal). Data masuk lewat `batas_masuk(jsonb)` dari daftar sudut (EPSG apa pun yang dikenal PostGIS) atau GeoJSON, selalu sebagai draf; `batas_periksa()` mencatat temuan (tumpang tindih, titik pusat di luar batas, perubahan luas); `batas_sahkan()` hanya untuk Section Head. Portal: Rencana, tab *Batas blok* (peta, daftar, formulir masukan, templat CSV, unduh GeoJSON). `batas_sintetis_buat()` dan `batas_sintetis_hapus()` membuat dan membuang data contoh kelas S; hanya bisa dijalankan admin database. Batas proyek lama (`projects.boundary`) tidak diubah.
 
 **Tahap 1 Worker Python (v3.0.0).** `supabase/61_v300.sql` menambah data induk `ref_jenis_olah` (batas waktu jalan), `ref_param_olah` (60 parameter sah untuk sembilan jenis pekerjaan) dan `ref_galat` (kode, golongan, pesan, saran); tabel `olah_galat` (satu baris per kegagalan; kolom rincian hanya untuk Section Head); tujuh kolom baru di `processing_jobs` yang semuanya boleh kosong. `enqueue_job`, `claim_job`, dan `retry_job` tetap bernama dan bermasukan sama. `param_periksa()` memeriksa parameter; sakelar `app_setting.param_mode` bernilai `peringatan` (bawaan: pekerjaan tetap jalan, masalah dicatat) atau `tolak`. Worker 2.1.0 menggolongkan galat menjadi data (tidak diulang), sementara (diulang setelah 2 lalu 4 menit, paling banyak 3 percobaan), dan program (diparkir), lewat `olah_gagal()`; pekerjaan yang berjalan melewati batas waktunya ditangani `olah_lewat_waktu()`. Section Head meninjau pekerjaan yang diparkir dengan `olah_tinjau()`. Pemicu `olah_kabar` mengirim satu notifikasi saat pekerjaan selesai (ke peminta) atau gagal (ke peminta dan Section Head), juga untuk worker versi lama. Worker 2.1.0 tetap berjalan pada database yang belum memasang skrip ini. Portal: batas di formulir pekerjaan, golongan galat dan daftar *Perlu ditinjau* di Antrean Pemrosesan, rekap di Kesehatan sistem, tiga bagian baru di Data induk. Sembilan modul olah tidak diubah.
+
+**Identitas LINTANG (v3.27.0).** `field/www/lintang.js` (lambang, nama, peta letak regional; dipakai bersama), `web/v3270.js`, `field/www/v3270.js`, `supabase/94_v3270.sql`. Lambang tampil di kepala, Beranda, halaman masuk, awal bilah kondisi Command Center (tidak di atas peta), dan halaman Tentang LINTANG. Setiap lambang diberi kepanjangan lewat `namaLT()`, dengan huruf L, INT, AN, G ditonjolkan. Ikon aplikasi dari `field/assets/ikon.svg` dan `ikon-depan.svg`, layar pembuka dari `pembuka.svg`. Tema bawaan bernama LINTANG: mahogany, coral, ivory (kunci simpanannya tetap `korporat`); warna status dan warna data peta tidak berubah. Skrip 94 hanya mengganti teks yang dibaca pengguna. Perlu APK baru.
 
 **Nilai sintetis bertanda (v3.26.0).** Skrip `supabase/93_v3260.sql`, `web/v3260.js`. Kolom `titik_kontrol.sintetis` mencatat nilai mana yang belum asli; tandanya lepas begitu nilainya diganti atau Section Head memanggil `titik_asli()`. Aturan QA/QC `Q18_SINTETIS` membuat hasil yang bersandar pada sertifikat atau titik kontrol sintetis paling tinggi bersyarat. Selisih elevasi terhadap titik yang datum tingginya masih sintetis menjadi peringatan, bukan kegagalan. Tanpa APK baru.
 
@@ -42,7 +46,7 @@ Semua pustaka yang dipakai **berlisensi terbuka dan gratis**: Supabase (PostgreS
 
 **Antrean berkas hasil olah (v3.20.2).** Skrip `supabase/86_v3202.sql`. Hasil olah dari foto udara, LandXML, atau produk lain dulu tidak pernah bisa disetujui bila diolah setelah job ditutup, karena berkas RAW-nya memang tidak naik tahap. Sekarang sumber tanpa titik ukur dianggap sah selama tidak ditahan validasi, foto udara wajib punya uji titik cek, dan hasil tambahan pada job yang sudah ditutup disetujui sekali. Data titik tetap wajib lolos QA/QC. Pembatal: `supabase/pembatal/batal_86.sql`. Tidak butuh APK baru.
 
-**Desain acuan dan versinya (v3.20.1, paket 4.1).** Skrip `supabase/85_v3200.sql` dan halaman Hasil › Desain acuan. Desain dibuat dan disahkan Engineering; LGIP menyimpan versi yang diterima tim survey sebagai acuan geometri, titik, elevasi, dan volume. Baru unsur grading yang dibuka. Data Processing mengirim versi (`desain_ajukan`), worker memeriksa berkas dan menghitung galian timbunan memakai `civil3d_import` dan `surface_compare`, Section Head menerimanya lewat `decide`. Prinsip pemeriksaan: yang tidak terbukti benar tidak boleh lolos (koordinat, satuan, datum, dan batas yang tidak dinyatakan ditandai; satuan selain meter dan berkas berisi beberapa surface ditolak). Tahap siap bangun wajib membawa nama pengesah, nomor, tanggal, dan PDF bertanda tangan Engineering. Surface rencana hanya bisa masuk lewat halaman ini. Bila blok punya beberapa tanah asli berlaku yang bertumpang tindih, Section Head menetapkan satu (`eg_acuan`). Pembatal: `supabase/pembatal/batal_85.sql`. Tidak butuh APK baru.
+**Desain acuan dan versinya (v3.20.1, paket 4.1).** Skrip `supabase/85_v3200.sql` dan halaman Hasil › Desain acuan. Desain dibuat dan disahkan Engineering; LINTANG menyimpan versi yang diterima tim survey sebagai acuan geometri, titik, elevasi, dan volume. Baru unsur grading yang dibuka. Data Processing mengirim versi (`desain_ajukan`), worker memeriksa berkas dan menghitung galian timbunan memakai `civil3d_import` dan `surface_compare`, Section Head menerimanya lewat `decide`. Prinsip pemeriksaan: yang tidak terbukti benar tidak boleh lolos (koordinat, satuan, datum, dan batas yang tidak dinyatakan ditandai; satuan selain meter dan berkas berisi beberapa surface ditolak). Tahap siap bangun wajib membawa nama pengesah, nomor, tanggal, dan PDF bertanda tangan Engineering. Surface rencana hanya bisa masuk lewat halaman ini. Bila blok punya beberapa tanah asli berlaku yang bertumpang tindih, Section Head menetapkan satu (`eg_acuan`). Pembatal: `supabase/pembatal/batal_85.sql`. Tidak butuh APK baru.
 
 **Logo baru (v3.19.0).** Titik kontrol di dalam lingkaran bidik dengan penunjuk utara, dipilih Section Head 31 Desember 2026. Sumber vektor `field/assets/ikon.svg` dan `ikon-depan.svg`; dipakai ikon aplikasi, layar pembuka, permintaan pembaruan, dan ikon tab peramban. Kepala Portal dan aplikasi tetap memakai logo LippoLand; tanda ini menggantikan lambang lama di sana bila logo LippoLand tidak dimuat. Tanpa skrip database. Butuh APK build 57.
 
@@ -118,7 +122,7 @@ interpolasi dan ekstrapolasi, potongan memanjang dan melintang dengan Sta dan VE
 
 **Perbaikan dari uji terima (v3.3.0).** Skrip `supabase/64_v330.sql`: `report_gate()` kini menolak laporan pengolahan bila data ukur mentah job itu (CSV, TXT, PNT, XLS, XLSX berperan ukur) belum punya versi olah yang lolos QA/QC server dan belum dilepas Section Head; sebelumnya data mentah yang tidak pernah diperiksa lolos. `dp_jam_wajar()` membatasi jam kerja laporan harian Data Processing paling banyak 16 jam. Di Portal, dua tombol di Lokasi blok diberi nama yang tidak tertukar: "Unggah batas proyek" dan "Unggah titik blok". Uji: `worker/tests/test_v330.py`.
 
-**Status pengembangan di Kesehatan sistem (v3.2.2).** `web/v322.js` menambah kartu "Status pengembangan LGIP": posisi tiap ranah terhadap target, kemajuan uji terima, dan langkah berikutnya. Isinya dibaca dari `app_setting` kunci `status_lgip`, sehingga diperbarui tanpa memasang ulang Portal. Angka persen adalah perkiraan, bukan hasil ukur otomatis. Tidak ada perubahan struktur database.
+**Status pengembangan di Kesehatan sistem (v3.2.2).** `web/v322.js` menambah kartu "Status pengembangan LINTANG": posisi tiap ranah terhadap target, kemajuan uji terima, dan langkah berikutnya. Isinya dibaca dari `app_setting` kunci `status_lgip`, sehingga diperbarui tanpa memasang ulang Portal. Angka persen adalah perkiraan, bukan hasil ukur otomatis. Tidak ada perubahan struktur database.
 
 **Batas blok dari berkas (v3.2.1).** `web/v321.js` menambah tombol "Unggah dari berkas" di halaman Batas blok: KML, KMZ, SHP, DXF ASCII, GeoJSON, dan LandXML (Parcel dengan Line, Curve, IrregularLine; atau CgPoint berurutan sebagai sudut). Satu berkas boleh berisi banyak poligon; nama poligon dicocokkan ke ID lokasi, kode, atau nama blok, dan bisa dikoreksi di pratinjau. Poligon untuk blok yang sama digabung menjadi satu batas. Semuanya disimpan sebagai draf lewat `batas_masuk`, jadi pemeriksaan otomatis dan pengesahan Section Head tidak berubah. Tidak ada perubahan database. DWG tidak dibaca; simpan sebagai DXF.
 
@@ -204,7 +208,7 @@ interpolasi dan ekstrapolasi, potongan memanjang dan melintang dengan Sta dan VE
 
 **Baru di v0.5.0:** kode titik mengikuti **MPD-SVY-STD-01** (121 kode + awalan `ab-`, kontrol garis, atribut) di QA/QC, surface, dan kamus Portal/Android; kode proyek dibuat dari blok wilayah kerja (`LKC-CRESTWD`, lintas blok `LKC-LINTAS`); Work Order oleh Head of Masterplanning; job diterbitkan Section Head dengan target sesuai klasifikasi; notifikasi ke Surveyor, asisten dan Data Processing. Skrip: `16_v050.sql`.
 
-**Baru di v0.4.9:** identitas baru *Lippoland Geo-Survey Intelligence Platform*; **Wilayah Kerja** (75 blok, pembagian PIC/Data Processing/asisten & SOW per personel, impor–ekspor Excel); akses Portal & Command Center dan tampilan Android berbeda per peran; pemakaian instrumen; alur terintegrasi & status realtime. Skrip: `15_v049.sql`.
+**Baru di v0.4.9:** identitas baru *Lippoland Integrated Analytics & Geospatial*; **Wilayah Kerja** (75 blok, pembagian PIC/Data Processing/asisten & SOW per personel, impor–ekspor Excel); akses Portal & Command Center dan tampilan Android berbeda per peran; pemakaian instrumen; alur terintegrasi & status realtime. Skrip: `15_v049.sql`.
 
 **Baru di v0.4.8:** satu alur Section Head – Surveyor – Data Processing: **Papan Job** (giliran siapa & langkah berikutnya), klasifikasi job, kode job & nama berkas otomatis, lokasi baku, olah otomatis CSV/TXT, syarat kelengkapan data, dan lima perbaikan hasil uji coba 22 Des 2026. Skrip: `13_v048.sql`, `14_v048_cepat.sql` (papan cepat).
 
@@ -218,7 +222,7 @@ interpolasi dan ekstrapolasi, potongan memanjang dan melintang dengan Sta dan VE
 
 **Baru di v0.4.3 (penguatan setelah pemasangan):** tabel koordinat PostGIS terkunci, akses tanpa login dicabut penuh, akun admin terlindungi, pembacaan titik survey jauh lebih cepat, audit tidak lagi membengkak, pekerjaan worker yang terputus diantrekan ulang, akun ↔ personel ↔ pemegang alat selaras, tombol Ganti password di Portal & Android, log worker publik tidak memuat nama berkas. Skrip: `09_v043.sql`.
 
-> `supabase/06_seed_register.sql` memuat nama personel dan nomor seri alat, sehingga **tidak disimpan di repo publik**. Berkasnya ada di folder LGIP internal.
+> `supabase/06_seed_register.sql` memuat nama personel dan nomor seri alat, sehingga **tidak disimpan di repo publik**. Berkasnya ada di folder LINTANG internal.
 
 **Baru di v0.4.2:**
 - **Job Lapangan vs Job Studio.** Job lapangan (topografi, batas, stake out, as-built, BM, drone, volume) untuk PIC Surveyor & Asisten; job studio (olah data, gambar/drafting, laporan/BA, update database, peta & layout, analisis) untuk Data Processing. Menu berbeda: PIC melihat **Job Lapangan**, Data Processing melihat **Job Studio** (Portal & Android); Section Head melihat keduanya. Database menolak job lapangan untuk Data Processing dan sebaliknya; rotasi mengikuti kategori.
@@ -269,7 +273,7 @@ interpolasi dan ekstrapolasi, potongan memanjang dan melintang dengan Sta dan VE
  └───────────────────────────────▲─────────────────────────────────┬────────────┘
                                  │ hasil + berkas produk            │ repository_dispatch
  ┌───────────────────────────────┴─────────────────────────────────▼────────────┐
- │ LGIP WORKER (Python) — GitHub Actions gratis; kelak server kantor            │
+ │ LINTANG WORKER (Python) — GitHub Actions gratis; kelak server kantor            │
  │  ingest XLSX/DXF/LandXML/LAS · transformasi CRS & geoid · TIN + breakline    │
  │  DTM · kontur · lereng · aspek · hillshade · bentuk lahan · kesesuaian       │
  │  anomali · volume galian/timbunan · paket & impor Civil 3D · impor layer      │
@@ -277,7 +281,7 @@ interpolasi dan ekstrapolasi, potongan memanjang dan melintang dengan Sta dan VE
 ```
 
 **Pembagian kerja yang disengaja:**
-- **Perhitungan engineering resmi** tetap di **Autodesk Civil 3D**. LGIP mengirim data siap pakai (LandXML, PNEZD, DXF), lalu menerima hasil desain untuk divisualisasikan, divalidasi, dan dimonitor.
+- **Perhitungan engineering resmi** tetap di **Autodesk Civil 3D**. LINTANG mengirim data siap pakai (LandXML, PNEZD, DXF), lalu menerima hasil desain untuk divisualisasikan, divalidasi, dan dimonitor.
 - **Analisis spasial ringan** (luas, perbandingan batas, overlay, buffer, irisan, masterplan) dijalankan langsung oleh PostGIS, sehingga hasilnya keluar seketika.
 - **Pengolahan berat** (TIN, raster, LAS, volume) dikerjakan worker Python, sehingga browser dan HP tetap ringan.
 
@@ -317,7 +321,7 @@ field/                             ← Field Application (PWA + pembungkus Andro
 > **Memperbarui dari v0.1/v0.2?** Jalankan ulang skrip **01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09** (semua aman diulang; kode regional LK/LC otomatis menjadi KWC/CKR), lalu unggah ulang seluruh berkas ke GitHub. APK dibangun ulang otomatis.
 
 ### Langkah 1 — Proyek Supabase
-Buka https://supabase.com/dashboard dan buat proyek baru `LGIP` (region Singapore). Simpan **password database**, karena dipakai worker di Langkah 10.
+Buka https://supabase.com/dashboard dan buat proyek baru `LINTANG` (region Singapore). Simpan **password database**, karena dipakai worker di Langkah 10.
 
 ### Langkah 2 — Aktifkan extension
 Database → Extensions → **Enable**:
@@ -346,11 +350,11 @@ Project Settings → API: **Project URL**, **anon public key**, dan **service_ro
 3. Edit `config.js` → isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY` → Commit.
 
 ### Langkah 7 — Terbitkan web
-Settings → Pages → Source: **GitHub Actions**. Lalu Actions → *Deploy Web LGIP* → **Run workflow**.
+Settings → Pages → Source: **GitHub Actions**. Lalu Actions → *Deploy Web LINTANG* → **Run workflow**.
 Alamat Portal: `https://namaakun.github.io/lgip/web/`
 
 ### Langkah 8 — APK Android
-Actions → *Build APK LGIP Field* → **Run workflow**. APK muncul di halaman **Releases**.
+Actions → *Build APK LINTANG Field* → **Run workflow**. APK muncul di halaman **Releases**.
 
 ### Langkah 9 — Masuk pertama
 Buka Portal → **Jadikan saya admin pertama** → Pengguna & Peran (atur peran dan regional setiap orang).
@@ -365,14 +369,14 @@ Buka Portal → **Jadikan saya admin pertama** → Pengguna & Peran (atur peran 
 | `SUPABASE_URL` | `https://xxxx.supabase.co` |
 | `SUPABASE_SERVICE_KEY` | service_role key |
 
-Uji coba: Actions → *LGIP Worker* → **Run workflow**. Log akan berisi "Pekerjaan antre: 0".
+Uji coba: Actions → *LINTANG Worker* → **Run workflow**. Log akan berisi "Pekerjaan antre: 0".
 
 **b. Pemicu seketika (disarankan).** Tanpa langkah ini, worker berjalan terjadwal; GitHub sering menundanya sampai satu jam.
 1. GitHub → foto profil → Settings → Developer settings → **Fine-grained tokens** → Generate new token.
    *Repository access* hanya repo `lgip`; *Permissions → Repository → Actions: Read and write*, yang lain dibiarkan. Kunci ini hanya bisa menyalakan alur, tidak bisa mengubah isi repo.
 2. Supabase → **Integrations → Vault → Add new secret**: nama `lgip_github_token`, isi dengan token. Jangan menaruhnya di SQL Editor karena riwayat kueri disimpan.
 3. Bila nama repo berbeda: `insert into lgip_private.settings values ('github_repo','namaakun/lgip') on conflict (key) do update set value = excluded.value;`
-4. Uji: buat satu pekerjaan di Portal. Di GitHub → Actions → *LGIP Worker* harus muncul jalan baru bertanda *Manually run* dalam satu menit.
+4. Uji: buat satu pekerjaan di Portal. Di GitHub → Actions → *LINTANG Worker* harus muncul jalan baru bertanda *Manually run* dalam satu menit.
 
 **c. Grid geoid (opsional, untuk koreksi tinggi).** Portal → 04 Antrean Pemrosesan → **Unggah grid geoid** (GeoTIFF undulasi N, mis. INAGeoid2020 dari BIG).
 
@@ -526,7 +530,7 @@ Catatan penting:
 
    Paket yang diunggah ke proyek yang salah ditolak.
 
-**Mengapa GeoPackage, bukan koneksi langsung PostGIS / QFieldCloud?** Koneksi langsung butuh internet terus-menerus dan menyimpan password database di HP, sehingga melewati aturan hak akses. Sinkron offline PostGIS di QFieldCloud memerlukan paket berbayar. Jalur GeoPackage gratis, berjalan offline, dan semua data tetap masuk lewat aturan LGIP.
+**Mengapa GeoPackage, bukan koneksi langsung PostGIS / QFieldCloud?** Koneksi langsung butuh internet terus-menerus dan menyimpan password database di HP, sehingga melewati aturan hak akses. Sinkron offline PostGIS di QFieldCloud memerlukan paket berbayar. Jalur GeoPackage gratis, berjalan offline, dan semua data tetap masuk lewat aturan LINTANG.
 
 ### Tema Geodetic Datum
 - **Portal**: *Contour Paper* (terang), dengan tombol **Mode Night**. Pilihan tersimpan per browser.

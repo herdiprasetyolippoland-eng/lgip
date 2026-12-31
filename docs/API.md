@@ -1,11 +1,11 @@
-# API LGIP
+# API LINTANG
 
 Disusun otomatis oleh `migrasi/daftar_api.py` dari database dengan skrip sampai 93. Jangan disunting tangan.
 
 - **Alamat:** `<SUPABASE_URL>/rest/v1`. Tabel: `GET|POST|PATCH|DELETE /<nama>`. Fungsi: `POST /rpc/<nama>` dengan isi JSON.
 - **Kepala permintaan:** `apikey` (kunci anon) dan `Authorization: Bearer <token pengguna>`. Token didapat dari `<SUPABASE_URL>/auth/v1/token?grant_type=password`.
 - **Hak:** daftar ini hanya menunjukkan apa yang boleh dipanggil. Baris yang terlihat dan perubahan yang diterima tetap ditentukan peran dan wilayah kerja pengguna.
-- **Galat:** `P0001` pesan aturan LGIP dalam bahasa Indonesia, `42501` tidak berhak, `22P02` format isian salah, HTTP 401 token tidak sah.
+- **Galat:** `P0001` pesan aturan LINTANG dalam bahasa Indonesia, `42501` tidak berhak, `22P02` format isian salah, HTTP 401 token tidak sah.
 - **Versi:** belum ada nomor versi API. Nama dan masukan fungsi yang sudah dipakai aplikasi tidak diubah; perubahan dibuat sebagai fungsi baru.
 
 ## Fungsi (253)
@@ -290,7 +290,7 @@ Disusun otomatis oleh `migrasi/daftar_api.py` dari database dengan skrip sampai 
 | `chat_messages` | tabel | select, insert | Pesan percakapan per job antara PIC, Data Processing dan Section Head |
 | `contours` | tabel | select, insert, update, delete | Garis kontur hasil olah worker, per surface |
 | `data_handovers` | tabel | select, insert, update, delete | Kiriman data dari PIC ke Data Processing: dikirim, diterima, dikembalikan |
-| `data_lama` | tabel | select | Daftar pekerjaan lama (sebelum LGIP) yang datanya dimasukkan untuk QA/QC |
+| `data_lama` | tabel | select | Daftar pekerjaan lama (sebelum LINTANG) yang datanya dimasukkan untuk QA/QC |
 | `data_lama_berkas` | tabel | select | Berkas milik pekerjaan lama |
 | `dataset_berkas` | tabel | select | Berkas mentah dan olahan yang membentuk dataset, berikut revisi kirimannya |
 | `dataset_ukur` | tabel | select | Satu dataset per job lapangan: asal data, sistem koordinat, datum, jumlah titik, dan nilai QA/QC; diisi sistem (v3.13.0) |
@@ -348,9 +348,9 @@ Disusun otomatis oleh `migrasi/daftar_api.py` dari database dengan skrip sampai 
 | `ref_area` | tabel | select, insert, update, delete | Data induk kawasan: satu kawasan berada di bawah satu regional |
 | `ref_ba` | tabel | select, insert, update, delete | Data induk templat berita acara per object dan sifat pekerjaan |
 | `ref_batas_validasi` | tabel | select, insert, update, delete | Data induk angka batas validasi baca berkas (v3.1.0) |
-| `ref_crs` | tabel | select, insert, update | Sistem koordinat horizontal yang diterima LGIP. epsg: kode hitung yang dipakai PostGIS; epsg_resmi: kode SRGI2013 yang setara |
-| `ref_datum_tinggi` | tabel | select, insert, update | Datum tinggi yang diterima LGIP beserta model geoidnya |
-| `ref_design_element` | tabel | select | Unsur desain yang dikenal LGIP: grading, jalan, drainase, perimeter, utilitas, blockplan (v3.20.0) |
+| `ref_crs` | tabel | select, insert, update | Sistem koordinat horizontal yang diterima LINTANG. epsg: kode hitung yang dipakai PostGIS; epsg_resmi: kode SRGI2013 yang setara |
+| `ref_datum_tinggi` | tabel | select, insert, update | Datum tinggi yang diterima LINTANG beserta model geoidnya |
+| `ref_design_element` | tabel | select | Unsur desain yang dikenal LINTANG: grading, jalan, drainase, perimeter, utilitas, blockplan (v3.20.0) |
 | `ref_design_param` | tabel | select | Parameter desain per unsur; batas dan sifat wajibnya ditetapkan Engineering lewat Section Head (v3.20.0) |
 | `ref_division` | tabel | select, insert, update | Data induk divisi peminta pekerjaan |
 | `ref_galat` | tabel | select, insert, update, delete | Data induk kode galat pengolahan: golongan, pesan, dan saran untuk pengguna (v3.0.0) |

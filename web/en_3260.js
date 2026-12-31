@@ -1,4 +1,4 @@
-// LGIP v3.26.0 — tambahan kamus Inggris Portal. Tanda # mewakili angka. Istilah yang sudah ada tidak ditimpa.
+// LINTANG v3.26.0 — tambahan kamus Inggris Portal. Tanda # mewakili angka. Istilah yang sudah ada tidak ditimpa.
 if (window.KAMUS_EN) for (const b of `Batas blok|Block boundary
 Wilayah Uji|Test area
 Hasil QA/QC server|Server QA/QC result
@@ -24,7 +24,7 @@ Memublikasikan job yang sudah disetujui.|Publish approved jobs.
 Berita acara dengan kode QR dari BA Generator.|Official minutes with a QR code from the BA Generator.
 Mengunggah batas, gambar dan titik rencana untuk job.|Upload boundaries, drawings and design points for a job.
 Kegiatan harian yang menyusun laporan harian.|Daily activities that build the daily report.
-Memeriksa data sebelum LGIP dan menyimpannya di Repository.|Check pre-LGIP data and store it in the Repository.
+Memeriksa data sebelum LINTANG dan menyimpannya di Repository.|Check pre-LINTANG data and store it in the Repository.
 Menerima dan menyetujui data|Receive and approve data
 Mencatat pemakaian alat|Log instrument use
 Mengubah titik kontrol|Edit control points

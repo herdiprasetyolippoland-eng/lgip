@@ -36,7 +36,7 @@ def write_landxml(*, name: str, xyz: np.ndarray, tris: np.ndarray, epsg: int, vd
         "temperatureUnit": "celsius", "pressureUnit": "milliBars", "angularUnit": "decimal degrees", "directionUnit": "decimal degrees"}))
     ET.SubElement(root, "CoordinateSystem", {"epsgCode": str(epsg), "verticalDatum": vdatum, "desc": f"EPSG:{epsg} / {vdatum}"})
     ET.SubElement(root, "Project", {"name": project, "desc": description})
-    ET.SubElement(root, "Application", {"name": "LGIP Geospatial Intelligence Platform", "manufacturer": "PT Lippoland", "version": "0.2.0"})
+    ET.SubElement(root, "Application", {"name": "LINTANG, Lippoland Integrated Analytics & Geospatial", "manufacturer": "PT Lippoland", "version": "0.2.0"})
     if points:
         cg = ET.SubElement(root, "CgPoints", {"name": f"{name}_points"})
         for no, e, n, z, d in points:

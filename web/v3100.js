@@ -1,4 +1,4 @@
-// LGIP Portal v3.10.0 — paket 2.6a dan 2.5a: pilihan CRS dan datum dari data induk, kartu Integritas data, kartu Data induk geodesi
+// LINTANG Portal v3.10.0 — paket 2.6a dan 2.5a: pilihan CRS dan datum dari data induk, kartu Integritas data, kartu Data induk geodesi
 window.crs310 = async () => { if (!S.crs310) { const [h, v] = await Promise.all([run(sb.from('ref_crs').select('*').order('epsg')), run(sb.from('ref_datum_tinggi').select('*').order('nama'))]); S.crs310 = {h, v}; }
   const pil = (L, lama) => { const o = L.filter(x => x.aktif).map(x => [x.nama, x.nama]); return lama && !o.some(x => x[0] === lama) ? [[lama, `${lama} (tidak ada di data induk)`], ...o] : o; };
   return {h:l => pil(S.crs310.h, l), v:l => pil(S.crs310.v, l)}; };

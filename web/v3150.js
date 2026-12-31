@@ -1,4 +1,4 @@
-// LGIP Portal v3.15.0 — Harian tim: laporan yang tersusun sendiri dari Job Mulai sampai Job Selesai, dan siapa yang sedang bekerja
+// LINTANG Portal v3.15.0 — Harian tim: laporan yang tersusun sendiri dari Job Mulai sampai Job Selesai, dan siapa yang sedang bekerja
 const PR315 = {surveyor:'PIC Surveyor', asisten_surveyor:'Asisten', data_processor:'Data Processing'};
 { const f = PAGES.harian; PAGES.harian = async m => { await f(m); if (!m.isConnected) return; const t = S.hr9, L = await run(sb.rpc('harian_otomatis', {p_tgl:t})).catch(e => { console.warn(e); return null; }); if (!L || S.hr9 !== t || !m.isConnected) return; const j = k => L.filter(x => x.keadaan === k), J = j('berjalan'), T = j('tersusun');
   const jb = {l:'Job', f:x => `${esc(x.judul)}<div class="mono muted" style="font-size:12px;overflow-wrap:anywhere">${esc(x.kode)}</div>`}, nm = {l:'Nama', f:x => `<b>${esc(x.nama)}</b><div class="muted" style="font-size:12px">${PR315[x.peran] || ''}</div>`}, e = document.createElement('div'); e.id = 'ot315';
