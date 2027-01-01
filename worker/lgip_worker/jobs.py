@@ -828,6 +828,69 @@ def handle_surface_compare(job: Job):
 
 
 # ===========================================================================
+# VOLUME TANAH: Owner Estimate dan opname (paket 6.2)
+# ===========================================================================
+def handle_volume_tanah(job: Job):
+    from . import volume as V
+    oe = job.q1("select * from volume_oe where id=%s", (job.params["oe_id"],))
+    if not oe:
+        raise JobError("Owner Estimate tidak ditemukan")
+    op = job.q1("select * from volume_opname where id=%s and oe_id=%s", (job.params["opname_id"], oe["id"])) if job.params.get("opname_id") else None
+    if job.params.get("opname_id") and not op:
+        raise JobError("Opname tidak ditemukan")
+    if (op or oe)["job_id"] != job.id:
+        return {"ringkasan": "Dilewati: sudah ada hitungan yang lebih baru"}
+
+    def poli(sql, a):
+        r = job.q1(f"select st_astext(st_transform(st_union({sql.split('|')[0]}), %s)) g from {sql.split('|')[1]}", (oe["epsg"], a))
+        return swkt.loads(r["g"]) if r and r["g"] else None
+    batas = poli("batas|volume_oe where id=%s", oe["id"])
+    basah = poli("geom|volume_basah where dipastikan and oe_id=%s", oe["id"])
+    _, topo = load_surface(job, oe["topo_id"])
+    _, renc = load_surface(job, oe["rencana_id"])
+    ukur = load_surface(job, op["surface_id"])[1] if op else None
+    job.progress(30, "Menghitung volume")
+    a, luas = oe["aturan"], batas.area
+    a_sesuai = float(a["ambang_m"])
+    sr = next(s for s in (2, 4, 5, 8, 10, 16, 20, 40) if luas / s ** 2 <= 20000 or s == 40)
+    h = V.hitung(topo, renc, batas, basah, ukur, poli("buka|volume_opname where id=%s", op["id"]) if op else None, poli("dasar_basah|volume_opname where id=%s", op["id"]) if op else None,
+                 kd=float(a["kupas_darat_m"]), rb=float(a["replacement_basah_m"]), ambang=float(a["ambang_m"]), sel=float(a["sel_m"]), ringkas=sr)
+    if h["cakupan_pct"] <= 0:
+        raise JobError("Permukaan tidak menutup area pekerjaan. Periksa batas dan sistem koordinatnya")
+    r = h.pop("ringkas")
+    b64 = lambda q: __import__("base64").b64encode(q.tobytes()).decode()
+    ny, nx = r["lapis"]["PDo"].shape
+    K = dict(batas=batas.buffer(1e-3), x0=r["x0"], y0=r["y0"], nx=nx * 2 + 1, ny=ny * 2 + 1, d=sr / 2)
+    z0, kt, zt = V.kisi(topo, **K)
+    zr = V.kisi(renc, **K, z0=z0)
+    z, mutu = {"d": sr / 2, "nx": K["nx"], "ny": K["ny"], "z0": z0}, None
+    if op:
+        zu = V.kisi(ukur, **K, z0=z0)
+        z["ukur"] = b64(zu[1])
+        s = (zu[2] - zr[2])[np.isfinite(zu[2]) & np.isfinite(zr[2])]
+        mutu = {"titik": int(len(ukur.xyz)), "segitiga": int(len(ukur.tris)), "sesuai_pct": float(100 * (np.abs(s) <= a_sesuai).mean()) if len(s) else None,
+                "sebaran": np.histogram(np.clip(s, -1.499, 1.499), bins=30, range=(-1.5, 1.5))[0].tolist()}
+    else:
+        z["topo"], z["rencana"] = b64(kt), b64(zr[1])
+        mutu = {"titik": int(len(topo.xyz)), "segitiga": int(len(topo.tris))}
+    ringkas = json.dumps({"z": z, "mutu": mutu, "sel_m": r["sel_m"], "x0": r["x0"], "y0": r["y0"], "nx": int(r["lapis"]["PDo"].shape[1]), "ny": int(r["lapis"]["PDo"].shape[0]),
+                          "lapis": {k: b64(np.round(v * 10).astype("<i4")) for k, v in r["lapis"].items() if op is None or not k.endswith("o")}})
+    I = h["item"]
+    if op:
+        job.exec("update volume_opname set cakupan_pct=%s, ringkas=%s where id=%s", (h["cakupan_pct"], ringkas, op["id"]))
+        for k, v in I.items():
+            job.exec("""insert into volume_opname_item (opname_id, item, sah, lewat, luas_m2) values (%s,%s,%s,%s,%s)
+                        on conflict (opname_id, item) do update set sah=excluded.sah, lewat=excluded.lewat, luas_m2=excluded.luas_m2""", (op["id"], k, v["sah"], v["lewat"], v["luas"]))
+    else:
+        job.exec("update volume_oe set luas_m2=%s, basah_galian_m2=%s, darat_galian_m2=%s, cakupan_pct=%s, ringkas=%s where id=%s", (h["luas_m2"], h["basah_rencana_galian_m2"], h["darat_rencana_galian_m2"], h["cakupan_pct"], ringkas, oe["id"]))
+        for k, v in I.items():
+            job.exec("insert into volume_oe_item (oe_id, item, volume) values (%s,%s,%s) on conflict (oe_id, item) do update set volume=excluded.volume", (oe["id"], k, v["oe"]))
+    x, nama = ("sah", f"{oe['kode']} opname {op['urut']}") if op else ("oe", oe["kode"])
+    h["ringkasan"] = f"{nama}: galian {I['GAL'][x]:,.0f} m³, timbunan {I['TIM'][x]:,.0f} m³, kupasan {I['KD'][x]:,.0f} m³, replacement {I['RB'][x]:,.0f} m³"
+    return h
+
+
+# ===========================================================================
 # CIVIL 3D — paket keluar & impor hasil desain
 # ===========================================================================
 def handle_civil3d_export(job: Job):
@@ -1089,5 +1152,5 @@ def handle_baca_gambar(job: Job):
     return {"gambar": g, "letak": letak, "berkas": f["file_name"]}
 
 
-HANDLERS = {"baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+HANDLERS = {"volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}
