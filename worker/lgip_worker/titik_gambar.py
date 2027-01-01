@@ -1,6 +1,7 @@
 """Pembaca titik rencana (v3.34.0, diperluas v3.35.0): label E dan N pada gambar Engineering menjadi daftar titik stakeout.
 
 Koordinat diambil dari angka yang tertulis, lalu dicocokkan dengan ujung garis penunjuknya. Simbol sejenis yang tidak berlabel ikut dilaporkan sebagai usulan.
+v3.35.1: pada unsur grading, elevasi jalan adalah grading level (subgrade) yang tertulis di gambar grading; elevasi dinding dari typical section adalah estimasi.
 v3.35.0: spot elevation centerline jalan (finish dan subgrade), spot elevation sudut blok kavling, laporan stasiun, dan garis boundary dinding perimeter dengan elevasi dari typical section.
 """
 from __future__ import annotations
@@ -347,6 +348,12 @@ def baca_titik(berkas: list, unsur: str | None = None) -> dict:
     for t in sorted(KV, key=lambda t: (-t["n"], t["e"])):
         b = min(((math.dist(u[1:], (t["e"], t["n"])), u[0]) for u in PL), default=None); nm = _singkat(b[1]) if b and b[0] <= 60 else "GL"
         hitung["#" + nm] += 1; t.update(no=f"{nm}-G{hitung['#' + nm]:02d}", cara="elevasi", label=f"spot elevation kavling {t['z']:.3f}"); T[("spot", t["no"])] = t
+    if unsur == "GRD":      # v3.35.1: finish grading hanya dari gambar grading. Jalan memakai grading level (subgrade) yang tertulis, tanpa angka hitungan
+        for t in STAS + JL:
+            spot_ = t["cara"] == "elevasi" or t.get("spot"); fin = t["z"] if spot_ else None
+            gl = t["il"] if spot_ or arti == "subgrade" else t["z"]
+            t.update(z=gl, il=None, label=t["label"].split(", ")[0] + (f", grading level jalan {gl:.3f}" if gl is not None else ", grading level tidak tertulis") + (f" (finish jalan {fin:.3f} hanya keterangan)" if fin is not None else ""))
+        tebal = None
     W = dinding(GR, STAS, SEKSI, GRB[:1]) if pagar and GR else None
     P = list(T.values())
     if W:      # sudut boundary menggantikan laporan stasiun dan label sudut pada letak yang sama
@@ -398,7 +405,7 @@ def baca_titik(berkas: list, unsur: str | None = None) -> dict:
     except TypeError:
         P.sort(key=lambda t: t["no"])
     return {"titik": P, "simbol": sorted(usul, key=lambda u: (u["e"], u["n"])) + sorted(elevasi, key=lambda u: (u["blok"], u["e"], u["n"])), "geser": geser[:50], "berkas": [n for n, _ in berkas],
-            "ringkas": {"titik": len(P), "elevasi_atas": sum(t["z"] is not None for t in P), "elevasi_dasar": sum(t["il"] is not None for t in P), "simbol": len(usul), "elevasi_rencana": len(elevasi), "stasiun": sum(t["cara"] == "stasiun" for t in P), "jalan": len(JLS), "kavling": len(KV), "subgrade": sum(t["il"] is not None for t in JLS), "tebal": tebal, "arti_stasiun": arti, "jauh_as": sorted(t["no"] for t in JL if t["ke_as"] > 0.25), "tanpa_tanda": lepas,
+            "ringkas": {"titik": len(P), "elevasi_atas": sum(t["z"] is not None for t in P), "elevasi_dasar": sum(t["il"] is not None for t in P), "simbol": len(usul), "elevasi_rencana": len(elevasi), "stasiun": sum(t["cara"] == "stasiun" for t in P), "jalan": len(JLS), "kavling": len(KV), "subgrade": sum((t["z"] if unsur == "GRD" else t["il"]) is not None for t in JLS), "tebal": tebal, "arti_stasiun": arti, "jauh_as": sorted(t["no"] for t in JL if t["ke_as"] > 0.25), "tanpa_tanda": lepas,
                         "batas": {k: v for k, v in W.items() if k != "titik"} if W else None, "ganda": sorted({t["ganda"] for t in P if t.get("ganda")}), "elevasi_beda": sorted({t["no"] for t in P if t.get("elevasi_beda")}), "dua_letak": sum(bool(t.get("lain")) for t in P), "tanpa_nomor": sum(bool(t.get("tanpa_nomor")) for t in P)}}
 
 
