@@ -1216,5 +1216,26 @@ def handle_baca_siteplan(job: Job):
     return {**h, "letak": letak, "berkas": f["file_name"]}
 
 
-HANDLERS = {"baca_siteplan": handle_baca_siteplan, "serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+def handle_baca_titik(job: Job):
+    """v3.34.0: label koordinat pada layout plan Engineering dibaca menjadi usulan titik rencana. Penyimpanannya diputuskan di Portal."""
+    from . import titik_gambar as TG
+    from pyproj import Transformer
+    B = [job.read_file(i) for i in job.row["input_file_ids"]]
+    r = job.q1("""select l.name, st_x(p) x, st_y(p) y from design_version v join engineering_design d on d.id = v.design_id join ref_location l on l.id = d.location_id, lateral (select st_transform(coalesce((select st_centroid(b.geom) from blok_batas b where b.location_id = l.id and b.status = 'berlaku' limit 1), st_setsrid(st_makepoint(l.lon, l.lat), 4326)), %s) p) q where v.id = %s""", (job.epsg, job.params["titik"]))
+    try:
+        h = TG.baca_titik([(f["file_name"], d) for f, d in B]); P = h["titik"]; x, y = (sorted(t[k] for t in P)[len(P) // 2] for k in ("e", "n")); letak = "letak blok belum tercatat, jadi posisi gambar belum diperiksa"
+        if r and r["x"] is not None:
+            j = ((x - r["x"]) ** 2 + (y - r["y"]) ** 2) ** 0.5; letak = f"pusat titik {j:.0f} m dari blok"
+            if j > 5000:
+                raise ValueError(f"Titik berada {j / 1000:.1f} km dari blok {r['name']}. Periksa koordinat gambar atau blok yang dipilih.")
+    except ValueError as x:
+        raise JobError(str(x)) from x
+    T = Transformer.from_crs(job.epsg, 4326, always_xy=True)
+    for t in P + h["simbol"]:
+        t["lon"], t["lat"] = (round(v, 8) for v in T.transform(t["e"], t["n"]))
+    k = h["ringkas"]; job.log(f"{k['titik']} titik dari {len(B)} gambar, {k['simbol']} simbol tanpa label; {letak}")
+    return {**h, "letak": letak}
+
+
+HANDLERS = {"baca_titik": handle_baca_titik, "baca_siteplan": handle_baca_siteplan, "serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}
