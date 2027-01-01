@@ -1221,9 +1221,9 @@ def handle_baca_titik(job: Job):
     from . import titik_gambar as TG
     from pyproj import Transformer
     B = [job.read_file(i) for i in job.row["input_file_ids"]]
-    r = job.q1("""select l.name, st_x(p) x, st_y(p) y from design_version v join engineering_design d on d.id = v.design_id join ref_location l on l.id = d.location_id, lateral (select st_transform(coalesce((select st_centroid(b.geom) from blok_batas b where b.location_id = l.id and b.status = 'berlaku' limit 1), st_setsrid(st_makepoint(l.lon, l.lat), 4326)), %s) p) q where v.id = %s""", (job.epsg, job.params["titik"]))
+    r = job.q1("""select l.name, d.unsur, st_x(p) x, st_y(p) y from design_version v join engineering_design d on d.id = v.design_id join ref_location l on l.id = d.location_id, lateral (select st_transform(coalesce((select st_centroid(b.geom) from blok_batas b where b.location_id = l.id and b.status = 'berlaku' limit 1), st_setsrid(st_makepoint(l.lon, l.lat), 4326)), %s) p) q where v.id = %s""", (job.epsg, job.params["titik"]))
     try:
-        h = TG.baca_titik([(f["file_name"], d) for f, d in B]); P = h["titik"]; x, y = (sorted(t[k] for t in P)[len(P) // 2] for k in ("e", "n")); letak = "letak blok belum tercatat, jadi posisi gambar belum diperiksa"
+        h = TG.baca_titik([(f["file_name"], d) for f, d in B], r and r["unsur"]); P = h["titik"] or h["simbol"]; x, y = (sorted(t[k] for t in P)[len(P) // 2] for k in ("e", "n")); letak = "letak blok belum tercatat, jadi posisi gambar belum diperiksa"
         if r and r["x"] is not None:
             j = ((x - r["x"]) ** 2 + (y - r["y"]) ** 2) ** 0.5; letak = f"pusat titik {j:.0f} m dari blok"
             if j > 5000:
@@ -1231,9 +1231,9 @@ def handle_baca_titik(job: Job):
     except ValueError as x:
         raise JobError(str(x)) from x
     T = Transformer.from_crs(job.epsg, 4326, always_xy=True)
-    for t in P + h["simbol"]:
+    for t in h["titik"] + h["simbol"]:
         t["lon"], t["lat"] = (round(v, 8) for v in T.transform(t["e"], t["n"]))
-    k = h["ringkas"]; job.log(f"{k['titik']} titik dari {len(B)} gambar, {k['simbol']} simbol tanpa label; {letak}")
+    k = h["ringkas"]; job.log(f"{k['titik']} titik dari {len(B)} gambar, {k['simbol']} simbol tanpa label, {k['elevasi_rencana']} elevasi rencana; {letak}")
     return {**h, "letak": letak}
 
 
