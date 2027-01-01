@@ -1,0 +1,40 @@
+"""Uji v3.32.0: sumber dan waktu terbit acuan, nama berkas bertanggal, dan unsur desain yang dibuka."""
+import json, os, sys, uuid
+import psycopg
+from psycopg.rows import dict_row
+D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(D, ".."))
+from lgip_worker.core import Config  # noqa: E402
+CFG = Config(); R = []
+def check(n, ok, d=""): R.append(bool(ok)); print(("  LULUS " if ok else "  GAGAL ") + n + (f" — {str(d)[:700]}" if not ok and d != "" else ""), flush=True)
+c = psycopg.connect(CFG.db_url, autocommit=True, row_factory=dict_row).cursor()
+def q(s, a=None): c.execute(s, a); return c.fetchall() if c.description else []
+def one(s, a=None): r = q(s, a); return list(r[0].values())[0] if r else None
+def sup(): c.execute("reset role"); c.execute("select set_config('request.jwt.claim.sub','',false)")
+def as_(u): sup(); c.execute("select set_config('request.jwt.claim.sub',%s,false)", (u,)); c.execute("set role authenticated")
+def fails(s, a=None):
+    try: c.execute(s, a); return ""
+    except psycopg.Error as e: return str(e).split("\n")[0]
+SH, DP, SV, DPL, HD = (str(uuid.uuid4()) for _ in range(5)); sup()
+for u, n, r, g in ((SH, "K SH", "team_leader", 1), (DP, "K DP", "data_processor", 1), (SV, "K SV", "surveyor", 1), (DPL, "K DP lain", "data_processor", 3), (HD, "K Head", "head_geodetic", None)):
+    q("insert into auth.users(id,email,raw_user_meta_data) values (%s,%s,%s)", (u, f"{u[:8]}@uji", json.dumps({"full_name": n}))); q("select set_config('lgip.bypass_guard','on',false)")
+    q("insert into profiles(id,full_name,role,region_id,active) values (%s,%s,%s,%s,true) on conflict (id) do update set role=excluded.role, region_id=excluded.region_id, active=true, full_name=excluded.full_name", (u, n, r, g))
+L = one("select id from ref_location where region_id=1 and kind<>'umum' and status='baku' and active order by code limit 1"); PID = one("select location_project(%s)", (L,)); KD = one("select kode_regional(id,region_id)||'-'||code from ref_location where id=%s", (L,))
+q("delete from location_scope where location_id=%s", (L,)); q("insert into location_scope(location_id,personnel_id,duty) values (%s,%s,'dp')", (L, one("insert into personnel(code,full_name,position,region_id,profile_id) values ('P972','K DP','data_processor',1,%s) returning id", (DP,))))
+A = {x["kode"] for x in q("select kode from ref_design_element where aktif")}; print("== unsur")
+check("Semua unsur gambar dan siteplan dibuka", {"GRD", "INR", "DRN", "SWG", "WS", "ELC", "PJU", "TEL", "LP", "CCTV", "PRM", "DPT", "SPL"} <= A, A); check("Dinding penahan memakai kode DPT", "RTW" not in A and one("select active from ref_job_opsi where grup='object' and kode='DPT'") and not one("select count(*) from ref_job_opsi where kode='RTW' and active"))
+check("DPT punya syarat dan berita acara", one("select count(*) from ref_job_syarat where objek='DPT'") > 0 and one("select count(*) from ref_ba where objek='DPT'") > 0)
+def berkas(nm, fmt="DWG"): return str(one("insert into survey_files(project_id,file_name,format,bucket,storage_path,size_bytes,stage,uploaded_by) values (%s,%s,%s,'raw-survey',%s,10,'raw',%s) returning id", (PID, nm, fmt, f"{PID}/{uuid.uuid4()}", DP)))
+q("set lgip.bypass_guard='off'"); EP = one("select coalesce(utm_epsg, crs_kenal(crs_horizontal)) from projects where id=%s", (PID,)); SB = {"penerbit": "Civil Engineering", "tgl_terbit": "2023-09-15", "status_terbit": "konstruksi", "revisi": "06", "paket": "5. For Construction-230915-Package-05-Sewerage System-Uji-06", "acuan_siteplan": "2023-02-06"}
+def buka(u, b=""): as_(SH); i = str(one("select desain_buka(%s)", (json.dumps({"location_id": str(L), "unsur": u, "bagian": b, "divisi": "Civil Engineering"}),))); sup(); return i
+def isi(D, f, **k): return json.dumps({"design_id": D, "tahap": "pengembangan", "epsg": EP, "berkas": [{"file_id": x, "peran": "lampiran"} for x in f], "ajukan": True} | k)
+AJ = "select desain_ajukan(%s)"; nm = lambda i: one("select std_name from survey_files where id=%s", (i,)); D1 = buka("SWG"); f1, f2 = berkas("ACAD-SWG-UJI-DD-007.dwg"), berkas("ACAD-SWG-UJI-DD-008.dwg"); print("== sumber")
+as_(DP); g = fails(AJ, (isi(D1, [f1]),)); check("Tanpa sumber ditolak dengan keterangan jelas", "tanggal terbit" in g, g); g = fails(AJ, (isi(D1, [f1], sumber=SB | {"tgl_terbit": "2099-01-01"}),)); check("Tanggal terbit di masa depan ditolak", "belum terjadi" in g, g); g = fails(AJ, (isi(D1, [f1], sumber=SB | {"penerbit": " "}),)); check("Penerbit kosong ditolak", "penerbit" in g, g)
+r = one(AJ, (isi(D1, [f1, f2], sumber=SB),)); sup(); check("Diajukan", r["status"] == "diajukan", r); check("Nama berkas memuat tanggal terbit dan lembar", [nm(f1), nm(f2)] == [f"12_{KD}-ENG-SWG-P01-REF-230915-{x}_v01.dwg" for x in ("007", "008")], [nm(f1), nm(f2)])
+as_(SH); q("select decide('design_version',%s,'approved',null)", (r["id"],)); B = one("select acuan_sumber_baca(%s)", (D1,))[r["id"]]; check("Sumber terbaca lengkap", (B["tgl_terbit"], B["acuan_siteplan"], B["revisi"], B["oleh"]) == ("2023-09-15", "2023-02-06", "06", "K DP"), B)
+as_(DP); g = fails("select acuan_sumber_isi(%s,%s)", (r["id"], json.dumps(SB))); check("Versi yang sudah diputuskan hanya dibetulkan Section Head", "Section Head" in g, g); as_(SH); q("select acuan_sumber_isi(%s,%s)", (r["id"], json.dumps(SB | {"tgl_terbit": "2023-09-14"}))); sup(); check("Tanggal dibetulkan, nama berkas ikut", "-230914-007_v01" in nm(f1), nm(f1)); check("Nama asli tetap", one("select file_name from survey_files where id=%s", (f1,)) == "ACAD-SWG-UJI-DD-007.dwg")
+D2 = buka("SPL"); f3 = berkas("2023.02.14 Siteplan.dwg"); as_(DP); d = one(AJ, (isi(D2, [f3], ajukan=False, sumber={"penerbit": "Masterplanning"}),)); check("Draf boleh tanpa tanggal", d["status"] == "draf", d); r2 = one(AJ, (isi(D2, [f3], sumber=SB | {"penerbit": "Masterplanning", "tgl_terbit": "2023-02-14", "acuan_siteplan": None}),)); sup(); check("Siteplan berversi di folder 11", nm(f3) == f"11_{KD}-MPL-SPL-P01-REF-230214-LMP_v01.dwg", nm(f3))
+as_(SH); q("select decide('design_version',%s,'approved',null)", (r2["id"],)); K = one("select katalog_blok(%s)", (L,)); check("Siteplan masuk rak Masterplan sebagai berlaku", any(x["rak"] == "masterplan" and x["status"] == "berlaku" for x in K["isi"])); check("Siteplan baru tidak menggugurkan desain bertanggal lain", any(x["rak"] == "engineering" and x["status"] == "berlaku" for x in K["isi"]))
+print("== cari berkas"); C = one("select berkas_cari(%s)", (json.dumps({"loc": str(L), "q": "swg 007"}),))["baris"]; check("Sumber dan waktu terbit ikut", len(C) == 1 and (C[0]["terbit"], C[0]["penerbit"], C[0]["status_terbit"], C[0]["siteplan"]) == ("2023-09-14", "Civil Engineering", "konstruksi", "2023-02-06"), C)
+sup(); J = str(one("insert into assignments(project_id,location_id,title,assigned_to,work_date,due_date,status,job_approval,category,klas,tipe,objek) values (%s,%s,'Uji',%s,current_date,current_date,'planned','approved','lapangan','ENG','SM','SWG') returning id", (PID, L, SV))); q("insert into survey_files(project_id,file_name,format,bucket,storage_path,stage,assignment_id,peran,survey_date,uploaded_by) values (%s,'ukur.csv','CSV','raw-survey',%s,'raw',%s,'ukur','2026-12-20',%s)", (PID, f"x/{uuid.uuid4()}", J, SV)); as_(SH); C = one("select berkas_cari(%s)", (json.dumps({"loc": str(L), "jenis": "UKR"}),))["baris"]; check("Data lapangan membawa tanggal ukur", C and C[0]["diukur"] == "2026-12-20" and "terbit" not in C[0], C)
+print("== hak"); as_(DPL); g = fails("select acuan_sumber_isi(%s,%s)", (r2["id"], json.dumps(SB))); check("Wilayah lain ditolak", "wilayah" in g, g); check("Wilayah lain tidak membaca sumbernya", one("select acuan_sumber_baca(%s)", (D1,)) == {}); as_(SV); check("Surveyor ditolak", "belum dibuka" in fails("select acuan_sumber_baca()")); check("Tabel tidak bisa dibaca langsung", "permission denied" in fails("select * from acuan_sumber")); as_(HD); check("Head membaca sumber", r["id"] in one("select acuan_sumber_baca()")); sup()
+print(f"HASIL {sum(R)}/{len(R)}"); sys.exit(0 if all(R) else 1)
