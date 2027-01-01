@@ -1474,7 +1474,7 @@ Riwayat|History
 Rotasi|Rotation
 Rotasi tim|Team rotation
 Ruang kendali|Control room
-Ruang Olah|Processing Room
+Ruang job|Processing Room
 Per job|Per job
 Rusak|Damaged
 Sakit|Sick

@@ -927,6 +927,28 @@ def handle_serah_lahan(job: Job):
     return {"petak": len(P), **jml, "ringkasan": f"{len(P)} petak dinilai: {jml['siap']} siap, {jml['perbaikan']} perlu perbaikan, {jml['belum']} belum bisa diputuskan"}
 
 
+def handle_parameter_lahan(job: Job):
+    """Paket 2 Landbank: elevasi, lereng, genangan, dan luas bersih untuk satu lembar parameter."""
+    from . import lahan as H
+    u = job.q1("select z.*, b.location_id lok from landbank_lembar z join blok_batas b on b.id = z.batas_id where z.id=%s", (job.params["lembar_id"],))
+    if not u:
+        raise JobError("Lembar parameter tidak ditemukan")
+    if str(u["job_id"]) != str(job.id):
+        return {"ringkasan": "Dilewati: sudah ada hitungan yang lebih baru"}
+    s, tin = load_surface(job, job.params["surface_id"])
+    ep, a = s["crs_epsg"] or job.epsg, u["aturan"]
+    g = job.q1("""select st_astext(st_transform(b.geom, %s)) g, (select st_astext(st_buffer(st_union(st_transform(st_makevalid(f.geom), %s)), %s)) from spatial_features f join spatial_layers y on y.id = f.layer_id
+                   where y.category = 'sungai_sempadan' and f.geom && st_expand(b.geom, 0.01)) sp from blok_batas b where b.id = %s""", (ep, ep, float(a["sempadan_m"]), u["batas_id"]))
+    job.progress(25, "Menghitung lereng dan genangan")
+    try:
+        o, bentuk = H.medan(tin, swkt.loads(g["g"]), a, swkt.loads(g["sp"]) if g["sp"] else None)
+    except ValueError as ex:
+        raise JobError(str(ex)) from ex
+    t = _tf(ep, 4326)
+    job.exec("update landbank_lembar set medan=%s, medan_geom=%s where id=%s and job_id=%s", (json.dumps(o), json.dumps(H.geojson(bentuk, t.transform)), u["id"], job.id))
+    return {"lembar_id": str(u["id"]), "ringkasan": f"Lereng rata-rata {o['lereng']['rata']}%, genangan {o['genangan']['luas_m2']} m², luas bersih {o['bersih']['persen']}%"}
+
+
 # ===========================================================================
 # CIVIL 3D — paket keluar & impor hasil desain
 # ===========================================================================
@@ -1237,5 +1259,5 @@ def handle_baca_titik(job: Job):
     return {**h, "letak": letak}
 
 
-HANDLERS = {"baca_titik": handle_baca_titik, "baca_siteplan": handle_baca_siteplan, "serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+HANDLERS = {"parameter_lahan": handle_parameter_lahan, "baca_titik": handle_baca_titik, "baca_siteplan": handle_baca_siteplan, "serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}

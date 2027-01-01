@@ -1,9 +1,9 @@
 // =====================================================================
-// LINTANG Android v0.6.0 — menu dan tombol mengikuti peran dan SOW; Ruang Olah per job
+// LINTANG Android v0.6.0 — menu dan tombol mengikuti peran dan SOW; Ruang job per job
 //   PIC Surveyor : terima, ukur, kirim data (termasuk titik rencana), ajukan selesai — SOW 05, 06, 11, 14
 //   Asisten      : instruksi dan laporan harian; kirim data hanya bila ditunjuk sebagai PIC job
-//   Data Processing : terima data, Ruang Olah, instrumen, laporan — SOW 02, 05, 06, 08, 09, 10, 11, 14
-//   Section Head : semua; modul data diringkas menjadi Ruang Olah, Data Proyek, Peta & Layer
+//   Data Processing : terima data, Ruang job, instrumen, laporan — SOW 02, 05, 06, 08, 09, 10, 11, 14
+//   Section Head : semua; modul data diringkas menjadi Ruang job, Data Proyek, Peta & Layer
 // =====================================================================
 const mySow = () => F.scope?.sow || [], sowOk = (...c) => group() === 'sh' || !mySow().length || c.some(x => mySow().includes(x)), isAst = () => F.me?.role === 'asisten_surveyor', isPic = a => a.assigned_to === F.me.id;
 const RENC = ['stake_out','bouwplank','as_built','verifikasi'];
@@ -16,8 +16,8 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 // ---------- tab menurut peran & SOW ----------
 const _bt60 = buildTabs;
 buildTabs = function () { const r = F.me.role;
-  TABS.dp = [['dphome','⌂','Beranda'], ...(sowOk('05','06','11','14') ? [['inbox','⇩','Data Masuk']] : []), ['room','⛰','Ruang Olah'], ['alat','⌖','Instrumen'], ['dpreport','✎','Lapor']];
-  TABS.sh = [['shhome','⌂','Beranda'],['room','⛰','Ruang Olah'],['wo','☰','Job'],['setujui','✓','Setujui'],['modul','▦','Modul']];
+  TABS.dp = [['dphome','⌂','Beranda'], ...(sowOk('05','06','11','14') ? [['inbox','⇩','Data Masuk']] : []), ['room','⛰','Ruang job'], ['alat','⌖','Instrumen'], ['dpreport','✎','Lapor']];
+  TABS.sh = [['shhome','⌂','Beranda'],['room','⛰','Ruang job'],['wo','☰','Job'],['setujui','✓','Setujui'],['modul','▦','Modul']];
   TABS.field = [['home','⌂','Beranda'],['tasks','☰','Job'], ...(r === 'surveyor' || F.astPic ? [['send','⇪','Kirim Data']] : []), ['lapor','✎','Laporan'],['tools','▦','Tools']];
   _bt60(); document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.t === F.tab)); };
 const _rd60 = refreshData;
@@ -68,12 +68,12 @@ window.kir6 = () => { const R = F.R, P = olah6(R), O = (R.berkas || []).filter(f
 window.lap6 = async h => { const P = h ? [] : await q(sb.rpc('job_points', {p:F.R.id})); $('#app').innerHTML = `` + card(`<div style="font-weight:700;font-size:18px">${esc(h ? 'Hasil hitung' : LAPORAN.JUDUL[F.R.type] || 'Laporan hasil')}</div><div class="mono muted">${esc(F.R.code)}</div><div class="lap6">${h ? LAPORAN.hasil(F.R, F.H) : LAPORAN.badan(F.R, F.H, P)}</div>`) + (h ? '' : none('Cetak dan simpan PDF tersedia di Portal.')); scrollTo(0, 0); };
 VIEWS.olah = async () => { F.room = null; await show('room'); };
 window.autoOlah = window.olahForm = async hid => { const h = (await cacheGet('inbox') || []).find(x => x.id === hid); if (!h) return show('room'); F.room = h.assignment_id; show('room'); };
-{ const ib = VIEWS.inbox; VIEWS.inbox = async () => { await ib(); document.querySelectorAll('#app button[onclick^="olahForm("]').forEach(b => { b.textContent = 'Buka Ruang Olah'; }); }; const _ha = window.hoAct; window.hoAct = async (...a) => { const r = F.tab === 'room' && F.room; await _ha(...a); if (r && a[0] === 'receive') { F.room = r; show('room'); } }; }
+{ const ib = VIEWS.inbox; VIEWS.inbox = async () => { await ib(); document.querySelectorAll('#app button[onclick^="olahForm("]').forEach(b => { b.textContent = 'Buka Ruang job'; }); }; const _ha = window.hoAct; window.hoAct = async (...a) => { const r = F.tab === 'room' && F.room; await _ha(...a); if (r && a[0] === 'receive') { F.room = r; show('room'); } }; }
 { const sho = show; show = async function (t) { if (t === 'olah') t = 'room'; const nav = window.event?.target?.closest?.('#tabs a'); if (nav && t === 'room') F.room = null; return sho(t); }; }
 
 // ---------- Section Head: modul data diringkas ----------
 ['repo','qa','prod','ter','pj','ana','ol','mutu','eng'].forEach(k => delete MOD[k]); MOD.prj[0] = 'Data Proyek'; MOD.prj[1] = 'Data & hasil'; MOD.lay[0] = 'Peta & Layer'; MOD.lay[1] = 'Data & hasil';
-{ const m = {...MOD}; Object.keys(MOD).forEach(k => delete MOD[k]); let ok = false; for (const [k, v] of Object.entries(m)) { if (!ok && v[1] === 'Data & hasil') { MOD.room = ['Ruang Olah','Data & hasil','room']; ok = true; } MOD[k] = v; } const p = MOD.prj[3]; MOD.prj[3] = r => p(r).replace('· progres', `· ${r.boundary_geojson ? `batas ${nf(r.planned_area_ha, 2)} ha` : '<b>batas belum ada</b>'} · progres`); }
+{ const m = {...MOD}; Object.keys(MOD).forEach(k => delete MOD[k]); let ok = false; for (const [k, v] of Object.entries(m)) { if (!ok && v[1] === 'Data & hasil') { MOD.room = ['Ruang job','Data & hasil','room']; ok = true; } MOD[k] = v; } const p = MOD.prj[3]; MOD.prj[3] = r => p(r).replace('· progres', `· ${r.boundary_geojson ? `batas ${nf(r.planned_area_ha, 2)} ha` : '<b>batas belum ada</b>'} · progres`); }
 FLOW.forEach(f => { if (/^m:(qa|ter|repo)$/.test(f[2])) f[2] = 'room'; });
 MOD.alur = ['Alur terintegrasi','Alur kerja','alur'];
 

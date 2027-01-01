@@ -19,24 +19,25 @@ const bacaGeojson292 = teks => { let j; try { j = JSON.parse(teks); } catch { th
   if (!F.length) throw new Error('GeoJSON tidak berisi Polygon'); if (F.length > 1) throw new Error(`GeoJSON berisi ${F.length} poligon. Satu berkas untuk satu blok; pisahkan dulu atau gabungkan menjadi satu MultiPolygon.`); return F[0]; };
 
 // ---------- masukan batas ----------
-window.masuk292 = lokId => { const L = (S.locAll || S.loc || []).filter(l => l.active !== false && l.area_code).sort((a, b) => (a.id_lokasi || a.code).localeCompare(b.id_lokasi || b.code)), l0 = L.find(l => l.id === lokId);
+window.masuk292 = (lokId, siap) => { const L = (S.locAll || S.loc || []).filter(l => l.active !== false && l.area_code).sort((a, b) => (a.id_lokasi || a.code).localeCompare(b.id_lokasi || b.code)), l0 = L.find(l => l.id === lokId);
   form('Masukkan batas blok', [
     {n:'blok', l:'Blok', type:'select', req:1, v:lokId || '', opts:L.map(l => [l.id, `${l.id_lokasi || l.code} · ${l.name}`])},
     {type:'row', items:[{n:'kelas', l:'Kelas batas', type:'select', req:1, v:'B', opts:B292.K.filter(k => k.aktif && k.kode !== 'S').map(k => [k.kode, `${k.kode} · ${k.nama}`])}, {n:'metode', l:'Cara diperoleh', type:'select', req:1, v:'gnss_rtk', opts:MT292}]},
-    {type:'row', items:[{n:'tanggal', l:'Tanggal ukur (wajib untuk kelas A dan B)', type:'date'}, {n:'epsg', l:'Kode EPSG koordinat', v:l0?.utm_epsg || 32748, req:1}]},
+    {type:'row', items:[{n:'tanggal', l:'Tanggal ukur (wajib untuk kelas A dan B)', type:'date'}, {n:'epsg', l:siap ? 'Koordinat tersimpan, EPSG' : 'Kode EPSG koordinat', v:siap ? 4326 : l0?.utm_epsg || 32748, req:1}]},
     {type:'row', items:[{n:'job', l:'Kode job sumber (bila ada)'}, {n:'teliti', l:'Ketelitian (m), kosongkan untuk acuan kelas'}]},
-    {n:'berkas', l:'Berkas sudut batas (.csv, .txt) atau poligon (.geojson)', type:'file', accept:'.csv,.txt,.geojson,.json'},
-    {n:'teks', l:'Atau tempel daftar sudut: no, nama, x, y, z (satu sudut per baris, berurutan mengelilingi batas)', type:'textarea', rows:6},
+    ...(siap ? [{type:'html', html:`<p class="note">Batas dari ${esc(siap.berkas)} (${esc(siap.format)}): ${siap.geom.coordinates.length} bagian, ${siap.L.reduce((a, q) => a + q.sudut, 0)} sudut. Sistem koordinat berkas EPSG:${siap.epsg}, sudah diubah ke lintang bujur.</p>`}] : [{n:'berkas', l:'Berkas sudut batas (.csv, .txt) atau poligon (.geojson). Untuk DXF, KML, SHP, atau LandXML pakai tombol Batas dari berkas.', type:'file', accept:'.csv,.txt,.geojson,.json'},
+    {n:'teks', l:'Atau tempel daftar sudut: no, nama, x, y, z (satu sudut per baris, berurutan mengelilingi batas)', type:'textarea', rows:6}]),
     {n:'catatan', l:'Catatan', type:'textarea', rows:2}],
-  async v => { const l = L.find(x => x.id === v.blok), f = v.berkas?.[0], isi = f ? await f.text() : v.teks, p = {blok:l.id_lokasi || l.code, kelas:v.kelas, metode:v.metode, tanggal_ukur:v.tanggal, epsg:Number(v.epsg), job:v.job, ketelitian_m:v.teliti, catatan:v.catatan, berkas:f?.name || null};
+  async v => { const l = L.find(x => x.id === v.blok), f = v.berkas?.[0], isi = siap ? 'siap' : f ? await f.text() : v.teks, p = {blok:l.id_lokasi || l.code, kelas:v.kelas, metode:v.metode, tanggal_ukur:v.tanggal, epsg:Number(v.epsg), job:v.job, ketelitian_m:v.teliti, catatan:[v.catatan, siap && siap.epsg !== 4326 && `Koordinat berkas EPSG:${siap.epsg}`].filter(Boolean).join('. '), berkas:siap?.berkas || f?.name || null}; if (siap) p.epsg = 4326;
     if (!isi || !String(isi).trim()) throw new Error('Pilih berkas atau tempel daftar sudut');
     if ('AB'.includes(p.kelas) && !p.tanggal_ukur) throw new Error('Kelas A dan B memerlukan tanggal ukur');
     if ('AB'.includes(p.kelas) && !['gnss_rtk', 'gnss_statik', 'total_station'].includes(p.metode)) throw new Error('Kelas A dan B hanya untuk batas yang diukur GNSS atau total station');
     if (!Number.isInteger(p.epsg)) throw new Error('Kode EPSG harus angka, misalnya 32748 untuk UTM 48S atau 4326 untuk lintang bujur');
-    if (f && /\.(geo)?json$/i.test(f.name) || String(isi).trim().startsWith('{')) p.geojson = bacaGeojson292(isi); else p.titik = bacaTitik292(isi);
+    if (siap) p.geojson = siap.geom; else if (f && /\.(geo)?json$/i.test(f.name) || String(isi).trim().startsWith('{')) p.geojson = bacaGeojson292(isi); else p.titik = bacaTitik292(isi);
     const {data, error} = await sb.rpc('batas_masuk', {p}); if (error) throw new Error(error.message);
-    const t = (data.temuan || []).filter(x => x.tingkat !== 'catatan'); toast(`Draf versi ${data.versi} tersimpan: ${ha292(data.luas_m2)} ha, ${data.jumlah_titik} sudut${t.length ? `, ${t.length} temuan` : ', tanpa temuan'}`); await go('batas292'); }, 'Simpan sebagai draf');
-  const sb0 = $('#f_blok'); if (sb0) sb0.onchange = () => { const e = L.find(x => x.id === sb0.value)?.utm_epsg; if (e) $('#f_epsg').value = e; }; };
+    const t = (data.temuan || []).filter(x => x.tingkat !== 'catatan'); toast(`Draf versi ${data.versi} tersimpan: ${ha292(data.luas_m2)} ha, ${data.jumlah_titik} sudut${t.length ? `, ${t.length} temuan` : ', tanpa temuan'}`); await go(S.page === 'landbank3400' ? 'landbank3400' : 'batas292'); }, 'Simpan sebagai draf');
+  const sb0 = $('#f_blok'); if (sb0 && !siap) sb0.onchange = () => { const e = L.find(x => x.id === sb0.value)?.utm_epsg; if (e) $('#f_epsg').value = e; }; };
+window.berkas292 = async lokId => { if (!B292.K.length) B292.K = await run(sb.from('ref_kelas_batas').select('*').order('urut')); const e = (S.locAll || S.loc || []).find(l => l.id === (lokId || V3381?.f.loc))?.utm_epsg || 32748, h = await ambilArea3390('Batas blok dari berkas', {epsg:e, ukur:e}); if (h) setTimeout(() => masuk292(lokId || V3381?.f.loc || '', h), 0); };
 window.sahkan292 = async (id, setuju) => { const f = B292.F.find(x => x.properties.id === id)?.properties; if (!f) return; const t = tm292(f);
   form(setuju ? 'Sahkan batas' : 'Tolak batas', [{n:'alasan', l:setuju ? `Catatan pengesahan${t.length ? ` (ada ${t.length} temuan: ${t.map(x => x.pesan).join('; ')})` : ''}` : 'Alasan penolakan', type:'textarea', rows:3, req:!setuju || t.length ? 1 : 0}],
     async v => { const {error} = await sb.rpc('batas_sahkan', {p_id:id, p_setuju:setuju, p_alasan:v.alasan}); if (error) throw new Error(error.message); toast(setuju ? `Batas ${f.id_lokasi || f.kode} berlaku` : 'Draf ditolak'); await go('batas292'); }, setuju ? 'Sahkan' : 'Tolak'); };
@@ -70,7 +71,7 @@ const peta292 = (m, F) => { const el = m.querySelector('#pt292'); if (!el || typ
 
 PAGES.batas292 = async m => { B292.peta = null;
   m.innerHTML = `<h1>Batas blok</h1><div class="sub">Batas tiap blok sebagai poligon berversi dengan kelas mutu. Data masuk sebagai draf, diperiksa otomatis, lalu disahkan Section Head. Luas dihitung sendiri dari poligon.</div>
-    <div class="toolbar">${boleh292() ? '<button onclick="masuk292()">Masukkan batas</button>' : ''}<button class="ghost" onclick="templat292()">Unduh templat sudut (CSV)</button><button class="ghost" onclick="semua292()">Unduh semua batas (GeoJSON)</button></div>
+    <div class="toolbar">${boleh292() ? '<button onclick="berkas292()">Batas dari berkas</button><button class="ghost" onclick="masuk292()">Ketik sudut batas</button>' : ''}<button class="ghost" onclick="templat292()">Unduh templat sudut (CSV)</button><button class="ghost" onclick="semua292()">Unduh semua batas (GeoJSON)</button></div>
     <div id="rk292"><div class="muted">Memuat…</div></div><div id="df292"></div>
     <div class="card"><div class="lg292">${Object.entries(WK292).map(([k, w]) => `<span><i style="background:${w}"></i>${k}</span>`).join('')}<span><i class="dr"></i>Draf</span></div><div id="pt292" class="pt292" role="img" aria-label="Peta batas blok"></div></div>
     <div class="card" id="tb292"></div><div class="card kk292" id="kk292"></div>`;

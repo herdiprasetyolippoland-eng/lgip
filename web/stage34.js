@@ -427,7 +427,7 @@ PAGES.analysis = async m => {
     map.on(L.Draw.Event.CREATED, e => { drawn.clearLayers(); drawn.addLayer(e.layer); }); }
   $('#sa_run').onclick = async () => {
     let r;
-    if (kind === 'measure') { const gj = drawn.toGeoJSON().features[0]; if (!gj) return toast('Gambar geometri dulu', true); r = await run(sb.rpc('sa_measure', {p_project:pid, p_geojson:gj})); }
+    if (kind === 'measure') { const gj = drawn.toGeoJSON(false).features[0]; if (!gj) return toast('Gambar geometri dulu', true); r = await run(sb.rpc('sa_measure', {p_project:pid, p_geojson:gj})); }
     else if (kind === 'boundary_compare') r = await run(sb.rpc('sa_boundary_compare', {p_project:pid, p_ref_feature:+$('#sa_f1').value, p_survey_feature:$('#sa_f2').value ? +$('#sa_f2').value : null}));
     else if (kind === 'landuse') r = await run(sb.rpc('sa_landuse', {p_project:pid, p_layer:$('#sa_l1').value, p_attr:$('#sa_attr').value || null}));
     else if (kind === 'buffer') r = await run(sb.rpc('sa_buffer', {p_project:pid, p_layer:$('#sa_l1').value, p_distance:+$('#sa_d').value}));

@@ -22,6 +22,7 @@ tim|Anggota, hak akses, wilayah kerja, alat, KPI, dan cuti.
 standar|Data induk, kode titik, riwayat, dan kesehatan sistem.
 home|Ringkasan hari ini: job berjalan, hal yang menunggu tindakan, dan kegiatan tim.
 cc_overview|Ruang kendali: peta job aktif, peringatan, kesiapan tim, dan keputusan yang menunggu.
+landbank3400|Batas dan lembar parameter geospasial tiap blok: ukuran, jarak, tumpang tindih, lereng, dan genangan.
 workorders|Permintaan pekerjaan yang masuk. Dari sini Work Order dijadikan job.
 blok|Daftar blok beserta titik koordinat dan batasnya.
 prjdata|Data tiap proyek dan batas lahannya.
