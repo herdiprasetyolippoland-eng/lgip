@@ -1,4 +1,5 @@
 -- Pembatal skrip 95: menghapus modul Owner Estimate dan opname beserta isinya. Tabel dan fungsi lama tidak tersentuh.
+-- Bila skrip 96 sudah terpasang, jalankan batal_96.sql lebih dulu.
 begin;
 delete from processing_jobs where kind = 'volume_tanah';
 drop function if exists oe_simpan(jsonb), oe_ajukan(uuid), oe_putuskan(uuid, boolean, text, text, text), opname_simpan(jsonb), opname_klaim(uuid, text, numeric, numeric, text), opname_sepakati(uuid, text), volume_data(uuid), volume_datum_sintetis(uuid), volume_batas_beda(uuid, text), volume_antre(uuid, uuid);

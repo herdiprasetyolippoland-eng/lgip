@@ -852,9 +852,17 @@ def handle_volume_tanah(job: Job):
     job.progress(30, "Menghitung volume")
     a, luas = oe["aturan"], batas.area
     a_sesuai = float(a["ambang_m"])
+    # boundary: disalin dari petak_lahan saat Owner Estimate dihitung, lalu dipakai ulang oleh semua opnamenya
+    ada = job.q1("select to_regclass('public.volume_oe_petak') is not null ada")["ada"]
+    if ada and not op:
+        job.exec("delete from volume_oe_petak where oe_id=%s", (oe["id"],))
+        job.exec("""insert into volume_oe_petak (oe_id, petak_id, kode, jenis, nama, geom, luas_m2)
+                    select %s, p.id, p.kode, p.jenis, p.nama, p.geom, p.luas_m2 from petak_lahan p, volume_oe e where e.id=%s and p.project_id=e.project_id and p.status='aktif'
+                       and p.geom && e.batas and st_area(st_intersection(p.geom, e.batas)) > 0.5 * st_area(p.geom) and (e.location_id is null or e.location_id=p.location_id) on conflict (oe_id, kode) do nothing""", (oe["id"], oe["id"]))
+    PB = job.q("select id, st_astext(st_transform(geom, %s)) g from volume_oe_petak where oe_id=%s order by kode", (oe["epsg"], oe["id"])) if ada else []
     sr = next(s for s in (2, 4, 5, 8, 10, 16, 20, 40) if luas / s ** 2 <= 20000 or s == 40)
     h = V.hitung(topo, renc, batas, basah, ukur, poli("buka|volume_opname where id=%s", op["id"]) if op else None, poli("dasar_basah|volume_opname where id=%s", op["id"]) if op else None,
-                 kd=float(a["kupas_darat_m"]), rb=float(a["replacement_basah_m"]), ambang=float(a["ambang_m"]), sel=float(a["sel_m"]), ringkas=sr)
+                 kd=float(a["kupas_darat_m"]), rb=float(a["replacement_basah_m"]), ambang=float(a["ambang_m"]), sel=float(a["sel_m"]), ringkas=sr, petak=[swkt.loads(r["g"]) for r in PB] or None)
     if h["cakupan_pct"] <= 0:
         raise JobError("Permukaan tidak menutup area pekerjaan. Periksa batas dan sistem koordinatnya")
     r = h.pop("ringkas")
@@ -876,6 +884,11 @@ def handle_volume_tanah(job: Job):
     ringkas = json.dumps({"z": z, "mutu": mutu, "sel_m": r["sel_m"], "x0": r["x0"], "y0": r["y0"], "nx": int(r["lapis"]["PDo"].shape[1]), "ny": int(r["lapis"]["PDo"].shape[0]),
                           "lapis": {k: b64(np.round(v * 10).astype("<i4")) for k, v in r["lapis"].items() if op is None or not k.endswith("o")}})
     I = h["item"]
+    B = h.pop("petak", None)
+    for r, q in zip(PB, B or []):
+        for k, v in q["item"].items():
+            job.exec("""insert into volume_petak (oe_petak_id, opname_id, item, volume, lewat, luas_m2) values (%s,%s,%s,%s,%s,%s)
+                        on conflict (oe_petak_id, opname_id, item) do update set volume=excluded.volume, lewat=excluded.lewat, luas_m2=excluded.luas_m2""", (r["id"], op["id"] if op else None, k, v["sah"] if op else v["oe"], v["lewat"], v["luas"]))
     if op:
         job.exec("update volume_opname set cakupan_pct=%s, ringkas=%s where id=%s", (h["cakupan_pct"], ringkas, op["id"]))
         for k, v in I.items():
@@ -888,6 +901,30 @@ def handle_volume_tanah(job: Job):
     x, nama = ("sah", f"{oe['kode']} opname {op['urut']}") if op else ("oe", oe["kode"])
     h["ringkasan"] = f"{nama}: galian {I['GAL'][x]:,.0f} m³, timbunan {I['TIM'][x]:,.0f} m³, kupasan {I['KD'][x]:,.0f} m³, replacement {I['RB'][x]:,.0f} m³"
     return h
+
+
+# ===========================================================================
+# SERAH TERIMA LAHAN: titik hasil ukur terhadap rencana di tiap petak (paket 6.3)
+# ===========================================================================
+def handle_serah_lahan(job: Job):
+    from . import serah as H
+    u = job.q1("select * from serah_ukur where id=%s", (job.params["ukur_id"],))
+    if not u:
+        raise JobError("Pengukuran serah terima tidak ditemukan")
+    if u["job_id"] != job.id:
+        return {"ringkasan": "Dilewati: sudah ada hitungan yang lebih baru"}
+    s, renc = load_surface(job, u["rencana_id"])
+    _, ukur = load_surface(job, u["surface_id"])
+    job.progress(30, "Menilai petak")
+    a, jml = u["aturan"], {"siap": 0, "perbaikan": 0, "belum": 0}
+    P = job.q("select id, kode, st_astext(st_transform(geom, %s)) g from petak_lahan where id = any(%s) order by kode", (s["crs_epsg"], u["petak"]))
+    for r in P:
+        h = H.nilai(renc, ukur.xyz, swkt.loads(r["g"]), float(a["naik_mm"]), float(a["turun_mm"]), None if a.get("u_mm") is None else float(a["u_mm"]),
+                    dalam=float(a["dalam_pct"]), cakupan=float(a["cakupan_pct"]), jarak=float(a["jarak_m"]), curam=float(a["lereng_pct"]), tepi=float(a["tepi_m"]))
+        jml[h["hasil"]] += 1
+        job.exec("""insert into serah_petak (ukur_id, petak_id, n, dalam_pct, rata_mm, sd_mm, min_mm, maks_mm, cakupan_pct, u_mm, peil_m, hasil, sebab, titik) values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    on conflict (ukur_id, petak_id) do nothing""", (u["id"], r["id"], h["n"], h["dalam_pct"], h["rata_mm"], h["sd_mm"], h["min_mm"], h["maks_mm"], h["cakupan_pct"], h["u_mm"], h["peil_m"], h["hasil"], h["sebab"], json.dumps(h["titik"])))
+    return {"petak": len(P), **jml, "ringkasan": f"{len(P)} petak dinilai: {jml['siap']} siap, {jml['perbaikan']} perlu perbaikan, {jml['belum']} belum bisa diputuskan"}
 
 
 # ===========================================================================
@@ -1152,5 +1189,5 @@ def handle_baca_gambar(job: Job):
     return {"gambar": g, "letak": letak, "berkas": f["file_name"]}
 
 
-HANDLERS = {"volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+HANDLERS = {"serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}

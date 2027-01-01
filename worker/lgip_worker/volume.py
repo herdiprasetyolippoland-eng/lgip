@@ -30,9 +30,10 @@ def _dalam(g, X, Y, kosong):
     return np.full(X.shape, kosong) if g is None else contains_xy(g, X, Y)
 
 
-def hitung(topo, rencana, batas, basah=None, ukur=None, buka=None, dasar_basah=None, kd=0.10, rb=0.50, ambang=0.05, sel=0.5, ringkas=None, baris=256) -> dict:
+def hitung(topo, rencana, batas, basah=None, ukur=None, buka=None, dasar_basah=None, kd=0.10, rb=0.50, ambang=0.05, sel=0.5, ringkas=None, baris=256, petak=None) -> dict:
     """topo, rencana, ukur: TIN. batas, basah, buka, dasar_basah: poligon dalam CRS yang sama. ukur None = Owner Estimate.
-    buka = area yang sudah dibersihkan dan dikupas; dasar_basah = area basah yang galian tanah lunaknya sudah diukur."""
+    buka = area yang sudah dibersihkan dan dikupas; dasar_basah = area basah yang galian tanah lunaknya sudah diukur.
+    petak = daftar poligon boundary (pulau kavling, jalan); tiap sel masuk ke boundary pertama yang memuat pusatnya, jadi jumlah semua boundary dan sisanya tepat sama dengan total."""
     for g in (batas, basah, buka, dasar_basah):
         if g is not None:
             prepare(g)
@@ -41,6 +42,11 @@ def hitung(topo, rencana, batas, basah=None, ukur=None, buka=None, dasar_basah=N
     nx, ny = math.ceil((x1 - x0) / sel), math.ceil((y1 - y0) / sel)
     A = sel * sel
     H = {k: dict(oe=0.0, sah=0.0, lewat=0.0, luas=0.0) for k in ITEM}
+    np_ = len(petak or [])
+    HP = {k: np.zeros((np_ + 1, 4)) for k in ITEM}
+    LP = np.zeros(np_ + 1)
+    for g in petak or []:
+        prepare(g)
     luas = tutup = basah_gali = darat_gali = 0.0
     f = int(round(ringkas / sel)) if ringkas else 0
     if f:
@@ -55,6 +61,20 @@ def hitung(topo, rencana, batas, basah=None, ukur=None, buka=None, dasar_basah=N
         if not d.any():
             continue
         luas += float(d.sum() * A)
+        lab = None
+        if petak is not None:
+            lab = np.full(X.shape, np_)
+            for i, g in enumerate(petak):
+                gx0, gy0, gx1, gy1 = g.bounds
+                if gy1 < ys[0] or gy0 > ys[-1]:
+                    continue
+                u0, u1 = np.searchsorted(ys, [gy0, gy1]); v0, v1 = np.searchsorted(xs, [gx0, gx1])
+                if u0 == u1 or v0 == v1:
+                    continue
+                sub = lab[u0:u1, v0:v1]
+                sub[(sub == np_) & contains_xy(g, X[u0:u1, v0:v1], Y[u0:u1, v0:v1])] = i
+            LP += np.bincount(lab[d], minlength=np_ + 1) * A
+            lab = lab.ravel()
         zt, zr = topo.z_at(X, Y), rencana.z_at(X, Y)
         d &= np.isfinite(zt) & np.isfinite(zr)
         zt, zr = np.where(d, zt, 0.0), np.where(d, zr, 0.0)
@@ -89,6 +109,10 @@ def hitung(topo, rencana, batas, basah=None, ukur=None, buka=None, dasar_basah=N
                 H[k]["luas"] += float((S[k] > 0).sum() * A)
                 if k in Le:
                     H[k]["lewat"] += float(Le[k].sum() * A)
+            if lab is not None:
+                for c, q in ((0, O[k]), (1, S and S[k]), (2, Le and Le.get(k)), (3, S and (S[k] > 0))):
+                    if q is not None:
+                        HP[k][:, c] += np.bincount(lab, weights=np.asarray(q, "float64").ravel(), minlength=np_ + 1) * A
         if f:
             for k in ITEM:
                 for n, q in ((k + "o", O[k]), (k + "s", S and S[k]), (k + "l", Le and Le.get(k))):
@@ -98,6 +122,8 @@ def hitung(topo, rencana, batas, basah=None, ukur=None, buka=None, dasar_basah=N
                     t = np.add.reduceat(np.add.reduceat(q.astype("float64"), np.arange(0, len(ys), f), 0), np.arange(0, nx, f), 1)
                     L[n][i0:i1 + 1] += (t * A).astype("float32")
     o = {"item": H, "luas_m2": luas, "cakupan_pct": 100 * tutup / luas if luas else 0.0, "basah_rencana_galian_m2": basah_gali, "darat_rencana_galian_m2": darat_gali, "aturan": {"kupas_darat_m": kd, "replacement_basah_m": rb, "ambang_m": ambang, "sel_m": sel}}
+    if petak is not None:
+        o["petak"] = [{"luas": float(LP[i]), "item": {k: dict(zip(("oe", "sah", "lewat", "luas"), map(float, HP[k][i]))) for k in ITEM}} for i in range(np_ + 1)]   # yang terakhir: di luar semua boundary
     if f:
         o["ringkas"] = {"sel_m": ringkas, "x0": x0, "y0": y0, "lapis": L}
     return o
