@@ -8,7 +8,9 @@ cd "$(dirname "$0")/../.."
 PG=${LGIP_UJI_PG:-postgresql://postgres:postgres@127.0.0.1:5432}; PY=${PYTHON:-python}; TPL=lgip_uji_tpl; SIMPAN=$(mktemp -d); gagal=0
 q() { psql "$PG/$1" -X -q -v ON_ERROR_STOP=1 "${@:2}"; }
 echo "== Membangun database dari skrip di repo"
-q postgres -c "drop database if exists $TPL" -c "create database $TPL" || exit 1
+# urutan huruf disamakan dengan Supabase dan GitHub (en_US). Tanpa ini nama berkas bisa berurut lain di laptop dan uji baru gagal di GitHub.
+q postgres -c "drop database if exists $TPL" || exit 1
+q postgres -c "create database $TPL template template0 lc_collate 'en_US.utf8' lc_ctype 'en_US.utf8'" > /dev/null 2>&1 || { echo "  CATATAN urutan huruf en_US tidak tersedia, memakai bawaan server"; q postgres -c "create database $TPL" || exit 1; }
 q $TPL -f worker/tests/tools/tiruan_supabase.sql > /dev/null 2>&1 || { echo "  GAGAL tiruan_supabase.sql"; exit 1; }
 n=0; for f in $(ls supabase/[0-9]*.sql | sort -V); do n=$((n + 1)); q $TPL -f "$f" > /dev/null 2> "$SIMPAN/galat.txt" || { echo "  GAGAL $f: $(grep -m1 ERROR "$SIMPAN/galat.txt")"; exit 1; }; done
 echo "  LULUS $n skrip, migrasi terakhir $(q $TPL -A -t -c 'select max(nomor) from skema_migrasi')"

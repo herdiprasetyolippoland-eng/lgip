@@ -43,9 +43,9 @@ jobs:
           print(f"Pekerjaan antre: {n}")
           open(os.environ["GITHUB_OUTPUT"], "a").write(f"n={n}\n")
           EOF
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.q.outputs.n != '0'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         if: steps.q.outputs.n != '0'
         with:
           python-version: '3.12'

@@ -8,6 +8,18 @@ const baca18 = t => new Map(t.trim().split('\n').map(l => l.split('|')).filter(x
 
 // ---------- menu dan tab: kunci halaman ----------
 const KM18 = new Map(`
+beranda|Yang menunggu tindakan Anda hari ini.
+cc|Keadaan semua job, tim, dan blok.
+minta|Work Order yang masuk dan jadwalnya. Semua pemeriksaan dimulai dari sini.
+job|Job berjalan, data kerjanya, dan laporan harian tim.
+olah|Ruang job, QA/QC, terrain, dan alat hitung.
+setuju|Semua keputusan yang menunggu, beserta checklistnya.
+repo|Semua data menurut blok dan folder, versi, berita acara, dan laporan.
+lahan|Regional, Kawasan, Blok, batas, dan titik kontrol.
+desain|Masterplan, petak, dan gambar Engineering beserta sumbernya.
+bangun|Volume, serah terima lahan, unit bangunan, dan as-built.
+tim|Anggota, hak akses, wilayah kerja, alat, KPI, dan cuti.
+standar|Data induk, kode titik, riwayat, dan kesehatan sistem.
 home|Ringkasan hari ini: job berjalan, hal yang menunggu tindakan, dan kegiatan tim.
 cc_overview|Ruang kendali: peta job aktif, peringatan, kesiapan tim, dan keputusan yang menunggu.
 workorders|Permintaan pekerjaan yang masuk. Dari sini Work Order dijadikan job.

@@ -48,7 +48,7 @@ JOB2 = str(uuid.uuid4()); q("set lgip.bypass_guard='on'"); q("insert into assign
 
 print("== Membuka desain")
 buka = lambda u, **k: (as_(u), fails("select desain_buka(%s::jsonb)", (json.dumps({"location_id": str(L), "unsur": "GRD", "divisi": "Civil Engineering"} | k),)))[1]
-check("Data Processing tidak bisa membuka desain", "wewenang Section Head" in buka(DP)); as_(SH); D = str(one("select desain_buka(%s::jsonb)", (json.dumps({"location_id": str(L), "unsur": "GRD", "divisi": "Civil Engineering"}),))); sup(); d = q("select * from engineering_design where id=%s", (D,))[0]
+check("Surveyor tidak bisa membuka desain", "hanya untuk Section Head" in buka(SV)); as_(SH); D = str(one("select desain_buka(%s::jsonb)", (json.dumps({"location_id": str(L), "unsur": "GRD", "divisi": "Civil Engineering"}),))); sup(); d = q("select * from engineering_design where id=%s", (D,))[0]
 check("Kode dibuat sistem dan terikat pada blok", d["kode"].endswith("-GRD-01") and str(d["project_id"]) == str(PID) and d["kode"].count("-") >= 3, d["kode"]); check("Desain kembar pada blok, unsur, dan bagian yang sama ditolak", "sudah ada" in buka(SH)); check("Bagian lain di blok yang sama mendapat nomor berikutnya", buka(SH, bagian="Tahap 2") == "" and one("select count(*) from engineering_design where kode like %s", (d["kode"][:-2] + "02",)) == 1)
 
 print("== Versi 1: +10,00 m di atas tanah asli +9,00 m")

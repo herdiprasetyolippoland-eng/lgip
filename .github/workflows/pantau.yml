@@ -20,7 +20,7 @@ jobs:
       LGIP_DB_URL: ${{ secrets.LGIP_DB_URL }}
       LGIP_WORKER_GITHUB: ${{ vars.LGIP_WORKER_GITHUB }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Periksa
         run: |
           command -v psql >/dev/null || sudo apt-get install -y -q postgresql-client >/dev/null
