@@ -937,8 +937,10 @@ def handle_parameter_lahan(job: Job):
         return {"ringkasan": "Dilewati: sudah ada hitungan yang lebih baru"}
     s, tin = load_surface(job, job.params["surface_id"])
     ep, a = s["crs_epsg"] or job.epsg, u["aturan"]
-    g = job.q1("""select st_astext(st_transform(b.geom, %s)) g, (select st_astext(st_buffer(st_union(st_transform(st_makevalid(f.geom), %s)), %s)) from spatial_features f join spatial_layers y on y.id = f.layer_id
-                   where y.category = 'sungai_sempadan' and f.geom && st_expand(b.geom, 0.01)) sp from blok_batas b where b.id = %s""", (ep, ep, float(a["sempadan_m"]), u["batas_id"]))
+    # sungai dari layer acuan dan dari data landbank (v3.41.0); sebelum skrip 110 terpasang hanya layer acuan
+    acuan = "landbank_acuan" if job.q1("select to_regclass('public.landbank_acuan') r")["r"] else "(select f.geom, y.category jenis from spatial_features f join spatial_layers y on y.id = f.layer_id)"
+    g = job.q1(f"""select st_astext(st_transform(b.geom, %s)) g, (select st_astext(st_buffer(st_union(st_transform(st_makevalid(f.geom), %s)), %s)) from {acuan} f
+                   where f.jenis = 'sungai_sempadan' and f.geom && st_expand(b.geom, 0.01)) sp from blok_batas b where b.id = %s""", (ep, ep, float(a["sempadan_m"]), u["batas_id"]))
     job.progress(25, "Menghitung lereng dan genangan")
     try:
         o, bentuk = H.medan(tin, swkt.loads(g["g"]), a, swkt.loads(g["sp"]) if g["sp"] else None)
