@@ -10,7 +10,7 @@ q() { psql "$PG/$1" -X -q -v ON_ERROR_STOP=1 "${@:2}"; }
 echo "== Membangun database dari skrip di repo"
 q postgres -c "drop database if exists $TPL" -c "create database $TPL" || exit 1
 q $TPL -f worker/tests/tools/tiruan_supabase.sql > /dev/null 2>&1 || { echo "  GAGAL tiruan_supabase.sql"; exit 1; }
-n=0; for f in $(ls supabase/[0-9]*.sql | sort); do n=$((n + 1)); q $TPL -f "$f" > /dev/null 2> "$SIMPAN/galat.txt" || { echo "  GAGAL $f: $(grep -m1 ERROR "$SIMPAN/galat.txt")"; exit 1; }; done
+n=0; for f in $(ls supabase/[0-9]*.sql | sort -V); do n=$((n + 1)); q $TPL -f "$f" > /dev/null 2> "$SIMPAN/galat.txt" || { echo "  GAGAL $f: $(grep -m1 ERROR "$SIMPAN/galat.txt")"; exit 1; }; done
 echo "  LULUS $n skrip, migrasi terakhir $(q $TPL -A -t -c 'select max(nomor) from skema_migrasi')"
 q $TPL -f worker/tests/tools/data_contoh.sql > /dev/null 2> "$SIMPAN/galat.txt" || { echo "  GAGAL data_contoh.sql: $(grep -m1 ERROR "$SIMPAN/galat.txt")"; exit 1; }
 echo "== Selaras klien dan versi"
