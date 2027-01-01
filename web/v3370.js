@@ -1,0 +1,33 @@
+// LINTANG Portal v3.37.0 — toleransi dari Berita Acara Lapangan. Surveyor melaporkan data aktual; Project yang menetapkan toleransi, dan kesepakatannya dibunyikan di berita acara tiap pekerjaan.
+// Sekaligus penyaring data pribadi untuk DXF: yang dibaca hanya teks gambar, nama layer, dan atribut, bukan data biner dan data solid di dalamnya.
+const TD3370 = new Set(['TEXT', 'MTEXT', 'ATTRIB', 'ATTDEF', 'DIMENSION', 'MULTILEADER', 'ACAD_TABLE', 'LAYER']);
+const teksDxf3370 = s => { const o = []; let i = 0, jenis = ''; const baris = () => { const j = s.indexOf('\n', i), x = s.slice(i, j < 0 ? s.length : j); i = j < 0 ? s.length + 1 : j + 1; return x.endsWith('\r') ? x.slice(0, -1) : x; }; while (i <= s.length) { const k = baris().trim(); if (i > s.length) break; const v = baris(); if (k === '0') jenis = v.trim(); else if (TD3370.has(jenis) && (k === '1' || k === '2' || k === '3' || k === '302' || k === '304')) o.push(v); } return o.join('\n'); };
+const saring3370 = async (f, nama) => { const n = String(nama || f.name || ''); if (!/\.dxf$/i.test(n)) return pdp15(f, n); const a = teksPdp15(n.replace(/_/g, ' ')); if (a || f.size > 6e7) return a; try { const t = await f.text(); return teksPdp15(/^AutoCAD Binary DXF/.test(t) ? '' : teksDxf3370(t)); } catch (e) { console.warn('penyaring', e); return null; } };
+
+const mm3370 = v => num(v, v % 1 ? 1 : 0), ba3370 = b => b ? `Berita acara ${esc(b.no_ba)}, disepakati ${esc(b.wakil)}${b.jabatan ? ` (${esc(b.jabatan)})` : ''}, ${fmtD(b.tgl)}` : '';
+const isi3370 = b => [b.posisi_mm && `posisi ${mm3370(b.posisi_mm)} mm`, b.naik_mm && (b.naik_mm === b.turun_mm ? `elevasi ${mm3370(b.naik_mm)} mm` : `elevasi naik ${mm3370(b.naik_mm)} mm, turun ${mm3370(b.turun_mm)} mm`), b.jarak_mm && `jarak antar-titik ${mm3370(b.jarak_mm)} mm`, b.tegak_permil && `tegak ${mm3370(b.tegak_permil)} mm per meter`].filter(Boolean).join(', ');
+const kap3370 = s => s.charAt(0).toUpperCase() + s.slice(1);
+// isian kesepakatan; nomor dan pihak diusulkan dari berita acara yang sudah terbit untuk job ini
+window.tba3370 = async (id, sesudah) => { const D = await run(sb.rpc('toleransi_ba_baca', {p:id})), k = D.kini || {}, B = D.ba[0], wp = (B?.pihak || []).find(x => /proje|proyek|konstruksi/i.test([x.j, x.i, x.jabatan, x.instansi].filter(Boolean).join(' ')))?.n; if (!D.bisa) return toast('Toleransi dicatat PIC job, Data Processing, atau Section Head.', true); const A = D.acuan;
+  form('Toleransi dari berita acara', [{type:'html', html:`<p class="muted" style="margin:0 0 4px">Isi angka yang disepakati Project di Berita Acara Lapangan. LINTANG lalu menghitung titik di dalam dan di luar batas itu. Selama belum diisi, yang tampil selisih apa adanya.</p>${D.berkas.length ? `<p class="muted" style="margin:0">Berkas di job ini: <span class="mono">${esc(D.berkas[0].nama)}</span></p>` : '<div class="note" style="margin:6px 0 0">Berkas berita acara belum ada di job ini. Kirim PDF-nya supaya kesepakatan ini punya bukti.</div>'}${A ? `<p class="muted" style="margin:6px 0 0">Acuan umum bila Project bertanya: ${isi3370(A)}. ${esc(A.sumber)}</p>` : ''}`},
+    {type:'row', items:[{n:'posisi_mm', l:'Batas posisi (mm)', type:'number', step:'any', v:k.posisi_mm, hint:'10 mm sama dengan 1 cm'}, {n:'naik_mm', l:'Batas elevasi, naik dan turun (mm)', type:'number', step:'any', v:k.naik_mm, hint:'Kosongkan bila elevasi tidak disepakati'}]},
+    ...(D.unit ? [{type:'row', items:[{n:'jarak_mm', l:'Batas jarak antar-titik (mm)', type:'number', step:'any', v:k.jarak_mm, hint:'Opsional'}, ...(D.kolom ? [{n:'tegak_permil', l:'Batas ketegakan (mm per meter)', type:'number', step:'any', v:k.tegak_permil, hint:'Opsional'}] : [])]}] : []),
+    {type:'row', items:[{n:'wakil', l:'Wakil Project yang menyepakati', v:k.wakil || wp, req:1}, {n:'jabatan', l:'Jabatan', v:k.jabatan}]}, {type:'row', items:[{n:'no_ba', l:'Nomor berita acara', v:k.no_ba || B?.nomor, req:1}, {n:'tgl', l:'Tanggal berita acara', type:'date', v:k.tgl || B?.tanggal || D.berkas[0]?.tgl, req:1}]}, {n:'catatan', l:'Catatan', type:'textarea', rows:2, v:k.catatan},
+    ...(D.riwayat.length ? [{type:'html', html:`<details><summary>Kesepakatan sebelumnya (${D.riwayat.length})</summary>${D.riwayat.map(r => `<p class="muted" style="margin:6px 0 0">${kap3370(isi3370(r))}. ${ba3370(r)}. Dicatat ${esc(r.oleh || '')}, ${fmtDT(r.dicatat_pada)}</p>`).join('')}</details>`}] : [])],
+  async d => { await run(sb.rpc('toleransi_ba_simpan', {p:{...d, assignment_id:id}})); toast('Toleransi dari berita acara tercatat'); setTimeout(() => sesudah ? sesudah() : S.page === 'room' && S.room === id ? roomDraw() : go(S.page)); }, 'Simpan'); };
+// keterangan di bawah tabel selisih
+const ket3370 = (R, H) => { const ada = H.tol_h_cm != null || H.tol_v_cm != null, b = H.tol_ba, tb = ['data_processor', 'team_leader'].includes(S.me?.role) ? `<button class="sm${ada ? ' ghost' : ''}" onclick="tba3370('${R.id}')">${ada ? 'Ubah toleransi' : 'Catat toleransi dari berita acara'}</button>` : ''; return `<div class="note" id="tba3370" style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between"><span>${ada ? `<b>Toleransi menurut kesepakatan.</b> ${ba3370(b)}.` : '<b>Tabel ini data aktual.</b> Titik belum dinilai karena toleransinya belum dicatat dari berita acara lapangan.'}</span>${tb}</div>`; };
+// baris toleransi pada kartu Hasil pekerjaan, supaya terlihat tanpa membuka panel olah data
+const kartu3370 = (R, H) => { const ada = H.tol_h_cm != null || H.tol_v_cm != null, tb = ['data_processor', 'team_leader'].includes(S.me?.role); return `<div class="hs13" id="tbk3370"><i style="--k:var(--${ada ? 'good' : 'ink3'})"></i><span>Toleransi dari berita acara<small>${ada ? `${kap3370(isi3370(H.tol_ba))}. ${ba3370(H.tol_ba)}` : 'Belum dicatat. Yang tampil selisih aktual, belum dinilai.'}</small></span><span>${tb ? `<button class="sm${ada ? ' ghost' : ''}" onclick="tba3370('${R.id}')">${ada ? 'Ubah' : 'Catat'}</button>` : ''}</span></div>`; };
+if (window.KAMUS_EN) Object.assign(KAMUS_EN, Object.fromEntries(`Toleransi dari berita acara|Tolerance from the field record
+Catat toleransi dari berita acara|Record tolerance from the field record
+Ubah toleransi|Change tolerance
+Batas posisi (mm)|Position limit (mm)
+Batas elevasi, naik dan turun (mm)|Elevation limit, up and down (mm)
+Batas jarak antar-titik (mm)|Point-to-point distance limit (mm)
+Batas ketegakan (mm per meter)|Plumbness limit (mm per metre)
+Wakil Project yang menyepakati|Project representative who agreed
+Nomor berita acara|Record number
+Tanggal berita acara|Record date
+Tabel ini data aktual.|This table shows actual data.
+Toleransi menurut kesepakatan.|Tolerance as agreed.`.split('\n').map(x => x.split('|'))));

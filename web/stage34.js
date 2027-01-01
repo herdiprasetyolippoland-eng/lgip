@@ -49,9 +49,13 @@ window.stage34Buttons = r => {
 // =====================================================================
 // FORMULIR PEKERJAAN
 // =====================================================================
-async function projectFiles(pid, filter) {
-  const rows = await run(sb.from('survey_files').select('id,file_name,format,stage,metadata').eq('project_id', pid).order('uploaded_at', {ascending:false}).limit(500));
-  return rows.filter(filter || (() => true)).map(f => [f.id, `${f.file_name} (${f.stage})`]);
+async function projectFiles(pid, filter, lolos) {
+  const rows = (await run(sb.from('survey_files').select('id,file_name,std_name,format,stage,metadata,qa_release_at').eq('project_id', pid).order('uploaded_at', {ascending:false}).limit(500))).filter(filter || (() => true));
+  if (!lolos) return rows.map(f => [f.id, `${f.std_name || f.file_name} (${({raw:'RAW', processed:'hasil olah', validated:'lolos QA/QC', approved:'disetujui', archived:'arsip'})[f.stage] || f.stage})`]);
+  // v3.37.0: hanya berkas yang lolos QA/QC, sama dengan yang diterima server
+  const Q = {}; for (const r of await run(sb.from('qaqc_runs').select('file_id,result,run_at').eq('project_id', pid).order('run_at', {ascending:false}).limit(1000))) Q[r.file_id] ||= r.result;
+  const L = rows.filter(f => ['validated', 'approved'].includes(f.stage) || f.qa_release_at || ['pass', 'conditional'].includes(Q[f.id]));
+  return L.map(f => [f.id, `${f.std_name || f.file_name}${Q[f.id] === 'conditional' ? ', lolos bersyarat' : ''}`]);
 }
 async function projectSurfaces(pid) {
   return (await run(sb.from('surfaces').select('id,name,kind,stage').eq('project_id', pid).order('created_at', {ascending:false})))
@@ -93,7 +97,7 @@ window.jobForm = async (kind, pre = {}) => {
     build = d => [[d.inputs], Object.assign({source_epsg:+d.source_epsg}, d.geoid ? {geoid:{bucket:'reference', path:d.geoid, mode:d.mode}} : {})];
   } else if (kind === 'terrain') {
     const bl = await projectLayers(pid, 'breakline');
-    fields.push({n:'inputs', l:'Berkas titik yang sudah lolos QA/QC', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => f.stage !== 'raw' && POINT_FMT.includes(f.format) && !f.metadata?.product)},
+    fields.push({n:'inputs', l:'Berkas titik yang sudah lolos QA/QC', type:'multi', req:1, v:inputs, opts: await projectFiles(pid, f => f.stage !== 'raw' && POINT_FMT.includes(f.format) && !f.metadata?.product, true)},
       {type:'row', items:[{n:'name', l:'Nama surface', v:`EG ${P.code}`, req:1}, {n:'kind', l:'Jenis', type:'select', req:1, v:'EG', opts:[['EG','EG — existing ground'],['DSM','DSM — permukaan atas'],['LIDAR','LiDAR']]}]},
       {type:'row', items:[{n:'cell', l:'Ukuran sel DTM (m, kosong = otomatis)', type:'number', step:'0.05'}, {n:'max_edge', l:'Sisi segitiga maks (m, pangkas tepi)', type:'number', step:'1'}]},
       {type:'row', items:[{n:'contour_minor', l:'Interval kontur minor (m)', type:'number', step:'0.05', v:0.5}, {n:'contour_major', l:'Interval kontur mayor (m)', type:'number', step:'0.05', v:2.5}]},
