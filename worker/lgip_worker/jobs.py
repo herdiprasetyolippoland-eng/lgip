@@ -1189,5 +1189,32 @@ def handle_baca_gambar(job: Job):
     return {"gambar": g, "letak": letak, "berkas": f["file_name"]}
 
 
-HANDLERS = {"serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+def handle_baca_siteplan(job: Job):
+    """v3.33.0: siteplan dibaca menjadi usulan boundary. Belum mengubah data blok; penyimpanannya diputuskan di Portal."""
+    from . import siteplan as SP
+    from pyproj import Transformer
+    f, data = job.read_file(job.row["input_file_ids"][0])
+    r = job.q1("""select l.name, st_x(p) x, st_y(p) y from design_version v join engineering_design d on d.id = v.design_id join ref_location l on l.id = d.location_id, lateral (select st_transform(coalesce((select st_centroid(b.geom) from blok_batas b where b.location_id = l.id and b.status = 'berlaku' limit 1), st_setsrid(st_makepoint(l.lon, l.lat), 4326)), %s) p) q where v.id = %s""", (job.epsg, job.params["siteplan"]))
+    try:
+        h = SP.baca_siteplan(data, job.params.get("peran"))
+        P = [o["g"].centroid for o in h["petak"]]; x, y = (sorted(getattr(p, k) for p in P)[len(P) // 2] for k in ("x", "y"))
+        if not (100000 < x < 900000 and 1000000 < y < 10000000):
+            raise ValueError("Gambar tidak berada di koordinat UTM dalam meter. Minta gambar pada koordinat proyek, lalu ekspor ulang.")
+        letak = "letak blok belum tercatat, jadi posisi gambar belum diperiksa"
+        if r and r["x"] is not None:
+            j = ((x - r["x"]) ** 2 + (y - r["y"]) ** 2) ** 0.5; letak = f"pusat gambar {j:.0f} m dari blok"
+            if j > 5000:
+                raise ValueError(f"Gambar berada {j / 1000:.1f} km dari blok {r['name']}. Periksa koordinat gambar atau blok yang dipilih.")
+    except ValueError as x:
+        raise JobError(f"{f['file_name']}: {x}") from x
+    T = Transformer.from_crs(job.epsg, 4326, always_xy=True)
+    from shapely.geometry import mapping
+    from shapely.ops import transform
+    for o in h["petak"]:
+        g = transform(lambda x, y: tuple([round(float(v), 9) for v in a] for a in T.transform(x, y)), o.pop("g")); g = g if g.is_valid else SP._rapi(g.buffer(0)); o["geom"] = mapping(g)
+    k = h["ringkas"]; job.log(f"{k['kavling']} kavling, {k['jalan']} jalan, {k['fasilitas']} fasilitas, {len(h['tanpa_batas'])} luas tanpa garis yang cocok; {letak}")
+    return {**h, "letak": letak, "berkas": f["file_name"]}
+
+
+HANDLERS = {"baca_siteplan": handle_baca_siteplan, "serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}
