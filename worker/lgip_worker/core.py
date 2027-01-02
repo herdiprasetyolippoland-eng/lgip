@@ -102,12 +102,13 @@ class Job:
         return int(self.project["utm_epsg"])
 
     # ---- log & progres (langsung terlihat di Portal) ----
-    def log(self, msg: str):
+    def log(self, msg: str, pesan: bool = True):
+        """pesan=False: hanya menambah log, ringkasan yang tampil di Portal dibiarkan."""
         self.logs.append(msg)
         if not PUBLIC_LOG:
             print(f"[{self.row['kind']}] {msg}", flush=True)
         with (self.lconn or self.conn).cursor() as c:
-            c.execute("update processing_jobs set log=%s, message=%s where id=%s", ("\n".join(self.logs), msg[:300], self.id))
+            c.execute("update processing_jobs set log=%s, message=coalesce(%s, message) where id=%s", ("\n".join(self.logs), msg[:300] if pesan else None, self.id))
 
     def progress(self, pct: int, msg: str | None = None):
         with (self.lconn or self.conn).cursor() as c:
@@ -313,7 +314,7 @@ def run_one(cfg: Config, handlers: dict, job_id: str | None = None) -> bool:
                      "output_file_ids=%s, message=%s where id=%s",
                      (json.dumps(result, default=float), job.outputs, result.get("ringkasan", "Selesai"), job.id))
             conn.commit()
-            job.log("Selesai")
+            job.log("Selesai", pesan=False)
         except Exception as e:  # noqa: BLE001 — semua kegagalan dicatat ke job
             try:
                 conn.rollback()

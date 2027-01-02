@@ -37,7 +37,7 @@ harian|Kegiatan setiap anggota tim per hari.
 reports|Laporan harian yang dikirim surveyor dan asisten dari lapangan.
 usage|Riwayat alat yang dibawa keluar dan dikembalikan.
 qfield|Paket peta untuk aplikasi QField dan pengembalian hasilnya.
-room|Tempat Data Processing menerima, memeriksa, dan mengolah data per job.
+room|Job yang datanya sudah tiba: mana yang siap ditinjau, mana yang berhenti, dan sebabnya. Pembacaan, QA/QC, dan permukaan berjalan sendiri.
 handovers|Data yang dikirim PIC dan menunggu diterima atau diperiksa.
 qaqc|Pemeriksaan mutu data ukur oleh server dan daftar temuannya.
 kontrol18|Hasil pemeriksaan di HP PIC dibandingkan dengan pemeriksaan server.
@@ -113,7 +113,8 @@ const KF18 = [
   [/^decideUI\([^)]*'approved'/, 'Menyetujui berkas atau laporan ini. Catatan boleh ditambahkan.'],
   [/^decideUI\([^)]*'(returned|rejected)'/, 'Mengembalikan ke pengirim untuk diperbaiki. Alasan wajib ditulis.'],
   [/^holdJob\([^)]*false/, 'Melanjutkan job yang sebelumnya ditahan.'], [/^holdJob\(/, 'Menghentikan job sementara, misalnya karena cuaca atau izin. Alasan ditulis.'],
-  [/^(jobCardOpen|S\.pil)\(/, 'Membuka kartu job: tahap, tim, tenggat, dan riwayatnya.'], [/^roomGo\(/, 'Membuka Ruang Olah untuk job ini: data masuk, pemeriksaan, dan hasil.'], [/^roomBack\(/, 'Kembali ke daftar job di Ruang Olah.'],
+  [/^(jobCardOpen|S\.pil)\(/, 'Membuka kartu job: tahap, tim, tenggat, dan riwayatnya.'], [/^roomGo\(/, 'Membuka Ruang job untuk job ini: data masuk, pemeriksaan, dan hasil.'], [/^roomBack\(/, 'Kembali ke daftar Ruang job.'],
+  [/^setuju342\(/, 'Menyatakan data dari PIC boleh dipakai. Kirimannya tercatat diterima dan pekerjaan PIC selesai.'], [/^kembali342\(/, 'Mengembalikan kiriman ke PIC. Sebabnya sudah terisi dan bisa diubah.'], [/^ulang342\(/, 'Menjalankan lagi pembacaan, QA/QC, atau permukaan. Berkas mentah dan hasil lama tetap tersimpan.'], [/^jeda342\(true/, 'Data baru di job ini tidak diproses otomatis sampai dilanjutkan.'], [/^jeda342\(/, 'Menjalankan lagi jalur otomatis job ini.'], [/^manual342\(/, 'Membaca titik dan menjalankan QA/QC dari browser ini, tanpa menunggu mesin olah.'], [/^riwayat342\(/, 'Melihat kapan jalur ini pernah dijalankan dan hasilnya.'],
   [/^projectDetail\(/, 'Membuka rincian proyek ini.'], [/^petaKe\(/, 'Mengarahkan peta ke proyek ini.'], [/^showLayer\(/, 'Menampilkan lapisan ini di peta.'],
   [/^(dl|ambil13|foto83)\(/, 'Mengunduh atau membuka berkas ini.'], [/^acceptJob\(/, 'Menyatakan job diterima dan akan dikerjakan.'],
   [/^submitJob\(/, 'Mengajukan job selesai ke Section Head untuk ditutup.'], [/^S\._qaRun/, 'Menampilkan temuan QA/QC untuk berkas ini.'],

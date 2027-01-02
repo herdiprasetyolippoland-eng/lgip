@@ -234,7 +234,7 @@ def handle_ingest(job: Job):
             hdr = job.params.get("has_header", True)
             df = pd.read_excel(io.BytesIO(data), header=0 if hdr else None)
             pts = _points_from_table(df, f.get("column_order") or "PNEZD", lap, 2 if hdr else 1)
-        elif fmt in ("CSV", "TXT"):
+        elif fmt in ("CSV", "TXT", "PNT"):
             txt = data.decode("utf-8", errors="replace")
             sep = "," if "," in txt[:2000] else (";" if ";" in txt[:2000] else r"\s+")
             V.periksa_teks(lap, txt)
@@ -272,7 +272,7 @@ def handle_ingest(job: Job):
         else:
             raise JobError(f"Format {fmt} belum didukung untuk ingest titik")
         lap.terbaca = len(pts)
-        V.periksa_titik(lap, job, f, pts, src_epsg, fmt in ("XLSX", "XLS", "CSV", "TXT"))
+        V.periksa_titik(lap, job, f, pts, src_epsg, fmt in ("XLSX", "XLS", "CSV", "TXT", "PNT"))
         lap.tutup()
         if tf and pts:
             xs, ys = tf.transform([p[1] for p in pts], [p[2] for p in pts])
@@ -685,7 +685,7 @@ def handle_terrain(job: Job):
             m = np.array([x in ("spot", "breakline") for x in st_])
             nn, unk = sum(x == "none" for x in st_), sum(x is None for x in st_)
             if m.sum() < 3:
-                raise JobError(f"Hanya {int(m.sum())} titik yang masuk surface menurut MPD-SVY-STD-01 ({nn} titik hanya digambar, {unk} kode di luar standar). Perbaiki kode titik tanah (x, xv, bl, tba …) dulu.")
+                raise JobError(f"{'Hanya ' + str(int(m.sum())) if m.any() else 'Tidak ada'} titik yang masuk surface menurut MPD-SVY-STD-01 ({nn} titik hanya digambar, {unk} kode di luar standar). Perbaiki kode titik tanah (x, xv, bl, tba …) dulu.")
             xyz, names, codes = xyz[m], [n for n, k in zip(names, m) if k], [c for c, k in zip(codes, m) if k]
             bls = list(bls) + sop_bl
             job.log(f"MPD-SVY-STD-01: {int(m.sum())} titik masuk surface, {len(sop_bl)} breakline dari kode garis, {nn} titik hanya digambar, {unk} kode di luar standar tidak dipakai"
@@ -701,7 +701,10 @@ def handle_terrain(job: Job):
     if bnd is not None:
         bnd = bnd.buffer(float(p.get("boundary_buffer", 0)))
     job.progress(15, f"Triangulasi {len(xyz)} titik, {len(bls)} breakline, batas: {bnd_txt}")
-    tin = T.TIN.build(xyz, bls, bnd, p.get("max_edge"), tepi_sisi=p.get("tepi_sisi_maks"), tepi_sudut=p.get("tepi_sudut_maks"))
+    try:
+        tin = T.TIN.build(xyz, bls, bnd, p.get("max_edge"), tepi_sisi=p.get("tepi_sisi_maks"), tepi_sudut=p.get("tepi_sudut_maks"))
+    except ValueError as e:                               # titik segaris atau terlalu sedikit: kesalahan data, bukan kesalahan program
+        raise JobError(str(e)) from e
     if len(tin.tris) == 0:
         raise JobError("Tidak ada segitiga tersisa — periksa batas / max_edge / zona UTM titik")
     job.log(f"TIN: {len(tin.xyz)} simpul, {len(tin.tris)} segitiga; duplikat XY {tin.info['titik_duplikat_xy']}, "
@@ -742,11 +745,20 @@ def load_surface(job: Job, surface_id) -> tuple[dict, T.TIN]:
     return s, T.TIN(d["xyz"], d["tris"])
 
 
+def permukaan_cocok(a: dict, b: dict):
+    """v3.42.0: dua permukaan berdatum tinggi atau bersistem koordinat beda tidak dibandingkan. Yang belum tercatat tidak menahan."""
+    for kol, apa in (("crs_epsg", "Sistem koordinatnya"), ("datum_tinggi", "Datum tingginya")):
+        x, y = a.get(kol), b.get(kol)
+        if x and y and x != y:
+            raise JobError(f"{apa} berbeda: {a['name']} memakai {x}, {b['name']} memakai {y}. Samakan dulu, atau pilih permukaan lain.")
+
+
 def handle_surface_compare(job: Job):
     p = job.params
     base, tb = load_surface(job, p["base_surface_id"])
     if p.get("compare_surface_id"):
         comp, tc = load_surface(job, p["compare_surface_id"])
+        permukaan_cocok(base, comp)
         label = f"{base['name']} → {comp['name']}"
     elif p.get("design_elevation") is not None:
         comp, tc = None, None
@@ -789,6 +801,7 @@ def handle_surface_compare(job: Job):
            "galian_m3": cut, "timbunan_m3": fill, "netto_m3": fill - cut,
            "luas_galian_m2": float((v & (D < 0)).sum() * A), "luas_timbunan_m2": float((v & (D > 0)).sum() * A),
            "luas_dibandingkan_m2": float(v.sum() * A),
+           "datum_tinggi": base.get("datum_tinggi") or (comp or {}).get("datum_tinggi"), "datum_belum_tercatat": bool(comp) and not (base.get("datum_tinggi") and comp.get("datum_tinggi")),
            "selisih_rata_m": float(np.nanmean(D)), "selisih_min_m": float(np.nanmin(D)), "selisih_maks_m": float(np.nanmax(D))}
     if tc is None and bnd is None:
         cx, fx = T.volume_vs_plane_exact(tb, h)
@@ -1261,5 +1274,11 @@ def handle_baca_titik(job: Job):
     return {**h, "letak": letak}
 
 
-HANDLERS = {"parameter_lahan": handle_parameter_lahan, "baca_titik": handle_baca_titik, "baca_siteplan": handle_baca_siteplan, "serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
+def handle_rantai_olah(job: Job):
+    """v3.42.0: jalur otomatis dari data tiba sampai permukaan."""
+    from . import rantai
+    return rantai.jalan(job)
+
+
+HANDLERS = {"rantai_olah": handle_rantai_olah, "parameter_lahan": handle_parameter_lahan, "baca_titik": handle_baca_titik, "baca_siteplan": handle_baca_siteplan, "serah_lahan": handle_serah_lahan, "volume_tanah": handle_volume_tanah, "baca_gambar": handle_baca_gambar, "uav": handle_uav, "saring_lahan": handle_saring_lahan, "qfield_package": handle_qfield_package, "qfield_import": handle_qfield_import, "ingest": handle_ingest, "layer_import": handle_layer_import, "transform": handle_transform, "terrain": handle_terrain,
             "surface_compare": handle_surface_compare, "civil3d_export": handle_civil3d_export, "civil3d_import": handle_civil3d_import}

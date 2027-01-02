@@ -29,7 +29,7 @@ window.saring310 = k => { const m = document.querySelector('.kv310')?.parentElem
 // ---------- Ruang job: peringatan bila ada berkas yang ditahan ----------
 if (typeof roomDraw === 'function') { const f = roomDraw; roomDraw = async function () { await f(); try { const id = S.room, r = document.querySelector('#room'); if (!id || !r) return;
     const {data:F} = await sb.from('survey_files').select('id,file_name,validasi').eq('assignment_id', id).in('validasi', ['ditahan', 'catatan', 'dilepas']).order('uploaded_at'); if (!F?.length || S.room !== id) return; r.querySelector('.rj310')?.remove();
-    const T = F.filter(x => x.validasi === 'ditahan');
+    const T = F.filter(x => x.validasi === 'ditahan'); if (!T.length && $('#j342')) return;   // v3.42.0: laporan baca ada di langkah Baca titik
     (r.querySelector('.toolbar') || r.firstElementChild).insertAdjacentHTML('afterend', `<div class="card rj310 ${T.length ? 'b' : ''}"><b>${T.length ? `${T.length} berkas ditahan validasi baca berkas dan belum bisa masuk QA/QC.` : 'Laporan baca berkas'}</b><div style="margin-top:6px">${F.map(x => `<div class="br310">${tag310(x.validasi)} ${esc(x.file_name)} <button class="sm ghost" onclick="baca310('${x.id}')">Laporan baca</button></div>`).join('')}</div></div>`);
   } catch (e) { console.warn(e); } }; }
 

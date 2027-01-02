@@ -27,7 +27,7 @@ const LANG = {siapkan:'Siapkan proyek', masuk:'Data masuk', qaqc:'QA/QC', terrai
 const SS = {selesai:['Selesai','good','✓'], perlu:['Dikerjakan sekarang','amber','●'], jalan:['Diproses server','amber','◔'], gagal:['Perlu perbaikan','crit','!'], kunci:['Menunggu langkah sebelumnya','line','·'], opsional:['Opsional','line','○'], lewati:['Tidak diperlukan','line','–']};
 const curStep = r => r.steps.find(s => s.wajib && ['gagal','perlu','jalan'].includes(s.s) && s.k !== 'siapkan') || r.steps.find(s => ['gagal','perlu','jalan'].includes(s.s)) || r.steps.at(-1);
 const who60 = (r, s) => s.k === 'masuk' ? (/menunggu diterima|Unggah/.test(s.info) ? 'Data Processing' : 'Surveyor') : s.k === 'tutup' ? (/Section Head|tinggal/.test(s.info) ? 'Section Head' : 'Data Processing') : 'Data Processing';
-const J60 = () => run(sb.rpc('job_rooms'));
+const J60 = async () => (await Promise.all([run(sb.rpc('job_rooms')), window.rantaiMuat342?.()]))[0];
 
 // ---------- daftar job ----------
 PAGES.room = async m => { if (S.room) return roomOpen(m, S.room); const R = S.rooms = await J60(), F = S.rf || (S.rf = {q:'', t:'', k:'', s:'jalan'}); m.innerHTML = `<div id="rlist"></div>`; roomList(); };
@@ -41,7 +41,7 @@ window.roomBack = () => { S.room = null; S.actx = null; S.page = ''; go('room');
 
 // ---------- satu job ----------
 async function roomOpen(m, id) { m.innerHTML = `<div id="room" data-id="${id}"><div class="empty">Memuat…</div></div>`; await roomDraw(); }
-async function roomDraw() { const id = S.room, [R, H] = await Promise.all([run(sb.rpc('job_room', {p:id})), run(sb.rpc('job_result', {p:id}))]); if (S.room !== id || !$('#room')) return; S.R = R; S.H = H; S._p34 = S._repoProject = R.proyek.id;
+async function roomDraw() { const id = S.room, [R, H] = await Promise.all([run(sb.rpc('job_room', {p:id})), run(sb.rpc('job_result', {p:id}))]); if (S.room !== id || !$('#room')) return; S.R = R; S.H = H; S._p34 = S._repoProject = R.proyek.id; if (window.ruang342 && await ruang342(R, H, id)) return;
   const c = curStep(R), k = S.rk && R.steps.some(s => s.k === S.rk) ? S.rk : c.k, y = scrollY, late = R.status !== 'approved' && R.due < todayW();
   $('#room').innerHTML = `<div class="toolbar" style="margin-bottom:8px"><button class="ghost sm" onclick="roomBack()">← Semua job</button><button class="ghost sm" onclick="jobCardOpen('${id}')">Kartu job dan riwayat</button><button class="ghost sm" onclick="lapBuka()">Lihat laporan</button></div>
    <div class="mono" style="color:var(--ink2)">${prT(R.prio)} ${esc(R.code)}</div><h1 style="margin:2px 0 4px">${esc(R.title)}</h1><div class="muted">${esc(R.type_name)} · PIC ${esc(R.pic || '—')} · ${esc(R.proyek.tim_nama)} · tenggat ${fmtD(R.due)} ${late ? tag('Terlambat', 'crit') : ''}${R.sow_ok ? '' : tag(`SOW ${R.sow} bukan lingkup Anda`, 'warn')}</div>
