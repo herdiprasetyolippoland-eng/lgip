@@ -53,7 +53,7 @@ approvals|Semua yang menunggu persetujuan: job, laporan, dan berkas.
 changes|Permintaan mengubah data yang perlu disetujui Section Head.
 arsip|Hasil akhir yang sudah disetujui, tersusun per wilayah dan job.
 deliverables|Produk serahan dan statusnya sampai Civil 3D.
-ba14|Berita acara yang dibuat dari aplikasi, bisa diperiksa keasliannya.
+ba14|Semua berita acara dan keadaannya: perlu diperiksa, menunggu tanda tangan, siap disahkan, atau berlaku.
 rekap|Rekapitulasi job dan data untuk diunduh.
 bulanan|Laporan bulanan siap cetak atau simpan sebagai PDF.
 repo|Semua berkas yang tersimpan, dari data mentah sampai hasil.
@@ -114,6 +114,7 @@ const KF18 = [
   [/^decideUI\([^)]*'(returned|rejected)'/, 'Mengembalikan ke pengirim untuk diperbaiki. Alasan wajib ditulis.'],
   [/^holdJob\([^)]*false/, 'Melanjutkan job yang sebelumnya ditahan.'], [/^holdJob\(/, 'Menghentikan job sementara, misalnya karena cuaca atau izin. Alasan ditulis.'],
   [/^(jobCardOpen|S\.pil)\(/, 'Membuka kartu job: tahap, tim, tenggat, dan riwayatnya.'], [/^roomGo\(/, 'Membuka Ruang job untuk job ini: data masuk, pemeriksaan, dan hasil.'], [/^roomBack\(/, 'Kembali ke daftar Ruang job.'],
+  [/^kunci3450\(/, 'Memeriksa nama pihak dan catatan, lalu mengunci isinya supaya bisa ditandatangani.'], [/^buka3450\(/, 'Membuka isi yang sudah dikunci. Semua tanda tangan diulang.'], [/^sahkan3450\(/, 'Menyatakan berita acara ini berlaku. Isinya tidak bisa diubah lagi.'], [/^susun3450\(/, 'Menyusun berita acara dari hasil terbaru yang disetujui.'], [/^ttd3450\(/, 'Membuka bidang tanda tangan di layar ini.'], [/^pdf3450\(/, 'Mengunduh PDF dari isi yang tersimpan. Sebelum disahkan, lembarnya diberi tanda.'],
   [/^lepas3440\(/, 'Mengeluarkan berkas ini dari hitungan. Berkas dan titiknya tetap tersimpan.'], [/^pakai3440\(/, 'Memasukkan lagi berkas ini ke hitungan.'], [/^banding3440\(/, 'Menghitung ulang banding dengan versi acuan yang berlaku sekarang. Hasil lama tetap tersimpan.'], [/^opname3440\(/, 'Membuka formulir opname di menu Konstruksi dengan permukaan dan tanggal dari job ini.'], [/^serah3440\(/, 'Membuka penilaian lahan di menu Konstruksi dengan permukaan, tanggal, dan batas dari job ini.'],
   [/^setuju342\(/, 'Menyatakan data dari PIC boleh dipakai. Kirimannya tercatat diterima dan pekerjaan PIC selesai.'], [/^kembali342\(/, 'Mengembalikan kiriman ke PIC. Sebabnya sudah terisi dan bisa diubah.'], [/^ulang342\(/, 'Menjalankan lagi pembacaan, QA/QC, atau permukaan. Berkas mentah dan hasil lama tetap tersimpan.'], [/^jeda342\(true/, 'Data baru di job ini tidak diproses otomatis sampai dilanjutkan.'], [/^jeda342\(/, 'Menjalankan lagi jalur otomatis job ini.'], [/^manual342\(/, 'Membaca titik dan menjalankan QA/QC dari browser ini, tanpa menunggu mesin olah.'], [/^acuanPilih3430\(/, 'Memilih desain yang menjadi pembanding job ini. Pilihan ini dipakai juga untuk kiriman berikutnya.'], [/^pilih3421\(/, 'Melihat titik yang menempati tempat yang sama, lalu memilih mana yang dipakai. Data mentah tidak berubah.'], [/^riwayat342\(/, 'Melihat kapan jalur ini pernah dijalankan dan hasilnya.'],
   [/^projectDetail\(/, 'Membuka rincian proyek ini.'], [/^petaKe\(/, 'Mengarahkan peta ke proyek ini.'], [/^showLayer\(/, 'Menampilkan lapisan ini di peta.'],
