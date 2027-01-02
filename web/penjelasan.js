@@ -84,6 +84,8 @@ flow|Urutan kerja dari permintaan sampai hasil, beserta jumlah job di tiap tahap
 ekspor20|Siapa mengeluarkan berkas berkoordinat, dari job mana, dan kapan.
 projects|Daftar proyek survey dan progresnya.
 cc_alerts|Hal yang menyimpang dan perlu ditangani, misalnya job terlambat.
+beban3491|Prakiraan beban personel dan alat tiap tim untuk beberapa minggu ke depan.
+triwulan3491|Indikator, pekerjaan, mutu, dan hasil selama tiga bulan, siap dicetak.
 pimpinan3490|Delapan indikator divisi per tim terhadap target, beserta trennya.
 cc_perf|Perbandingan hasil kerja antar tim dan waktu.
 tanya27|Pertanyaan siap pakai tentang pekerjaan, titik kontrol, produktivitas, Work Order, dan alat. Untuk Section Head dan manajemen.

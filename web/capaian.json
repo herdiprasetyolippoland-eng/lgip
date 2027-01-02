@@ -274,7 +274,8 @@
     ],
     [
      "Prakiraan beban kerja, personel, dan alat",
-     false
+     true,
+     "v3.49.1"
     ],
     [
      "Dashboard pimpinan per tim dengan tren",
@@ -288,7 +289,8 @@
     ],
     [
      "Laporan triwulan siap cetak",
-     false
+     true,
+     "v3.49.1"
     ]
    ],
    "nyata": "angka target yang ditetapkan"
