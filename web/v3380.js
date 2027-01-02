@@ -14,7 +14,7 @@ const NAV3380 = [
   ['Kawasan', [
     ['lahan', 'Lahan', [['Susunan lahan', ['lahan3380']], ['Landbank', ['landbank3400']], ['Peta kawasan', ['peta', 'layers']], ['Blok dan batas', ['batas292', 'blok', 'prjdata']], ['Titik kontrol', ['titik15']]]],
     ['desain', 'Desain', [['Masterplan', ['desain3380:masterplan'], ['siteplan3330']], ['Petak dan jalan', ['serah3290:batas']], ['Engineering', ['desain3380:engineering'], ['desain320', 'jaringan3340', 'gambar3210']]]],
-    ['bangun', 'Konstruksi', [['Volume dan opname', ['volume3280']], ['Serah terima lahan', ['serah3290:lahan']], ['Unit bangunan', ['unit3210']], ['As-built', ['serah3290:asb']]]]]],
+    ['bangun', 'Konstruksi', [['Volume dan opname', ['volume3280']], ['Serah terima lahan', ['serah3290:lahan']], ['Unit bangunan', ['unit3210']], ['As-built', ['serah3290:asb']], ['Kaitan data', ['kaitan3480']]]]]],
   ['Pendukung', [
     ['tim', 'Tim & alat', [['Anggota dan akses', ['team', 'akses22']], ['Wilayah kerja', ['wilayah']], ['Alat', ['equipment', 'usage']], ['KPI', ['kpi']], ['Cuti dan libur', ['leaves', 'libur']]]],
     ['standar', 'Standar & sistem', [['Data induk', ['data11']], ['Kode titik', ['dictionary', 'reference']], ['Kamus data', ['kamus29']], ['Riwayat', ['audit', 'ekspor20']], ['Kesehatan sistem', ['sistem', 'uji']]]]]]];
