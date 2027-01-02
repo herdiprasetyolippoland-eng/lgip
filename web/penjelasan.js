@@ -84,6 +84,9 @@ flow|Urutan kerja dari permintaan sampai hasil, beserta jumlah job di tiap tahap
 ekspor20|Siapa mengeluarkan berkas berkoordinat, dari job mana, dan kapan.
 projects|Daftar proyek survey dan progresnya.
 cc_alerts|Hal yang menyimpang dan perlu ditangani, misalnya job terlambat.
+ringkas3510|Luas, kendala, dan kelengkapan landbank tiap regional, serta banding antar-blok.
+neraca3510|Pembagian luas kavling, jalan, dan fasilitas terhadap luas blok.
+dampak3510|Pekerjaan yang masih memakai versi gambar lama.
 bangun3500|Kemajuan konstruksi tiap blok dari semua modul, dihitung dari data yang sudah disahkan.
 ruas3500|Kemajuan jalan dan jaringan menurut meter dan tahap.
 aset3500|Daftar aset terbangun dan serah terimanya ke Estate.

@@ -208,7 +208,8 @@
     ],
     [
      "Lembar kajian awal lokasi (site research) satu halaman",
-     false
+     true,
+     "v3.51.0"
     ]
    ],
    "nyata": "batas blok asli"
@@ -248,7 +249,8 @@
     ],
     [
      "Paket serah data satu blok dalam satu unduhan",
-     false
+     true,
+     "v3.51.0"
     ]
    ],
    "nyata": "unggahan data lama"
@@ -320,11 +322,13 @@
     ],
     [
      "Ringkasan landbank satu regional: luas, kelas, dan kendala",
-     false
+     true,
+     "v3.51.0"
     ],
     [
      "Banding antar-blok untuk prioritas pengembangan",
-     false
+     true,
+     "v3.51.0"
     ]
    ],
    "nyata": "batas asli dan angka sempadan serta lereng"
@@ -362,8 +366,8 @@
     ],
     [
      "Job yang terdampak ditandai saat gambar berganti, semua unsur",
-     false,
-     "baru untuk titik unit"
+     true,
+     "v3.51.0"
     ]
    ],
    "nyata": "gambar kerja asli"
@@ -389,7 +393,8 @@
     ],
     [
      "Neraca luas: kavling, jalan, dan fasilitas terhadap luas blok",
-     false
+     true,
+     "v3.51.0"
     ],
     [
      "Petak baru, berubah, dan hilang saat siteplan berganti",
