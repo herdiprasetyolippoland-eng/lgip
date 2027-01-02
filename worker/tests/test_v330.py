@@ -11,7 +11,7 @@ def job(nama):
 def berkas(j, pid, nama, fmt, peran="ukur", stage="raw", induk=None, h=None):
     sup(); f = uuid.uuid4(); q("insert into survey_files(id,project_id,assignment_id,handover_id,parent_file_id,file_name,format,storage_path,size_bytes,stage,peran) values (%s,%s,%s,%s,%s,%s,%s,%s,1000,%s,%s) returning 1", (f, pid, j, h, induk, nama, fmt, f"u330/{f}", stage, peran)); return f
 def lapor(j, pid, u="dpk1"):
-    as_user(U[u]); x = fails("insert into processing_reports(id,project_id,assignment_id,summary,issues,submitted_by,alasan_kurang) values (%s,%s,%s,'uji 330','belum ada berkas, uji',%s,'uji') returning 1", (uuid.uuid4(), pid, j, U[u])); sup(); return x
+    sup(); q("update assignments set kerja=coalesce(kerja,'{}')||'{\"setuju\":{\"at\":\"2026-12-30\"}}' where id=%s returning 1", (j,)); as_user(U[u]); x = fails("insert into processing_reports(id,project_id,assignment_id,summary,issues,submitted_by,alasan_kurang) values (%s,%s,%s,'uji 330','belum ada berkas, uji',%s,'uji') returning 1", (uuid.uuid4(), pid, j, U[u])); sup(); return x
 
 print("== Gerbang laporan pengolahan ==")
 sup(); check("Migrasi 64 tercatat", one("select count(*) from skema_migrasi where nomor = 64") == 1)

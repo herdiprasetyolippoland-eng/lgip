@@ -46,7 +46,7 @@ window.proposeForm = async (cat = isDP() ? 'studio' : 'lapangan') => {
     toast('Job diusulkan — menunggu persetujuan Section Head'); await loadMaster(); go('board');
   }, 'Usulkan job');
   const L = $('#f_location'), dl = document.createElement('datalist'); dl.id = 'dlLoc12'; dl.innerHTML = locList(S.me.region_id).map(l => `<option value="${esc(l.name)}">`).join(''); L.after(dl); L.setAttribute('list', 'dlLoc12'); let tD = false; $('#f_due_date').addEventListener('change', () => { tD = true; });
-  const pv = () => { const l = locList(S.me.region_id).find(x => x.name.toLowerCase() === L.value.trim().toLowerCase()), w = $('#f_work_date').value, p = lihat12(regCode(S.me.region_id), L.value.trim(), l?.code || 'BARU', w.slice(2).replace(/-/g, '')), t = jtOf(studio ? 'olah_data' : aturan12()); if (!tD && w) $('#f_due_date').value = addDays(w, t.default_days || 1); $('#jobPrev').innerHTML = `<b>${esc(p.judul)}</b><div class="muted">Kode job: <span class="mono">${esc(p.kode)}-<i>urut</i></span></div>`; };
+  const pv = () => { const l = locList(S.me.region_id).find(x => x.name.toLowerCase() === L.value.trim().toLowerCase()), w = $('#f_work_date').value, p = lihat12((window.kodeReg3441 || regCode)(S.me.region_id, l), L.value.trim(), l?.code || 'BARU', w.slice(2).replace(/-/g, '')), t = jtOf(studio ? 'olah_data' : aturan12()); if (!tD && w) $('#f_due_date').value = addDays(w, t.default_days || 1); $('#jobPrev').innerHTML = `<b>${esc(p.judul)}</b><div class="muted">Kode job: <span class="mono">${esc(p.kode)}-<i>urut</i></span></div>`; };
   pasang12(pv); L.addEventListener('input', pv); $('#f_work_date').addEventListener('change', pv); pv();
 };
 

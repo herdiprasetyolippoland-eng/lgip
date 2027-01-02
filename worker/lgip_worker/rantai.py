@@ -113,7 +113,7 @@ def baca(job: Job, B: dict, F: list) -> dict:
             try:
                 handle_ingest(dataclasses.replace(job, row={**job.row, "input_file_ids": [f["id"]], "params": p}))
             except JobError as e:
-                raise Berhenti(f"{nama} tidak bisa dibaca. " + str(e).removeprefix(nama + ": "), "Periksa berkasnya, lalu minta PIC mengirim ulang.") from e
+                raise Berhenti(f"{nama} tidak bisa dibaca. " + str(e).removeprefix(nama + ": "), "Periksa berkasnya, lalu minta PIC mengirim ulang.", {"berkas": str(f["id"])}) from e
             job.conn.commit()                                                                   # titik dan laporan bacanya disimpan walau jalurnya berhenti
         elif data is not None:
             lap = V.Laporan(V.batas(job))
@@ -125,7 +125,7 @@ def baca(job: Job, B: dict, F: list) -> dict:
             if pts is not None:
                 n = _tunggu_titik(job, f["id"], len(pts), f["baru"])
                 if n < len(pts):
-                    raise Berhenti(f"{di}Baru {angka(n)} dari {angka(len(pts))} titik yang masuk.", "Pengiriman titiknya terputus. Kembalikan kiriman ini, lalu minta PIC mengirim ulang.")
+                    raise Berhenti(f"{di}Baru {angka(n)} dari {angka(len(pts))} titik yang masuk.", "Pengiriman titiknya terputus. Kembalikan kiriman ini, lalu minta PIC mengirim ulang.", {"berkas": str(f["id"])})
                 lap.terbaca = len(pts)
                 V.periksa_titik(lap, job, f, pts, int(f.get("epsg") or job.epsg), True)
                 lap.tutup()
@@ -138,7 +138,7 @@ def baca(job: Job, B: dict, F: list) -> dict:
         if r["validasi"] != "dilepas" and berat:
             raise Berhenti(di + " ".join(t["pesan"] for t in berat[:2]), berat[0].get("saran"), {"berkas": str(f["id"]), "temuan": berat})
         if not r["n"]:
-            raise Berhenti(f"{nama} tidak berisi titik yang bisa dibaca.", "Periksa pemisah dan urutan kolomnya, lalu minta PIC mengirim ulang.")
+            raise Berhenti(f"{nama} tidak berisi titik yang bisa dibaca.", "Periksa pemisah dan urutan kolomnya, lalu minta PIC mengirim ulang.", {"berkas": str(f["id"])})
         if B["datum"] and r["datum"] and r["datum"] != B["datum"]:
             raise Berhenti(f"{nama} memakai datum tinggi {r['datum_nama'] or r['datum']}, proyek memakai {B['datum_nama']}.",
                            "Koreksi tingginya lewat Transformasi CRS dan geoid, atau minta PIC mengirim ulang dengan datum proyek.", {"berkas": str(f["id"]), "datum": r["datum"]})
