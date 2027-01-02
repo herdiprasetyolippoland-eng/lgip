@@ -159,14 +159,24 @@ def qaqc(job: Job, B: dict, F: list) -> dict:
     alias = {r["alias"]: r["code"] for r in job.q("select alias, code from survey_code_alias order by alias")}
     opsi = {"uppercase_code": True, "drop_exact_duplicates": True, "drop_missing_coord": False, "code_map": alias, "z_offset": 0}
     paksa, olah_baru = B["pemicu"] == "ulang" and B["dari"] in ("baca", "qaqc"), B["pemicu"] == "ulang" and B["dari"] == "baca"
-    hasil, ids = [], []
+    hasil, ids, ada, buang, beda = [], [], 0, 0, 0
+    bisa = bool(job.q1("select to_regprocedure('public.titik_ganda_ringkas(uuid)') f")["f"])
     for f in F:
         job.exec("select set_config('lgip.system', 'on', true)")                                # berlaku sampai commit: dicatat oleh sistem, bukan atas nama orang
         nama, k = f["file_name"], _olahan(job, f["id"])
-        peta = next((x.get("params", {}).get("code_map") for x in reversed((k or {}).get("lineage") or []) if x.get("step") == "processed"), None)
+        lama = next((x.get("params") or {} for x in reversed((k or {}).get("lineage") or []) if x.get("step") == "processed"), {})
+        peta = lama.get("code_map")
+        gd = job.q1("select titik_ganda_ringkas(%s) v", (f["id"],))["v"] if bisa else {"buang": 0, "beda": 0, "sidik": None}      # v3.42.1
+        ganti = bool(k) and bisa and (lama["ganda"] != gd["sidik"] if "ganda" in lama else gd["buang"] > 0 and B["pemicu"] == "ulang")
         gabung = {**(peta or {}), **alias}                                                       # perbaikan kode yang pernah dibuat orang tetap ikut
-        if not k or (olah_baru and peta is not None and gabung != peta):
-            k = {"id": job.q1("select create_processed_version(%s, %s::jsonb) i", (f["id"], json.dumps({**opsi, "code_map": gabung})))["i"], "qa": None, "ok": False}
+        if not k or ganti or (olah_baru and peta is not None and gabung != peta):
+            k = {"id": job.q1("select create_processed_version(%s, %s::jsonb) i", (f["id"], json.dumps({**opsi, **lama, "code_map": gabung, **({"drop_near": True, "ganda": gd["sidik"]} if bisa else {})})))["i"], "qa": None, "ok": False}
+            if gd["buang"] and B["pemicu"] != "ulang":
+                job.exec("select rantai_kabar_ganda(%s, %s, %s)", (job.params["rantai_id"], gd["buang"], gd["beda"]))
+        lama_dipakai = "ganda" in lama or k["qa"] is None
+        ada += gd.get("ada", 0) if lama_dipakai else 0
+        buang += gd["buang"] if lama_dipakai else 0
+        beda += gd["beda"] if lama_dipakai else 0
         if k["qa"] is None or (paksa and not k["ok"]) or (paksa and B["dari"] == "qaqc"):
             job.exec("select run_qaqc(%s)", (k["id"],))
         job.conn.commit()
@@ -180,11 +190,13 @@ def qaqc(job: Job, B: dict, F: list) -> dict:
     if gagal:
         h = gagal[0]
         raise Berhenti((f"{h['berkas']}: " if len(F) > 1 else "") + f"Belum lolos, skor {angka(h['skor'])}. Temuan: {isi(h) or 'tidak ada titik'}." + (f" {len(gagal) - 1} berkas lain juga belum lolos." if len(gagal) > 1 else ""),
-                       (h["temuan"][0]["saran"] if h["temuan"] else None), {"berkas": hasil})
+                       (h["temuan"][0]["saran"] if h["temuan"] else None), {"berkas": hasil, "ganda": {"ada": ada, "buang": buang, "beda": beda}})
     skor, syarat = min(h["skor"] for h in hasil), [h for h in hasil if h["hasil"] != "pass"]
+    ganda = f". {angka(buang)} titik ganda tidak dipakai" + (f", di {angka(beda)} tempat tingginya berbeda" if beda else "") if buang else ""
+    syarat = syarat or ([{"peringatan": 0, "temuan": []}] if beda else [])                      # tinggi yang berbeda perlu dilihat orang
     terberat = max(syarat, key=lambda h: h["peringatan"]) if syarat else None
-    return {"status": "bersyarat" if syarat else "selesai", "pesan": f"Lolos{' bersyarat' if syarat else ''}, skor {angka(skor)}" + (f". {isi(terberat)[:1].upper()}{isi(terberat)[1:]}" if terberat and terberat["temuan"] else ""),
-            "rincian": {"berkas": hasil}, "hasil": ids}
+    return {"status": "bersyarat" if syarat else "selesai", "pesan": f"Lolos{' bersyarat' if syarat else ''}, skor {angka(skor)}" + (f". {isi(terberat)[:1].upper()}{isi(terberat)[1:]}" if terberat and terberat["temuan"] else "") + ganda,
+            "rincian": {"berkas": hasil, "ganda": {"ada": ada, "buang": buang, "beda": beda}}, "hasil": ids}
 
 
 def permukaan(job: Job, B: dict, ids: list) -> dict | None:
