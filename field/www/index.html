@@ -885,6 +885,10 @@ async function sync(){
             const {error:e3} = await sb.from('field_photos').upsert({client_id:p.id, report_id:r.report_id, storage_path:path, taken_at:p.taken_at},{onConflict:'client_id', ignoreDuplicates:true});
             if(e3) throw e3;
           }
+        } else if(it.type==='ruas'){                   // kemajuan ruas: foto dulu, lalu catatannya
+          const f = it.photos?.[0], path = f ? `${it.project_id}/ruas/${it.id}.jpg` : null;
+          if(f) await up('field-photos', path, f.blob, {contentType:'image/jpeg'});
+          const {error} = await sb.rpc('ruas_catat', {p:{...it.p, foto:path}}); if(error) throw error;
         } else if(it.type==='dpdaily'){
           const {error} = await sb.from('dp_daily_reports').upsert(it.row,{onConflict:'client_id', ignoreDuplicates:true}); if(error) throw error;
         }
@@ -963,5 +967,6 @@ if('serviceWorker' in navigator && location.protocol==='https:' && location.host
 <script src="v3400.js"></script>
 <script src="ba_hasil.js"></script>
 <script src="v3461.js"></script>
+<script src="v3520.js"></script>
 </body>
 </html>
