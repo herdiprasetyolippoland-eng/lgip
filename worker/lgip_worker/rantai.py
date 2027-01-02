@@ -15,7 +15,7 @@ import time
 from . import validasi as V
 from .core import Job, JobError
 
-NAMA = {"baca": "Baca titik", "qaqc": "QA/QC", "permukaan": "Permukaan"}
+NAMA = {"baca": "Baca titik", "qaqc": "QA/QC", "permukaan": "Permukaan", "banding": "Banding"}
 TEKS = ("CSV", "TXT", "PNT")
 # bawaan yang sama dengan formulir Buat surface di Portal
 TERRAIN = {"kind": "EG", "contour_minor": 0.5, "contour_major": 2.5, "boundary_buffer": 0, "exclude_codes": ["PHN", "TL", "BGN"],
@@ -248,8 +248,17 @@ def jalan(job: Job) -> dict:
             ids = h["hasil"]
         else:
             ids = [str(r["id"]) for r in (_olahan(job, f["id"]) for f in F) if r and r["ok"]]
+        kini = "banding"                                                                         # banding titik (v3.43.0) tidak menunggu permukaan
+        if B["langkah"].get("banding", {}).get("status") not in ("nanti", "selesai", "lewati") and job.q1("select to_regprocedure('public.banding_hitung(uuid,uuid,uuid)') f")["f"]:
+            job.progress(70, "Membandingkan dengan acuan")
+            _catat(job, "banding", "jalan", "Sedang dibandingkan")
+            h = job.q1("select banding_hitung(%s, %s, %s) v", (B["job"], job.params["rantai_id"], (B["params"] or {}).get("acuan")))["v"]
+            if h["status"] == "gagal":
+                raise Berhenti(h["pesan"], h.get("saran"), {"pilihan": h.get("pilihan")})
+            _catat(job, "banding", h["status"], h.get("pesan"), hasil=h.get("hasil"))
+            job.log(h.get("pesan") or "Banding dilewati")
         kini = "permukaan"
-        if not B["permukaan"]:
+        if not B["permukaan"] or "permukaan" in B["selesai"]:
             return {"ringkasan": "Siap ditinjau: " + (job.logs[-1] if job.logs else "selesai"), "rantai": job.params["rantai_id"]}
         job.progress(80, "Mengirim pekerjaan permukaan")
         h = permukaan(job, B, ids)
