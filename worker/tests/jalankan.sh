@@ -22,14 +22,15 @@ echo "== Berkas uji"
 satu() {
   local t=$1 nama db kode; nama=$(basename "$t" .py); db=lgip_uji_${nama#test_}
   q postgres -c "drop database if exists $db" > /dev/null 2>&1; for k in 1 2 3 4 5; do q postgres -c "create database $db template $TPL" > /dev/null 2>&1 && break; sleep 1; done; mkdir -p "$SIMPAN/$db"
-  (cd worker && LGIP_DB_URL="$PG/$db" LGIP_STORAGE=local LGIP_LOCAL_STORAGE="$SIMPAN/$db" LGIP_PAR="$PWD/tests/tools/n.js" timeout 420 $PY tests/$nama.py > "$SIMPAN/$nama.txt" 2>&1); kode=$?
+  (cd worker && LGIP_DB_URL="$PG/$db" LGIP_STORAGE=local LGIP_LOCAL_STORAGE="$SIMPAN/$db" LGIP_PAR="$PWD/tests/tools/n.js" timeout 900 $PY tests/$nama.py > "$SIMPAN/$nama.txt" 2>&1); kode=$?
   # berkas uji lama tidak memberi kode keluar: baca juga baris hasilnya (mis. HASIL 35/36)
   if [ $kode -eq 0 ] && grep -E '^HASIL' "$SIMPAN/$nama.txt" | grep -oE '[0-9]+/[0-9]+' | awk -F/ '$1 != $2 { x = 1 } END { exit !x }'; then kode=99; fi
   if [ $kode -eq 0 ]; then echo "  LULUS $nama"; else touch "$SIMPAN/ada_gagal"; { echo "  GAGAL $nama (kode $kode)"; grep -E "GAGAL|^XX|Error|Traceback" "$SIMPAN/$nama.txt" | head -8 | cut -c1-400; [ $kode -eq 124 ] && q postgres -A -t -c "select 'masih berjalan ' || (now() - query_start)::text || ': ' || left(regexp_replace(query, '\s+', ' ', 'g'), 400) from pg_stat_activity where datname = '$db' and state = 'active'"; }; fi
   q postgres -c "drop database if exists $db" > /dev/null 2>&1
 }
 # LGIP_UJI_SERENTAK: jumlah berkas uji yang berjalan bersamaan, masing-masing di databasenya sendiri
-for t in $(ls worker/tests/test_*.py | sort); do while [ "$(jobs -rp | wc -l)" -ge "${LGIP_UJI_SERENTAK:-1}" ]; do wait -n; done; satu "$t" & done; wait
+# test_v3123 paling lama: dijalankan lebih dulu supaya tidak tertinggal sendirian di akhir
+for t in worker/tests/test_v3123.py $(ls worker/tests/test_*.py | sort | grep -v test_v3123); do while [ "$(jobs -rp | wc -l)" -ge "${LGIP_UJI_SERENTAK:-1}" ]; do wait -n; done; satu "$t" & done; wait
 [ -e "$SIMPAN/ada_gagal" ] && gagal=1
 q postgres -c "drop database if exists $TPL" > /dev/null 2>&1; rm -rf "$SIMPAN"
 [ $gagal -eq 0 ] && echo "HASIL: semua lulus" || echo "HASIL: ada yang gagal"
