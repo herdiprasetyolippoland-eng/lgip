@@ -84,6 +84,10 @@ flow|Urutan kerja dari permintaan sampai hasil, beserta jumlah job di tiap tahap
 ekspor20|Siapa mengeluarkan berkas berkoordinat, dari job mana, dan kapan.
 projects|Daftar proyek survey dan progresnya.
 cc_alerts|Hal yang menyimpang dan perlu ditangani, misalnya job terlambat.
+bangun3500|Kemajuan konstruksi tiap blok dari semua modul, dihitung dari data yang sudah disahkan.
+ruas3500|Kemajuan jalan dan jaringan menurut meter dan tahap.
+aset3500|Daftar aset terbangun dan serah terimanya ke Estate.
+kaitan3480|Mengikat unit ke petak dan as-built ke versi gambar.
 beban3491|Prakiraan beban personel dan alat tiap tim untuk beberapa minggu ke depan.
 triwulan3491|Indikator, pekerjaan, mutu, dan hasil selama tiga bulan, siap dicetak.
 pimpinan3490|Delapan indikator divisi per tim terhadap target, beserta trennya.

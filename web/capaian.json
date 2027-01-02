@@ -423,19 +423,23 @@
     ],
     [
      "Infrastruktur per ruas: panjang, tahap, kemajuan",
-     false
+     true,
+     "v3.50.0"
     ],
     [
      "Daftar aset terbangun",
-     false
+     true,
+     "v3.50.0"
     ],
     [
      "Serah terima ke Estate",
-     false
+     true,
+     "v3.50.0"
     ],
     [
      "Dashboard konstruksi per blok",
-     false
+     true,
+     "v3.50.0"
     ]
    ],
    "nyata": "job konstruksi asli"
