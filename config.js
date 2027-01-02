@@ -42,7 +42,7 @@ window.LGIP_CONFIG = {
   CITRA_URL: "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
   CITRA_ATRIBUSI: "Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)",
   CITRA_MAXZOOM: "14",
-  VERSION: "3.43.0"
+  VERSION: "3.44.0"
 };
 // Sumber citra yang dipakai semua peta (Portal, Command Center, Android). Jangan diubah; atur lewat CITRA_* di atas.
 window.LGIP_CITRA = (function (c) {

@@ -745,6 +745,33 @@ def load_surface(job: Job, surface_id) -> tuple[dict, T.TIN]:
     return s, T.TIN(d["xyz"], d["tris"])
 
 
+def kisi_beda(job: Job, tb: T.TIN, tc: T.TIN | None, bnd, cell: float, h: float | None = None):
+    """Selisih tc - tb pada pusat sel, NaN di luar batas atau di luar salah satu permukaan. Dipakai banding manual dan jalur otomatis."""
+    lo, hi = tb.xyz[:, :2].min(0), tb.xyz[:, :2].max(0)
+    if tc is not None:                                        # hanya daerah yang dicakup keduanya, supaya sel tidak membesar karena luas salah satunya
+        lo, hi = np.maximum(lo, tc.xyz[:, :2].min(0)), np.minimum(hi, tc.xyz[:, :2].max(0))
+    if bnd is not None:
+        bx = np.array(bnd.bounds)
+        lo, hi = np.maximum(lo, bx[:2]), np.minimum(hi, bx[2:])
+    if (hi <= lo).any():
+        raise JobError("Kedua permukaan tidak bertumpang tindih di dalam batas hitungan, jadi tidak ada yang bisa dibandingkan")
+    while ((hi - lo) / cell).prod() > 9_000_000:
+        cell *= 2
+    x0, y1 = np.floor(lo[0] / cell) * cell, np.ceil(hi[1] / cell) * cell
+    nx, ny = int(np.ceil((hi[0] - x0) / cell)), int(np.ceil((y1 - lo[1]) / cell))
+    X, Y = np.meshgrid(x0 + (np.arange(nx) + 0.5) * cell, y1 - (np.arange(ny) + 0.5) * cell)
+    job.progress(30, f"Grid {nx}×{ny} sel {cell} m")
+    zb = tb.z_at(X, Y)
+    zc = tc.z_at(X, Y) if tc is not None else np.full_like(zb, h)
+    D = zc - zb                                               # + timbunan (fill), - galian (cut)
+    if bnd is not None:
+        from shapely import contains_xy
+        D[~contains_xy(bnd, X, Y)] = np.nan
+    if not np.isfinite(D).any():
+        raise JobError("Kedua permukaan tidak bertumpang tindih di dalam batas hitungan, jadi tidak ada yang bisa dibandingkan")
+    return D, X, Y, x0, y1, cell, zb, zc
+
+
 def permukaan_cocok(a: dict, b: dict):
     """v3.42.0: dua permukaan berdatum tinggi atau bersistem koordinat beda tidak dibandingkan. Yang belum tercatat tidak menahan."""
     for kol, apa in (("crs_epsg", "Sistem koordinatnya"), ("datum_tinggi", "Datum tingginya")):
@@ -767,33 +794,8 @@ def handle_surface_compare(job: Job):
     else:
         raise JobError("Isi compare_surface_id atau design_elevation")
     bnd, bnd_txt = resolve_boundary(job, p.get("boundary", "project"))
-    cell = float(p.get("cell", 0.5))
-    lo = tb.xyz[:, :2].min(0)
-    hi = tb.xyz[:, :2].max(0)
-    if tc is not None:                                        # hanya daerah yang dicakup keduanya, supaya sel tidak membesar karena luas salah satunya
-        lo, hi = np.maximum(lo, tc.xyz[:, :2].min(0)), np.minimum(hi, tc.xyz[:, :2].max(0))
-    if bnd is not None:
-        bx = np.array(bnd.bounds)
-        lo, hi = np.maximum(lo, bx[:2]), np.minimum(hi, bx[2:])
-    if (hi <= lo).any():
-        raise JobError("Kedua permukaan tidak bertumpang tindih di dalam batas hitungan, jadi tidak ada yang bisa dibandingkan")
-    while ((hi - lo) / cell).prod() > 9_000_000:
-        cell *= 2
-    x0, y1 = np.floor(lo[0] / cell) * cell, np.ceil(hi[1] / cell) * cell
-    nx, ny = int(np.ceil((hi[0] - x0) / cell)), int(np.ceil((y1 - lo[1]) / cell))
-    xs = x0 + (np.arange(nx) + 0.5) * cell
-    ys = y1 - (np.arange(ny) + 0.5) * cell
-    X, Y = np.meshgrid(xs, ys)
-    job.progress(30, f"Grid {nx}×{ny} sel {cell} m")
-    zb = tb.z_at(X, Y)
-    zc = tc.z_at(X, Y) if tc else np.full_like(zb, h)
-    D = zc - zb                              # + timbunan (fill), − galian (cut)
-    if bnd is not None:
-        from shapely import contains_xy
-        D[~contains_xy(bnd, X, Y)] = np.nan
+    D, X, Y, x0, y1, cell, _, _ = kisi_beda(job, tb, tc, bnd, float(p.get("cell", 0.5)), h if tc is None else None)
     v = np.isfinite(D)
-    if not v.any():
-        raise JobError("Kedua permukaan tidak bertumpang tindih di dalam batas hitungan, jadi tidak ada yang bisa dibandingkan")
     A = cell * cell
     fill = float(D[v & (D > 0)].sum() * A)
     cut = float(-D[v & (D < 0)].sum() * A)
