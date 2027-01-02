@@ -1,0 +1,40 @@
+-- Pelengkap pemulihan LINTANG (sampai skrip 126). Dijalankan sekali SESUDAH lgip.dump dipulihkan ke project baru.
+-- Cadangan harian hanya membawa skema public dan lgip_private. Berkas ini mengembalikan sisanya: tempat berkas beserta aturan aksesnya,
+-- siaran langsung, trigger akun baru, penjaga tabel sistem koordinat, dan jadwal otomatis. Aman dijalankan ulang.
+begin;
+insert into storage.buckets (id, name, public) values ('deliverables', 'deliverables', false) on conflict (id) do nothing;
+insert into storage.buckets (id, name, public) values ('field-photos', 'field-photos', false) on conflict (id) do nothing;
+insert into storage.buckets (id, name, public) values ('processed', 'processed', false) on conflict (id) do nothing;
+insert into storage.buckets (id, name, public) values ('raw-survey', 'raw-survey', false) on conflict (id) do nothing;
+insert into storage.buckets (id, name, public) values ('reference', 'reference', false) on conflict (id) do nothing;
+drop policy if exists lgip_obj_delete on storage.objects;
+create policy lgip_obj_delete on storage.objects for delete to authenticated using (((bucket_id = ANY (ARRAY['processed'::text, 'deliverables'::text])) AND has_role(VARIADIC ARRAY['team_leader'::app_role, 'admin'::app_role])));
+drop policy if exists lgip_obj_insert on storage.objects;
+create policy lgip_obj_insert on storage.objects for insert to authenticated with check (((my_role() IS NOT NULL) AND (my_role() <> 'executive'::app_role) AND (((bucket_id = ANY (ARRAY['raw-survey'::text, 'field-photos'::text])) AND ((NOT has_role(VARIADIC ARRAY['data_processor'::app_role])) OR (storage_project(name) IN ( SELECT visible_projects() AS visible_projects)))) OR ((bucket_id = ANY (ARRAY['processed'::text, 'deliverables'::text])) AND has_role(VARIADIC ARRAY['data_processor'::app_role, 'team_leader'::app_role, 'head_geodetic'::app_role, 'admin'::app_role]) AND ((NOT has_role(VARIADIC ARRAY['data_processor'::app_role])) OR (storage_project(name) IN ( SELECT visible_projects() AS visible_projects)))))));
+drop policy if exists lgip_obj_insert_studio on storage.objects;
+create policy lgip_obj_insert_studio on storage.objects for insert to authenticated with check (((bucket_id = 'processed'::text) AND (split_part(name, '/'::text, 2) = 'hasil'::text) AND studio_saya(split_part(name, '/'::text, 3))));
+drop policy if exists lgip_obj_read on storage.objects;
+create policy lgip_obj_read on storage.objects for select to authenticated using (((bucket_id = ANY (ARRAY['raw-survey'::text, 'field-photos'::text, 'processed'::text, 'deliverables'::text, 'reference'::text])) AND (my_role() IS NOT NULL) AND ((NOT is_scoped()) OR (owner = auth.uid()) OR (NOT storage_foreign(name))) AND berkas_pimpinan(bucket_id, name)));
+drop policy if exists lgip_obj_update on storage.objects;
+create policy lgip_obj_update on storage.objects for update to authenticated using (((bucket_id = ANY (ARRAY['processed'::text, 'deliverables'::text])) AND (has_role(VARIADIC ARRAY['team_leader'::app_role, 'admin'::app_role]) OR (has_role(VARIADIC ARRAY['data_processor'::app_role]) AND (NOT storage_foreign(name))))));
+drop policy if exists lgip_ref_insert on storage.objects;
+create policy lgip_ref_insert on storage.objects for insert to authenticated with check (((bucket_id = 'reference'::text) AND has_role(VARIADIC ARRAY['data_processor'::app_role, 'team_leader'::app_role, 'admin'::app_role])));
+do $$ declare t text; begin if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then create publication supabase_realtime; end if;
+  foreach t in array array['aktivitas', 'alerts', 'arsip_job', 'assignments', 'change_requests', 'chat_messages', 'data_handovers', 'equipment', 'equipment_usage', 'field_checkins', 'field_reports', 'hak_akses', 'instruksi', 'location_scope', 'notifications', 'personnel', 'processing_jobs', 'processing_reports', 'profiles', 'qfield_imports', 'ref_hak', 'work_orders'] loop if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then execute format('alter publication supabase_realtime add table public.%I', t); end if; end loop; end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user();
+do $$ begin if not exists (select 1 from pg_trigger where tgname = 'trg_guard_srs' and tgrelid = 'public.spatial_ref_sys'::regclass) then CREATE TRIGGER trg_guard_srs BEFORE INSERT OR DELETE OR UPDATE ON public.spatial_ref_sys FOR EACH STATEMENT EXECUTE FUNCTION guard_srs(); end if; exception when insufficient_privilege then raise notice 'Penjaga spatial_ref_sys dilewati: tabelnya milik server.'; end $$;
+do $$ begin if not exists (select 1 from pg_namespace where nspname = 'cron') then raise notice 'pg_cron belum aktif. Nyalakan di Database, Extensions, lalu jalankan berkas ini lagi.'; return; end if;
+  perform cron.schedule('lgip_beku', '50 18 * * *', 'select public.realisasi_bekukan();');
+  perform cron.schedule('lgip_bulanan', '0 1 1 * *', 'select public.kabar_bulanan();');
+  perform cron.schedule('lgip_indikator', '15 20 * * *', 'select public.indikator_hitung();');
+  perform cron.schedule('lgip_integritas', '30 19 * * *', 'select public.integritas_periksa();');
+  perform cron.schedule('lgip_kapasitas', '20 1 * * *', 'select public.cek_kapasitas();');
+  perform cron.schedule('lgip_monitoring', '*/15 * * * *', 'select public.generate_alerts(); select public.escalate_alerts();');
+  perform cron.schedule('lgip_olah_waktu', '*/5 * * * *', 'select public.olah_lewat_waktu();');
+  perform cron.schedule('lgip_retensi', '10 19 * * 0', 'select public.retensi_jalankan();');
+  perform cron.schedule('lgip_selesai', '7,22,37,52 1-14 * * *', 'select public.ingatkan_selesai();');
+  perform cron.schedule('lgip_tahap', '40 18 * * *', 'select public.tahap_selaras();');
+  perform cron.schedule('lgip_versi', '0 0 * * 1-5', 'select public.ingat_versi_harian();');
+end $$;
+commit;

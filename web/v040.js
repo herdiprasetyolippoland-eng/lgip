@@ -594,29 +594,6 @@ window.sowEdit = code => { const s = S.sow.find(x => x.code === code), R = ['A/R
     {type:'row', items:[{n:'raci_sh', l:'Section Head', type:'select', v:s.raci_sh, opts:R}, {n:'raci_dp', l:'Data Processing', type:'select', v:s.raci_dp, opts:R}]},
     {type:'row', items:[{n:'raci_svy', l:'Surveyor', type:'select', v:s.raci_svy, opts:R}, {n:'raci_ast', l:'Asisten', type:'select', v:s.raci_ast, opts:R}]}, {n:'active', l:'Aktif', type:'checkbox', v:s.active}],
     async d => { await run(sb.from('ref_sow').update(d).eq('code', code)); await loadMaster(); toast('Referensi diperbarui'); go('reference'); }); };
-PAGES.cc_workflow = async m => {
-  const bulan = todayW().slice(0, 7) + '-01';
-  const [sow, pl, q, ho, kp, sh] = await Promise.all([run(sb.from('v_sow_summary').select('*').order('code')), run(sb.from('v_workflow_pipeline').select('*').order('region_id')), run(sb.from('v_review_queue').select('*').order('submitted_at').limit(10)),
-    run(sb.from('v_handovers').select('*').eq('status', 'dikirim').order('sent_at').limit(10)),
-    run(sb.from('v_kpi_person_month').select('*').eq('bulan', bulan).order('skor', {ascending:true, nullsFirst:false})), run(sb.from('v_kpi_section_head').select('*').eq('bulan', bulan))]);
-  const shAvg = sh.length ? sh.reduce((a, r) => a + r.rata_jam * r.keputusan, 0) / sh.reduce((a, r) => a + r.keputusan, 0) : null;
-  const sc = kp.filter(k => k.skor != null);
-  m.innerHTML = `<h1>Alur Kerja & KPI</h1><div class="sub">Work Order → Job → Lapangan → Serah terima → Olah → Tinjauan Section Head → Validasi. Angka = item yang sedang menunggu di setiap tahap; ≥5 ditandai merah.</div>
-   <div class="grid kpis" style="margin-bottom:14px">
-     <div class="kpi"><div class="l">Menunggu Section Head</div><div class="v">${pl.reduce((a, r) => a + r.job_usulan + r.lapangan_review + r.olah_review + r.validasi_menunggu + r.harian_dp_review + r.perubahan_menunggu, 0)}</div></div>
-     <div class="kpi"><div class="l">Data belum diterima DP</div><div class="v">${pl.reduce((a, r) => a + r.st_menunggu, 0)}</div></div>
-     <div class="kpi"><div class="l">Waktu persetujuan rata-rata</div><div class="v">${shAvg == null ? '—' : hrs(Math.round(shAvg * 10) / 10)}</div></div>
-     ${isDP() ? '' : `<div class="kpi"><div class="l">Skor KPI tim rata-rata</div><div class="v">${sc.length ? num(sc.reduce((a, k) => a + +k.skor, 0) / sc.length, 1) : '—'}</div></div>`}</div>
-   <div class="card"><h2 style="margin-top:0">Saluran alur kerja per tim</h2>${pipelineTable(pl)}</div>
-   <div class="card" style="overflow-x:auto"><h2 style="margin-top:0">Beban kerja per lingkup kerja</h2>${sowTable(sow)}</div>
-   <div class="grid2"><div class="card"><h2 style="margin-top:0">Antrean persetujuan tertua</h2>${table(q, [{l:'Jenis', f:r => esc(ENT[r.entity_type]?.[0] || r.entity_type)}, {l:'Item', k:'title'},
-       {l:'Menunggu', cls:'right', f:r => hrs(Math.round((Date.now() - new Date(r.submitted_at)) / 36e5))}], 'Tidak ada antrean')}</div>
-     <div class="card"><h2 style="margin-top:0">Data lapangan belum diterima</h2>${table(ho, [{l:'Dari', k:'from_name'}, {l:'Ke', k:'to_name'}, {l:'Job', k:'assignment_title'},
-       {l:'Menunggu', cls:'right', f:r => hrs(r.wait_hours)}], 'Semua data sudah diterima')}</div></div>
-   ${isDP() ? '' : `<div class="card"><h2 style="margin-top:0">Skor KPI bulan ini (terendah dulu)</h2>${table(sc, [{l:'Nama', k:'full_name'}, {l:'Peran', f:r => esc(ROLE[r.role])}, {l:'Tim', f:r => esc(regCode(r.region_id))},
-     {l:'Skor', f:r => meter(r.skor, r.skor >= 85 ? 'good' : r.skor >= 70 ? 'warn' : 'crit')}], 'Belum ada data KPI')}
-     <div style="margin-top:8px"><button class="sm ghost" onclick="switchApp('portal');setTimeout(()=>go('kpi'),50)">Rincian KPI</button></div></div>`}`;
-};
 
 // ---------- matriks peran (halaman Pengguna) ----------
 roleMatrix = function () {

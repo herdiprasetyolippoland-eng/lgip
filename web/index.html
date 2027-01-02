@@ -396,16 +396,6 @@ PAGES.home = async m => {
 };
 
 // ---------- 01 PROYEK ----------
-PAGES.projects = async m => {
-  const rows = await run(sb.from('v_project_health').select('*').order('code'));
-  m.innerHTML = `<h1>Pengelolaan Proyek Survey</h1><div class="sub">Batas proyek, CRS, spesifikasi, tim, tenggat & tonggak</div>
-   <div class="toolbar">${is(...MGR)?'<button onclick="projectForm()">+ Proyek baru</button>':''}</div>
-   <div class="card">${table(rows,[
-     {l:'Kode',f:r=>`<a href="#" onclick="projectDetail('${r.id}');return false">${esc(r.code)}</a>`},{l:'Nama',k:'name'},{l:'Regional',k:'region_name'},
-     {l:'Status',f:r=>st(r.status)},{l:'Luas rencana (ha)',cls:'right',f:r=>num(r.planned_area_ha,2)},
-     {l:'Tenggat',f:r=>fmtD(r.due_date)},{l:'Progres',f:r=>meter(r.progress_pct)},{l:'Waktu berjalan',f:r=>r.elapsed_pct==null?'—':meter(r.elapsed_pct,'warn')},
-     {l:'Peringatan',cls:'right',f:r=>r.open_alerts?tag(r.open_alerts, r.open_critical_alerts?'crit':'warn'):'0'}])}</div>`;
-};
 window.projectForm = async (id) => { const CR = await crs310();
   let p = {crs_horizontal:'SRGI2013 / UTM 48S', crs_vertical:'INAGeoid2020 v1', utm_epsg:32748, status:'draft', spec:{}};
   if(id) p = await run(sb.from('projects').select('*').eq('id',id).single());
@@ -551,34 +541,6 @@ window.decideUI = (entity, id, decision) => {
 };
 
 // ---------- 03 REPOSITORI ----------
-PAGES.repo = async m => {
-  const pid = S._repoProject || S.projects[0]?.id;
-  const files = pid ? await run(sb.from('survey_files').select('*').eq('project_id',pid).order('uploaded_at',{ascending:false})) : [];
-  const runs = pid ? await run(sb.from('v_quality_files').select('file_id,score,result').eq('project_id',pid)) : [];
-  const qmap = Object.fromEntries(runs.map(r=>[r.file_id,r]));
-  m.innerHTML = `<h1>Repositori Data Survey</h1><div class="sub">Berkas asli disimpan utuh (data mentah tidak bisa ditimpa). Setiap olah data menjadi versi baru dengan jejak asal-usul.</div>
-   <div class="toolbar"><select onchange="S._repoProject=this.value;go('repo')">${projOpts().map(([v,l])=>`<option value="${v}" ${v===pid?'selected':''}>${esc(l)}</option>`).join('')}</select>
-     ${pid?'<button onclick="uploadForm()">+ Unggah data survey</button>':'<span class="muted">Buat proyek dulu.</span>'}</div>
-   <div class="card">${table(files,[
-     {l:'Berkas',f:r=>`<b>${esc(r.file_name)}</b><div class="muted" style="font-size:11px">${esc(r.format)} · ${num((r.size_bytes||0)/1024,0)} KB · ${esc(r.instrument||'')} · ${esc(r.column_order||'')}</div>`},
-     {l:'Tahap',f:r=>st(r.stage)},{l:'Versi',k:'version'},{l:'Sumber',f:r=>r.parent_file_id?esc(files.find(f=>f.id===r.parent_file_id)?.file_name||'versi sebelumnya'):'asli'},
-     {l:'CRS',f:r=>`${esc(r.crs_horizontal||'—')}<div class="muted" style="font-size:11px">${esc(r.crs_vertical||'')}</div>`},
-     {l:'QA/QC',f:r=>qmap[r.id]?`${st(qmap[r.id].result)} <span class="muted">${qmap[r.id].score}</span>`:'<span class="muted">belum</span>'},
-     {l:'Diunggah',f:r=>`${fmtDT(r.uploaded_at)}<div class="muted" style="font-size:11px">${esc(userName(r.uploaded_by))}</div>`},
-     {l:'Aksi',f:r=>{ let b = '';
-        if(!r.storage_path.startsWith('db://')) b += `<button class="sm ghost" onclick="dl('${r.bucket}','${esc(r.storage_path)}')">Unduh</button> `;
-        if(is('data_processor','team_leader','admin')){
-          b += `<button class="sm" onclick="qaqcRun('${r.id}')">QA/QC</button> `;
-          if(r.stage==='raw') b += `<button class="sm" onclick="processForm('${r.id}')">Buat hasil olah</button> `;
-          b += `<button class="sm ghost" onclick="exportPoints('${r.id}','${esc(r.file_name)}')">CSV PNEZD</button> `;
-          b += stage34Buttons(r); }
-        if(r.stage==='processed' && is('team_leader','admin')) b += `<button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Validasi</button> `;
-        if(r.stage==='validated' && is('head_geodetic','admin')) b += `<button class="sm ok" onclick="decideUI('survey_file','${r.id}','approved')">Setujui data rekayasa</button> `;
-        return b; }}
-   ],'Belum ada berkas untuk proyek ini')}</div>
-   <div class="card muted" style="font-size:12.5px">Format didukung untuk disimpan: CSV, TXT, XLS/XLSX, SHP (zip), GeoJSON, GeoTIFF, LAS/LAZ, DXF, DWG, LandXML, KML, PDF.
-     Titik CSV/TXT (PNEZD / PENZD) otomatis dibaca ke database untuk QA/QC. Format lain disimpan & diberi metadata; pembacaan otomatis menyusul di Tahap 3–4 (worker Python GDAL/PDAL).</div>`;
-};
 window.uploadForm = async () => {
   const eq = await run(sb.from('v_equipment_register').select('id,id_instrumen,merk,tipe,status_kalibrasi,boleh_dipakai').order('id_instrumen'));
   window._eqOpts = eq.map(e => [e.id, `${e.id_instrumen} — ${[e.merk,e.tipe].filter(Boolean).join(' ')} · ${e.status_kalibrasi}${e.boleh_dipakai?'':' (TIDAK LAIK)'}`]);
@@ -757,24 +719,6 @@ window.dictForm = code => { const d = S.dict.find(x=>x.code===code) || {active:t
     async x=>{ x.code = x.code.toUpperCase(); await saveData('survey_code_dictionary', code||null, x); await loadMaster(); go('dictionary'); }); };
 
 // ---------- PENGGUNA ----------
-PAGES.users = async m => {
-  const rows = await run(sb.from('profiles').select('*').order('active').order('full_name'));
-  m.innerHTML = `<h1>Pengguna & Peran (RBAC)</h1><div class="sub">Buat akun, atur peran & regional, dan atur ulang kata sandi anggota tim di sini. Kata sandi awal tampil sekali; pemiliknya wajib menggantinya saat pertama masuk.</div>
-   <div class="toolbar"><button onclick="accountForm()">+ Akun baru</button></div>
-   <div class="card">${table(rows,[{l:'Nama',k:'full_name'},{l:'Email',k:'email'},{l:'Peran',f:r=>esc(ROLE[r.role])},{l:'Regional',f:r=>esc(regName(r.region_id))},
-     {l:'Status',f:r=>r.active?tag('Aktif','good'):tag('Menunggu aktivasi','warn')},{l:'',f:r=>`<button class="sm" onclick="userForm('${r.id}')">Atur</button>${r.id!==S.me.id && (r.role !== 'admin' || S.me.role === 'admin')?` <button class="sm ghost" onclick="resetPw('${r.id}')">Atur ulang kata sandi</button>`:''}`}])}</div>
-   <div class="card"><h2 style="margin-top:0">Matriks peran</h2>${roleMatrix()}</div>`;
-  window._users = rows;
-};
-window.userForm = id => { const u = window._users.find(x=>x.id===id);
-  form('Akses — '+(u.full_name||u.email),[
-    {n:'full_name',l:'Nama lengkap',v:u.full_name,req:1},
-    {type:'row',items:[{n:'role',l:'Peran',type:'select',req:1,v:u.role,opts:Object.entries(ROLE).filter(([k])=>k !== 'admin' || S.me.role === 'admin')},
-      {n:'region_id',l:'Regional',type:'select',v:u.region_id,opts:S.regions.map(r=>[r.id,r.name]),hint:'Wajib untuk surveyor & data processing'}]},
-    {n:'active',l:'Akun aktif',type:'checkbox',v:u.active}
-  ], async d=>{ await run(sb.from('profiles').update({full_name:d.full_name}).eq('id',id));
-     await run(sb.rpc('set_user_access',{p_user:id,p_role:d.role,p_region:d.region_id?+d.region_id:null,p_active:d.active}));
-     toast('Akses diperbarui'); await loadMaster(); go('users'); }); };
 function roleMatrix(){
   const R = ['surveyor','data_processor','team_leader','head_geodetic','executive'];
   const rows = [
@@ -825,30 +769,6 @@ PAGES.cc_overview = async m => {
      {l:'Terlambat',cls:'right',k:'overdue_assignments'},{l:'Kualitas',cls:'right',f:r=>r.quality_index??'—'},{l:'Peringatan',cls:'right',k:'open_alerts'}],'Belum ada proyek aktif')}</div>`;
 };
 
-PAGES.cc_map = async m => {
-  const [h, fs] = await Promise.all([run(sb.from('v_project_health').select('id,code,name,status,progress_pct,boundary_geojson,raw_points')), run(sb.from('v_field_status').select('*'))]);
-  const pid = S._ccProject || '';
-  m.innerHTML = `<h1>Pemantauan Spasial</h1><div class="sub">Batas proyek (warna = progres), distribusi titik survey, posisi terakhir petugas, cakupan survey (sel 50 m)</div>
-   <div class="toolbar"><select id="ccp"><option value="">— Tampilkan titik & cakupan proyek —</option>${h.map(p=>`<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.code)} ${esc(p.name)}</option>`).join('')}</select><span id="cov" class="muted"></span></div>
-   <div id="ccmap" class="map" style="height:600px"></div>`;
-  $('#ccp').onchange = e => { S._ccProject = e.target.value; go('cc_map'); };
-  const map = makeMap('ccmap'); const all = L.featureGroup().addTo(map);
-  const bLayer = L.featureGroup().addTo(map), pLayer = L.featureGroup().addTo(map), fLayer = L.featureGroup().addTo(map);
-  map._base.addOverlay(bLayer,'Batas proyek'); map._base.addOverlay(pLayer,'Titik survey'); map._base.addOverlay(fLayer,'Posisi petugas');
-  h.filter(p=>p.boundary_geojson).forEach(p=>{
-    const c = p.progress_pct>=90?'#2f9e6b':p.progress_pct>=40?'#f2b632':'#d0434c';
-    L.geoJSON(p.boundary_geojson,{style:{color:c,weight:2,fillOpacity:.10}}).bindTooltip(`<b>${esc(p.code)}</b> ${esc(p.name)}<br>Progres ${num(p.progress_pct,1)}% · ${num(p.raw_points)} titik raw`).addTo(bLayer); });
-  fs.filter(f=>f.lat).forEach(f=>L.circleMarker([f.lat,f.lon],{radius:8,color:'#fff',weight:2,fillColor:f.in_field?'#2f9e6b':'#6d8098',fillOpacity:1})
-     .bindTooltip(`<b>${esc(f.full_name)}</b><br>${f.in_field?'Di lapangan':'Tidak aktif'} · ${fmtDT(f.last_at)}<br>${esc(f.active_assignments||'')}`).addTo(fLayer));
-  bLayer.eachLayer(l=>all.addLayer(l));
-  if(pid){
-    const pts = await run(sb.from('survey_points').select('lat,lon,point_no,elevation,code,stage').eq('project_id',pid).not('lat','is',null).limit(5000));
-    pts.forEach(p=>L.circleMarker([p.lat,p.lon],{radius:3,color:'#7cb6ea',weight:0,fillOpacity:.9}).bindTooltip(`${esc(p.point_no)} ${esc(p.code||'')} Z ${p.elevation}`).addTo(pLayer));
-    const {data:cov} = await sb.rpc('project_coverage',{p_project:pid, p_cell_m:50});
-    if(cov?.[0]) $('#cov').innerHTML = `Cakupan ${tag(num(cov[0].cover_pct,1)+'%', cov[0].cover_pct>=80?'good':cov[0].cover_pct>=50?'warn':'crit')} · ${cov[0].cells_covered}/${cov[0].cells_total} sel 50 m berisi titik`;
-    fitTo(map,pLayer.getLayers().length?pLayer:bLayer);
-  } else { fitTo(map, all.getLayers().length?all:fLayer); }
-};
 
 PAGES.cc_field = async m => {
   const [fs, eq] = await Promise.all([run(sb.from('v_field_status').select('*').order('region_id')), run(sb.from('equipment').select('*').order('kind'))]);
@@ -1045,6 +965,7 @@ window.addEventListener('DOMContentLoaded', () => { S.mulai = true; Promise.reso
 <script src="v3491.js"></script>
 <script src="v3500.js"></script>
 <script src="v3510.js"></script>
+<script src="v3530.js"></script>
 <script src="penjelasan.js"></script>
 </body>
 </html>

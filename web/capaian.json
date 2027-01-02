@@ -69,22 +69,26 @@
     ],
     [
      "Ringkasan blok dan Repository di HP",
-     false
+     true,
+     "v3.52.0"
     ],
     [
      "Cek as-built dan infrastruktur per ruas di HP",
-     false
+     true,
+     "v3.52.0"
     ],
     [
      "Dashboard ringkas pimpinan di HP",
-     false
+     true,
+     "v3.52.0"
     ],
     [
      "Tampilan berita acara pihak lain benar di HP",
-     false
+     true,
+     "v3.52.0"
     ]
    ],
-   "nyata": "uji di HP sungguhan dengan APK 64"
+   "nyata": "uji di HP sungguhan dengan APK 65"
   },
   {
    "nama": "Survey database",
@@ -112,11 +116,13 @@
     ],
     [
      "Uji pulih dari cadangan, tercatat langkahnya",
-     false
+     true,
+     "v3.53.0"
     ],
     [
      "Uji beban dengan data setahun",
-     false
+     true,
+     "v3.53.0"
     ]
    ],
    "nyata": "pindah ke server perusahaan"
@@ -149,9 +155,9 @@
      true
     ],
     [
-     "DWG dibaca langsung",
-     false,
-     "butuh pustaka berlisensi, lihat usulan"
+     "DWG disimpan sebagai arsip, isinya dibaca dari DXF atau LandXML",
+     true,
+     "v3.53.0, keputusan: pembaca DWG butuh pustaka berlisensi"
     ]
    ],
    "nyata": "berkas lapangan asli"

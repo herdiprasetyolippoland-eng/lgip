@@ -1,0 +1,79 @@
+{
+ "per": "2027-01-02",
+ "beban": {
+  "job": 2115,
+  "titik": 552090,
+  "berkas": 11130,
+  "db_mb": 549,
+  "layar": [
+   [
+    "Beranda Portal: keputusan",
+    1126,
+    389
+   ],
+   [
+    "Ruang job",
+    233,
+    272
+   ],
+   [
+    "Papan job",
+    3092,
+    182
+   ],
+   [
+    "Laporan triwulan",
+    29,
+    48
+   ],
+   [
+    "Repository: semua blok",
+    38,
+    45
+   ],
+   [
+    "Repository: satu blok",
+    43,
+    41
+   ],
+   [
+    "HP: satu blok",
+    40,
+    39
+   ],
+   [
+    "Ringkasan konstruksi",
+    657,
+    17
+   ],
+   [
+    "Berita acara",
+    6,
+    5
+   ],
+   [
+    "Dashboard pimpinan",
+    4,
+    4
+   ],
+   [
+    "Prakiraan",
+    null,
+    2400
+   ]
+  ],
+  "catatan": "Data buatan: pekerjaan uji digandakan menjadi dua belas bulan di 17 blok. Diukur di server uji, bukan di server yang dipakai tim."
+ },
+ "pulih": {
+  "tabel": 182,
+  "baris": 913025,
+  "fungsi": 783,
+  "kebijakan": 330,
+  "trigger": 302,
+  "beda": 0,
+  "ambil_detik": 8,
+  "pulih_detik": 17,
+  "mb": 57,
+  "catatan": "Cara mengambil dan membukanya sama dengan cadangan harian. Cadangan harian sendiri dipulihkan otomatis tiap malam ke database kosong dan jumlah barisnya dicocokkan."
+ }
+}

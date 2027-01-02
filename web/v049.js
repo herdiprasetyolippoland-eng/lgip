@@ -52,18 +52,6 @@ loadMaster = async function () {
       // blok dipilih → PIC & asisten pemegang blok terisi
 
 // ---------- alur terintegrasi & status realtime ----------
-const FLOW = [['Work Order', 'Section Head', 'workorders', null], ['Usulan & penerimaan job', 'Section Head / PIC', 'board', ['sh_usulan','pic_terima','dp_terima_job']], ['Akuisisi lapangan', 'PIC Surveyor', 'board', ['pic_ukur','pic_hold']], ['Kirim data', 'PIC Surveyor', 'board', ['pic_kirim','pic_ulang']],
-  ['Terima data', 'Data Processing', 'handovers', ['dp_terima','dp_cek']], ['Olah & QA/QC', 'Data Processing', 'board', ['dp_olah','dp_perbaiki','dp_kerja']], ['Terrain & analisis', 'Data Processing', 'jobs', null], ['Tinjauan hasil', 'Section Head', 'board', ['sh_olah']], ['Publikasi ke Repository', 'Data Processing', 'board', ['pic_ajukan','dp_ajukan','sh_selesai','dp_publish']], ['Database final', 'Selesai', 'board', ['selesai']]];
-const FCOL = {'Section Head':'var(--warn)', 'PIC Surveyor':'var(--info)', 'Data Processing':'var(--serious)', 'Selesai':'var(--good)'};
-async function flowPage(m, title) {
-  const [bd, wo, pj, tutup] = await Promise.all([papan82('id,job_code,title,step,giliran,giliran_nama,langkah,sejak,terlambat,region_code', 0).then(x => x.sort((a, b) => String(a.sejak).localeCompare(String(b.sejak)))), run(sb.from('v_work_orders').select('id,status')), run(sb.from('processing_jobs').select('id,status').in('status', ['queued','running'])), sb.from('assignments').select('id', {count:'exact', head:true}).eq('status', 'approved')]);
-  const n = [wo.filter(w => ['baru','diproses'].includes(w.status)).length, ...FLOW.slice(1).map(f => f[3]?.[0] === 'selesai' ? tutup.count || 0 : f[3] ? bd.filter(b => f[3].includes(b.step)).length : pj.length)], act = bd.filter(b => !['selesai','batal'].includes(b.step));
-  m.innerHTML = `<h1>${title}</h1><div class="sub">Pekerjaan yang sedang berada di tiap tahap. Diperbarui langsung saat tim bekerja di Android atau Portal. Terakhir dimuat ${new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'})}.</div>
-   <div class="flow" style="margin-bottom:18px">${FLOW.map((f, i) => { const by = f[1].split(/[ ,/]+(?=PIC|lalu)/)[0], ok = allowed(f[2]); return `<button class="fs" style="--c:${FCOL[f[1]] || FCOL[by] || 'var(--info)'}" onclick="${ok ? `switchApp('portal');setTimeout(()=>go('${f[2]}'),60)` : ''}"><i>${esc(f[1])}</i><span>${esc(f[0])}</span><b>${n[i]}</b></button>`; }).join('')}</div>
-   <div class="card"><h2 style="margin-top:0">Pekerjaan berjalan (${act.length})</h2>${table(act, [{l:'Job', f:r => `<a href="#" class="mono" onclick="jobCardOpen('${r.id}');return false">${esc(r.job_code)}</a><div>${esc(r.title)}</div>`}, {l:'Giliran', f:r => `${tag(r.giliran, TURN[r.giliran])}<div class="muted" style="font-size:12px">${esc(r.giliran_nama || '')}</div>`}, {l:'Langkah berikutnya', f:r => esc(r.langkah)}, {l:'Menunggu', f:r => since(r.sejak) + (r.terlambat ? ' ' + tag('Terlambat', 'crit') : '')}], 'Tidak ada pekerjaan berjalan')}</div>`;
-}
-PAGES.flow = m => flowPage(m, 'Alur Terintegrasi');
-PAGES.cc_flow = m => flowPage(m, 'Status Realtime Pekerjaan');
 const _rt49 = setupRealtime;
 setupRealtime = function () {
   _rt49(); if (S.rt3) sb.removeChannel(S.rt3); let t; const upd = pages => () => { clearTimeout(t); t = setTimeout(() => { if (pages.includes(S.page) && $('#modal').style.display !== 'flex') go(S.page); }, 1500); };
