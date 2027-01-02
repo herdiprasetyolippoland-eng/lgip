@@ -277,12 +277,14 @@
      false
     ],
     [
-     "Dashboard pimpinan per regional dengan tren",
-     false
+     "Dashboard pimpinan per tim dengan tren",
+     true,
+     "v3.49.0"
     ],
     [
-     "Target 2027 dengan batas hijau, kuning, merah",
-     false
+     "Target dengan batas hijau, kuning, merah",
+     true,
+     "v3.49.0, angkanya menunggu penetapan"
     ],
     [
      "Laporan triwulan siap cetak",

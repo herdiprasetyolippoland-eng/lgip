@@ -84,6 +84,7 @@ flow|Urutan kerja dari permintaan sampai hasil, beserta jumlah job di tiap tahap
 ekspor20|Siapa mengeluarkan berkas berkoordinat, dari job mana, dan kapan.
 projects|Daftar proyek survey dan progresnya.
 cc_alerts|Hal yang menyimpang dan perlu ditangani, misalnya job terlambat.
+pimpinan3490|Delapan indikator divisi per tim terhadap target, beserta trennya.
 cc_perf|Perbandingan hasil kerja antar tim dan waktu.
 tanya27|Pertanyaan siap pakai tentang pekerjaan, titik kontrol, produktivitas, Work Order, dan alat. Untuk Section Head dan manajemen.
 prakiraan26|Perkiraan selesai tiap job dan Work Order, potensi terlambat, dan produktivitas. Dihitung dari berkas ukur, hasil olah, dan laporan harian. Hanya untuk Section Head.
