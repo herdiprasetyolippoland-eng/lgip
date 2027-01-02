@@ -63,8 +63,8 @@ async function projectSurfaces(pid) {
 }
 async function projectLayers(pid, cat) {
   let q = sb.from('spatial_layers').select('id,name,category,feature_count,attr_fields,project_id').order('created_at', {ascending:false});
-  const rows = (await run(q)).filter(l => (!l.project_id || l.project_id === pid) && (!cat || l.category === cat));
-  return rows;
+  const lama = typeof layerLama3481 === 'function' ? await layerLama3481() : new Map();
+  return (await run(q)).filter(l => (!l.project_id || l.project_id === pid) && (!cat || l.category === cat) && lama.get(l.id)?.status !== 'diganti').map(l => ({...l, versi:lama.get(l.id)?.versi}));
 }
 const projSel = () => S._p34 || S._repoProject || S.projects[0]?.id;
 
@@ -346,7 +346,7 @@ PAGES.layers = async m => {
   m.innerHTML = `<h1>Layer Referensi</h1><div class="sub">Masterplan, landbank, batas legal/LAC, tata guna, jalan, utilitas, sempadan, breakline — dipakai analisis spasial & pemantauan masterplan.</div>
    <div class="toolbar"><select onchange="S._p34=this.value;go('layers')">${projOpts().map(([v, l]) => `<option value="${v}" ${v === pid ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
      ${is('data_processor','team_leader','head_geodetic','admin') ? `<button onclick="layerUpload()">+ Unggah & impor layer</button>` : ''}</div>
-   <div class="grid two"><div class="card">${table(rows, [{l:'Layer', f:r => `<a href="#" onclick="showLayer('${r.id}');return false"><b>${esc(r.name)}</b></a>`},
+   <div class="grid two"><div class="card">${table(rows, [{l:'Layer', f:r => `<a href="#" onclick="showLayer('${r.id}');return false"><b>${esc(r.name)}</b></a>${r.versi ? ` <span class="muted">v${r.versi}</span>` : ''}`},
       {l:'Kategori', k:'category'}, {l:'Fitur', cls:'right', k:'feature_count'}, {l:'Atribut', f:r => `<span class="muted" style="font-size:11px">${esc((r.attr_fields || []).slice(0, 6).join(', '))}</span>`},
       {l:'Lingkup', f:r => r.project_id ? 'proyek' : 'regional'}], 'Belum ada layer')}</div>
      <div class="card"><div id="lmap" class="map" style="height:440px"></div></div></div>`;

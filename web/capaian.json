@@ -1,0 +1,440 @@
+{
+ "per": "2027-01-02",
+ "ranah": [
+  {
+   "nama": "Survey dan mapping",
+   "butir": [
+    [
+     "Permintaan, Work Order, dan job berkode unik",
+     true
+    ],
+    [
+     "Semua jenis job berjalan sampai arsip",
+     true,
+     "99 job uji"
+    ],
+    [
+     "Titik kontrol, kalibrasi, dan ikatannya",
+     true
+    ],
+    [
+     "QA/QC titik otomatis dengan alasan",
+     true
+    ],
+    [
+     "Titik ganda dan kode titik diperiksa",
+     true
+    ],
+    [
+     "Berita acara lapangan dan toleransinya",
+     true
+    ],
+    [
+     "Hasil diolah dan dibandingkan otomatis",
+     true
+    ],
+    [
+     "Data sebelum LINTANG bisa diunggah",
+     true
+    ]
+   ],
+   "nyata": "batas blok asli dan sertifikat kalibrasi asli"
+  },
+  {
+   "nama": "Field operations (HP)",
+   "butir": [
+    [
+     "Menerima job, mulai, selesai, dan laporan harian",
+     true
+    ],
+    [
+     "Mengirim data mentah dan foto, juga saat sinyal putus",
+     true
+    ],
+    [
+     "Berita acara, tanda tangan, dan pindai QR",
+     true
+    ],
+    [
+     "Hasil olah dan pratinjau terrain",
+     true
+    ],
+    [
+     "Persetujuan Section Head dari HP",
+     true
+    ],
+    [
+     "Pembaruan aplikasi terkendali",
+     true
+    ],
+    [
+     "Ringkasan blok dan Repository di HP",
+     false
+    ],
+    [
+     "Cek as-built dan infrastruktur per ruas di HP",
+     false
+    ],
+    [
+     "Dashboard ringkas pimpinan di HP",
+     false
+    ],
+    [
+     "Tampilan berita acara pihak lain benar di HP",
+     false
+    ]
+   ],
+   "nyata": "uji di HP sungguhan dengan APK 64"
+  },
+  {
+   "nama": "Survey database",
+   "butir": [
+    [
+     "Akses per baris di semua tabel",
+     true
+    ],
+    [
+     "Riwayat perubahan tabel penting",
+     true
+    ],
+    [
+     "Skrip bernomor dengan pembatal",
+     true
+    ],
+    [
+     "Cadangan database dan berkas",
+     true
+    ],
+    [
+     "Data dilacak dua arah",
+     true,
+     "v3.48.1"
+    ],
+    [
+     "Uji pulih dari cadangan, tercatat langkahnya",
+     false
+    ],
+    [
+     "Uji beban dengan data setahun",
+     false
+    ]
+   ],
+   "nyata": "pindah ke server perusahaan"
+  },
+  {
+   "nama": "Geospatial processing",
+   "butir": [
+    [
+     "CSV, Excel, dan SDR",
+     true
+    ],
+    [
+     "LandXML",
+     true
+    ],
+    [
+     "DXF",
+     true
+    ],
+    [
+     "SHP, GeoPackage, GeoJSON, KML, GPX",
+     true
+    ],
+    [
+     "GeoTIFF dan foto udara",
+     true
+    ],
+    [
+     "Jalur otomatis dari data tiba sampai permukaan",
+     true
+    ],
+    [
+     "DWG dibaca langsung",
+     false,
+     "butuh pustaka berlisensi, lihat usulan"
+    ]
+   ],
+   "nyata": "berkas lapangan asli"
+  },
+  {
+   "nama": "Terrain intelligence",
+   "butir": [
+    [
+     "TIN, DTM, dan kontur",
+     true
+    ],
+    [
+     "Galian dan timbunan",
+     true
+    ],
+    [
+     "Kelas lereng",
+     true
+    ],
+    [
+     "Aliran air, cekungan, dan daerah tangkapan",
+     true
+    ],
+    [
+     "Banding dua permukaan",
+     true
+    ],
+    [
+     "Terrain 3D di Portal dan HP",
+     true
+    ]
+   ],
+   "nyata": "pembandingan dengan Civil 3D pada data asli"
+  },
+  {
+   "nama": "Spatial analysis",
+   "butir": [
+    [
+     "Tumpang susun dan buffer",
+     true
+    ],
+    [
+     "Saringan kesesuaian lahan berbobot",
+     true
+    ],
+    [
+     "Pemeriksaan geometri dan sistem koordinat",
+     true
+    ],
+    [
+     "Layer acuan berversi",
+     true,
+     "v3.48.1"
+    ],
+    [
+     "Lembar kajian awal lokasi (site research) satu halaman",
+     false
+    ]
+   ],
+   "nyata": "batas blok asli"
+  },
+  {
+   "nama": "Geospatial repository",
+   "butir": [
+    [
+     "Lima rak per blok dengan versi berlaku",
+     true
+    ],
+    [
+     "Folder dari Regional sampai jenis pekerjaan",
+     true
+    ],
+    [
+     "Data LINTANG dan data lama dipisah jelas",
+     true
+    ],
+    [
+     "Berita acara dan pindaiannya",
+     true
+    ],
+    [
+     "Hasil banding dan titik kontrol",
+     true
+    ],
+    [
+     "Asal dan pemakaian data",
+     true,
+     "v3.48.1"
+    ],
+    [
+     "Dokumen persetujuan QS",
+     true,
+     "v3.48.1"
+    ],
+    [
+     "Paket serah data satu blok dalam satu unduhan",
+     false
+    ]
+   ],
+   "nyata": "unggahan data lama"
+  },
+  {
+   "nama": "Management intelligence",
+   "butir": [
+    [
+     "Ruang kendali dan peringatan",
+     true
+    ],
+    [
+     "KPI orang dan tim",
+     true
+    ],
+    [
+     "Laporan bulanan otomatis",
+     true
+    ],
+    [
+     "Prakiraan keterlambatan",
+     true
+    ],
+    [
+     "Prakiraan beban kerja, personel, dan alat",
+     false
+    ],
+    [
+     "Dashboard pimpinan per regional dengan tren",
+     false
+    ],
+    [
+     "Target 2027 dengan batas hijau, kuning, merah",
+     false
+    ],
+    [
+     "Laporan triwulan siap cetak",
+     false
+    ]
+   ],
+   "nyata": "angka target yang ditetapkan"
+  },
+  {
+   "nama": "Landbank management",
+   "butir": [
+    [
+     "Susunan Regional, Kawasan, dan Blok",
+     true
+    ],
+    [
+     "Batas blok berkelas dan berversi",
+     true
+    ],
+    [
+     "Lembar parameter terbit otomatis",
+     true
+    ],
+    [
+     "Input bidang, jalan, sungai, dan tata guna",
+     true
+    ],
+    [
+     "Kelengkapan data landbank per blok",
+     true
+    ],
+    [
+     "Ringkasan landbank satu regional: luas, kelas, dan kendala",
+     false
+    ],
+    [
+     "Banding antar-blok untuk prioritas pengembangan",
+     false
+    ]
+   ],
+   "nyata": "batas asli dan angka sempadan serta lereng"
+  },
+  {
+   "nama": "Engineering design",
+   "butir": [
+    [
+     "Semua unsur gambar berversi",
+     true
+    ],
+    [
+     "Titik rencana dibaca dari gambar",
+     true
+    ],
+    [
+     "Grading, jalan, dinding, dan jaringan",
+     true
+    ],
+    [
+     "Paket data ke Civil 3D dan kembali",
+     true
+    ],
+    [
+     "Stake out dibandingkan dengan gambar",
+     true
+    ],
+    [
+     "As-built terikat versi gambar",
+     true
+    ],
+    [
+     "Dua versi desain dibandingkan",
+     true
+    ],
+    [
+     "Job yang terdampak ditandai saat gambar berganti, semua unsur",
+     false,
+     "baru untuk titik unit"
+    ]
+   ],
+   "nyata": "gambar kerja asli"
+  },
+  {
+   "nama": "Masterplanning",
+   "butir": [
+    [
+     "Siteplan berversi dengan persetujuan",
+     true
+    ],
+    [
+     "Petak dan jalan dibaca dari gambar",
+     true
+    ],
+    [
+     "Siteplan dibandingkan dengan batas blok",
+     true
+    ],
+    [
+     "Unit terikat ke petak",
+     true
+    ],
+    [
+     "Neraca luas: kavling, jalan, dan fasilitas terhadap luas blok",
+     false
+    ],
+    [
+     "Petak baru, berubah, dan hilang saat siteplan berganti",
+     true
+    ]
+   ],
+   "nyata": "siteplan asli"
+  },
+  {
+   "nama": "Estate dan construction monitoring",
+   "butir": [
+    [
+     "Owner Estimate, opname, dan akun final",
+     true
+    ],
+    [
+     "Serah terima lahan",
+     true
+    ],
+    [
+     "Unit rumah tujuh tahap",
+     true
+    ],
+    [
+     "As-built utilitas dan jalan",
+     true
+    ],
+    [
+     "Ketidaksesuaian dan keputusan Engineering",
+     true
+    ],
+    [
+     "Infrastruktur per ruas: panjang, tahap, kemajuan",
+     false
+    ],
+    [
+     "Daftar aset terbangun",
+     false
+    ],
+    [
+     "Serah terima ke Estate",
+     false
+    ],
+    [
+     "Dashboard konstruksi per blok",
+     false
+    ]
+   ],
+   "nyata": "job konstruksi asli"
+  }
+ ]
+}
